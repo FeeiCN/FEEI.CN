@@ -45,6 +45,7 @@ jobs:
 
   publish:
     needs: run
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     defaults:
@@ -99,7 +100,14 @@ jobs:
       - name: 校验并交付壁纸
         env:
           WALLPAPER_ARTIFACT_ID: ${{ steps.wallpaper.outputs.artifact-id }}
-        run: python3 scripts/automation_tasks.py deliver --task "$TASK_ID"
+          REVIEW_ISSUE: ${{ inputs.review_issue }}
+          REVIEW_COMMENT: ${{ inputs.review_comment }}
+          REVIEW_REQUEST_DIGEST: ${{ inputs.review_request_digest }}
+          SERVER_HOST: ${{ secrets.SERVER_HOST }}
+          SERVER_PORT: ${{ secrets.SERVER_PORT }}
+          SERVER_USER: ${{ secrets.SERVER_USER }}
+          SERVER_SSH_KEY: ${{ secrets.SERVER_SSH_KEY }}
+        run: python3 scripts/publish_weight_wallpaper.py
 
       - name: 保存壁纸交付核验记录
         if: always()
@@ -184,7 +192,7 @@ jobs:
                                  '--body-file', '/tmp/wallpaper-failure.md'])
           PYFAILURE
       - name: 完成任务状态
-        if: always() && hashFiles('feei.cn/.github/actions/workflow-status/action.yml') != ''
+        if: always()
         uses: ./feei.cn/.github/actions/workflow-status
         continue-on-error: true
         with:

@@ -89,12 +89,12 @@
 .emptyMonth button { min-height: 28px; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
 .lifeHeader { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .lifeTitle { display: flex; align-items: center; gap: 2px; }
-.lifeAge { margin: 4px 0 10px; color: var(--ifm-color-emphasis-700); font-size: 11px; }
+.lifeAge { margin: 4px 0 6px; color: var(--ifm-color-emphasis-700); font-size: 11px; }
 .lifeAge strong { color: var(--ifm-font-color-base); font-weight: 600; }
-.lifeGrid { display: grid; grid-template-columns: repeat(6, minmax(0,1fr)); gap: 3px; max-width: 286px; }
-.lifeGrid i { position: relative; display: block; min-width: 0; height: 32px; border-radius: 2px; isolation: isolate; font-style: normal; }
+.lifeGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(24px, 1fr)); gap: 2px; max-width: 280px; }
+.lifeGrid i { position: relative; display: block; min-width: 0; height: 22px; border-radius: 2px; isolation: isolate; font-style: normal; }
 .lifeGrid i > span { display: block; height: 100%; border-radius: inherit; background: var(--ifm-font-color-base); }
-.lifeGrid b { position: absolute; inset: 0; display: flex; flex-direction: column; gap: 3px; align-items: center; justify-content: center; color: #fff; mix-blend-mode: difference; font-size: 11px; font-weight: 500; line-height: 1; }
+.lifeGrid b { position: absolute; inset: 0; display: flex; flex-direction: column; gap: 1px; align-items: center; justify-content: center; color: #fff; mix-blend-mode: difference; font-size: 11px; font-weight: 500; line-height: 1; }
 .lifeGrid small { font-size: 9px; font-weight: 400; }
 .lifeGrid i[data-reference-partial] b { color: var(--ifm-font-color-base); mix-blend-mode: normal; }
 .lifeScale { margin-top: 6px; color: var(--ifm-color-emphasis-700); font-size: 10px; }
@@ -102,7 +102,6 @@
 .referenceButton { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; font-size: 13px; border-radius: 4px; }
 .referenceButton:hover { background: var(--ifm-hover-overlay); }
 @media (max-width: 540px) {
-  .lifeGrid { max-width: none; }
   .yearSelect, .referenceButton, .legendHelp { min-height: 44px; }
   .quickMonths button { min-height: 28px; }
   .referenceButton { width: 44px; }
@@ -121,10 +120,4 @@
 .monthTrack > i { display: block; height: 100%; background: var(--ifm-font-color-base); }
 @media (pointer: coarse) {
   .yearMonthGrid button { min-height: 44px; }
-}
-@media (min-width: 1280px) and (max-width: 1399px) {
-  .lifeGrid { grid-template-columns: repeat(6, minmax(0,1fr)); max-width: 178px; }
-}
-@media (min-width: 541px) and (max-width: 639px) {
-  .lifeGrid { grid-template-columns: repeat(6, minmax(0,1fr)); max-width: 178px; }
 }

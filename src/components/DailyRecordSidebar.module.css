@@ -1,8 +1,12 @@
 .sidebar { color: var(--ifm-font-color-base); font-size: 13px; line-height: 1.6; font-variant-numeric: tabular-nums; }
 .lifeSection, .yearSection, .readingSection { min-width: 0; }
-.sidebar > * + *, .calendars section + section { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--ifm-color-emphasis-200); }
+.sidebar > * + * { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--ifm-color-emphasis-200); }
 .sidebar h2 { margin: 0; font-size: 13px; font-weight: 600; line-height: 1.5; }
-.calendar { --calendar-day-size: 20px; width: 100%; max-width: 170px; }
+.monthsSection { min-width: 0; }
+.calendars { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; max-width: 420px; }
+.calendar { --calendar-day-size: 20px; width: 100%; min-width: 0; }
+.calendarHeader { min-height: 44px; margin-bottom: 6px; }
+.calendarHeader .recordCount { display: block; margin-top: 2px; }
 .monthHeader { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 8px; margin-bottom: 8px; }
 .monthTitle { min-width: 0; }
 .recordCount { color: var(--ifm-color-emphasis-700); font-size: 10px; white-space: nowrap; }
@@ -15,7 +19,7 @@
 .calendar :global(.annual-calendar__days) { margin-inline: 0; gap: 2px; }
 .calendar :global(.annual-calendar__days) > i { height: 24px; aspect-ratio: auto; }
 .calendar .day { display: flex; align-items: center; justify-content: center; position: relative; width: 100%; height: 24px; aspect-ratio: auto; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; font: inherit; font-size: 11px; font-weight: 500; line-height: 1; transform: none; }
-.calendar .day > span { display: flex; align-items: center; justify-content: center; flex: 0 0 var(--calendar-day-size); width: var(--calendar-day-size); height: var(--calendar-day-size); border-radius: 2px; color: var(--ifm-color-emphasis-600); }
+.calendar .day > span { display: flex; align-items: center; justify-content: center; flex: 0 1 var(--calendar-day-size); width: var(--calendar-day-size); height: var(--calendar-day-size); border-radius: 2px; color: var(--ifm-color-emphasis-600); }
 .calendar .day:global(.annual-calendar__day--recorded) { background: transparent; color: var(--heat-text); cursor: pointer; box-shadow: none; }
 .calendar .day:global(.annual-calendar__day--recorded) > span { background: var(--heat-color); color: var(--heat-text); box-shadow: inset 0 0 0 1px var(--heat-border, transparent); }
 .calendar .day:hover > span { filter: brightness(.92); }
@@ -44,13 +48,14 @@
 @media (max-width: 1279px) {
   .sidebar { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; gap: 28px; }
   .sidebar > * + * { margin-top: 0; padding-top: 8px; border-top: 0; }
-  .calendar { --calendar-day-size: 22px; max-width: 196px; }
+  .monthsSection { grid-column: 1 / -1; }
+  .calendar { --calendar-day-size: 22px; }
   .monthNavigation button { width: 44px; height: 44px; }
   .calendar .day, .calendar :global(.annual-calendar__days) > i { height: 28px; }
 }
 @media (max-width: 540px) {
   .sidebar { display: block; max-width: 350px; margin-inline: auto; }
-  .sidebar > * + *, .calendars section + section { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--ifm-color-emphasis-200); }
+  .sidebar > * + * { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--ifm-color-emphasis-200); }
 }
 
 .monthHeader h2 { min-width: 0; }

@@ -25,7 +25,9 @@
 }
 
 @media (min-width: 1280px) {
+  .layout:has(.diaryRail) { --doc-toc-width: 380px; }
   .diaryRail .tocContent { padding: 16px 20px 24px; }
+  .diaryRail .tocContent { max-width: none; }
   .diaryRail :global(.theme-doc-toc-desktop) { margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--ifm-toc-border-color); }
 }
 

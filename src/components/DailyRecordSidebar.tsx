@@ -41,7 +41,7 @@ export default function DailyRecordSidebar({date}: {date: string}) {
   const position = yearPosition(date);
   const currentPosition = today ? yearPosition(today) : null;
   const elapsed = today ? calendarDay(today) - calendarDay(date) : null;
-  const months = useMemo(() => [month, shiftCalendarMonth(month, -1)], [month]);
+  const months = useMemo(() => [shiftCalendarMonth(month, -1), month], [month]);
   const [year, monthNumber] = month.split('-').map(Number);
   const viewedYear = today ? calendarYearPosition(year, today) : null;
   const firstYear = Math.min(position.year, Number(recordMonths[0]?.slice(0, 4) ?? position.year));
@@ -77,8 +77,42 @@ export default function DailyRecordSidebar({date}: {date: string}) {
   }, [months, recordMonths]);
 
   return <div className={styles.sidebar} aria-label="日记时间与回顾">
-    <div className={styles.calendars}>{months.map((month, index) => {
-      const primary = index === 0;
+    <div className={styles.monthsSection}>
+      <header className={styles.monthHeader}>
+        <div className={styles.monthTitle}>
+          <h2 id={`${id}-month-picker`} aria-label={`${year} 年 ${monthNumber} 月`}>
+            <Popover.Root open={pickerOpen} onOpenChange={({open}) => { setPickerOpen(open); if (open) setPickerYear(year); }} lazyMount unmountOnExit
+              positioning={{placement: 'bottom-start', strategy: 'fixed', gutter: 8, hideWhenDetached: true}}>
+              <Popover.Trigger asChild><button type="button" className={styles.monthPickerTrigger} aria-label={`选择年月，当前 ${year} 年 ${monthNumber} 月`}>
+                <time dateTime={month}>{year} 年 {monthNumber} 月</time><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+              </button></Popover.Trigger>
+              <Portal><Popover.Positioner><Popover.Content className={styles.monthPicker}>
+                <Popover.Title>选择年月</Popover.Title>
+                <select aria-label="选择年份" value={pickerYear} onChange={(event) => setPickerYear(Number(event.target.value))}>
+                  {Array.from({length: lastYear - firstYear + 1}, (_, index) => firstYear + index).map((value) => <option key={value} value={value}>{value} 年</option>)}
+                </select>
+                <div className={styles.monthPickerGrid}>{Array.from({length: 12}, (_, index) => {
+                  const key = `${pickerYear}-${String(index + 1).padStart(2, '0')}`;
+                  const hasRecords = recordMonths.includes(key);
+                  return <button key={key} type="button" aria-pressed={key === month} aria-label={`${pickerYear} 年 ${index + 1} 月，${hasRecords ? '有记录' : '暂无记录'}`}
+                    onClick={() => { setMonth(key); setPickerOpen(false); }}>{index + 1} 月{hasRecords && <i aria-hidden="true" />}</button>;
+                })}</div>
+                <p>小点表示有日记的月份</p>
+                <Popover.CloseTrigger className={styles.explanationClose} aria-label="关闭年月选择">×</Popover.CloseTrigger>
+              </Popover.Content></Popover.Positioner></Portal>
+            </Popover.Root>
+          </h2>
+        </div>
+        <div className={styles.monthNavigation}>
+          <button type="button" aria-label="上个月" disabled={month <= `${firstYear}-01`} onClick={() => setMonth(shiftCalendarMonth(month, -1))}><Arrow /></button>
+          <button type="button" aria-label="下个月" disabled={month >= `${lastYear}-12`} onClick={() => setMonth(shiftCalendarMonth(month, 1))}><Arrow next /></button>
+        </div>
+        <div className={styles.quickMonths}>
+          {today && month !== today.slice(0, 7) && <button type="button" aria-label="跳到今天所在月份" onClick={() => setMonth(today.slice(0, 7))}>今天</button>}
+          {month !== date.slice(0, 7) && <button type="button" aria-label="返回日记月份" onClick={() => setMonth(date.slice(0, 7))}>日记月</button>}
+        </div>
+      </header>
+    <div className={styles.calendars}>{months.map((month) => {
       const [year, monthNumber] = month.split('-').map(Number);
       const count = dailyRecords.filter((record) => record.date.startsWith(month)).length;
       const leadingBlanks = (new Date(`${month}-01T00:00:00Z`).getUTCDay() + 6) % 7;
@@ -86,40 +120,9 @@ export default function DailyRecordSidebar({date}: {date: string}) {
       const mediaStatus = !(month in media) ? 'loading' : media[month] === null ? 'unavailable' : 'ready';
       return (
         <section className={styles.calendar} key={month} aria-labelledby={`${id}-month-${month}`}>
-          <header className={styles.monthHeader}>
-            <div className={styles.monthTitle}>
-              <h2 id={`${id}-month-${month}`} aria-label={`${year} 年 ${monthNumber} 月`}>
-                {primary ? <Popover.Root open={pickerOpen} onOpenChange={({open}) => { setPickerOpen(open); if (open) setPickerYear(year); }} lazyMount unmountOnExit
-                  positioning={{placement: 'bottom-start', strategy: 'fixed', gutter: 8, hideWhenDetached: true}}>
-                  <Popover.Trigger asChild><button type="button" className={styles.monthPickerTrigger} aria-label={`选择年月，当前 ${year} 年 ${monthNumber} 月`}>
-                    <time dateTime={month}>{year} 年 {monthNumber} 月</time><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
-                  </button></Popover.Trigger>
-                  <Portal><Popover.Positioner><Popover.Content className={styles.monthPicker}>
-                    <Popover.Title>选择年月</Popover.Title>
-                    <select aria-label="选择年份" value={pickerYear} onChange={(event) => setPickerYear(Number(event.target.value))}>
-                      {Array.from({length: lastYear - firstYear + 1}, (_, index) => firstYear + index).map((value) => <option key={value} value={value}>{value} 年</option>)}
-                    </select>
-                    <div className={styles.monthPickerGrid}>{Array.from({length: 12}, (_, index) => {
-                      const key = `${pickerYear}-${String(index + 1).padStart(2, '0')}`;
-                      const hasRecords = recordMonths.includes(key);
-                      return <button key={key} type="button" aria-pressed={key === month} aria-label={`${pickerYear} 年 ${index + 1} 月，${hasRecords ? '有记录' : '暂无记录'}`}
-                        onClick={() => { setMonth(key); setPickerOpen(false); }}>{index + 1} 月{hasRecords && <i aria-hidden="true" />}</button>;
-                    })}</div>
-                    <p>小点表示有日记的月份</p>
-                    <Popover.CloseTrigger className={styles.explanationClose} aria-label="关闭年月选择">×</Popover.CloseTrigger>
-                  </Popover.Content></Popover.Positioner></Portal>
-                </Popover.Root> : <time dateTime={month}>{year} 年 {monthNumber} 月</time>}
-              </h2>
-            </div>
-            {primary && <div className={styles.monthNavigation}>
-              <button type="button" aria-label="上个月" disabled={month <= `${firstYear}-01`} onClick={() => setMonth(shiftCalendarMonth(month, -1))}><Arrow /></button>
-              <button type="button" aria-label="下个月" disabled={month >= `${lastYear}-12`} onClick={() => setMonth(shiftCalendarMonth(month, 1))}><Arrow next /></button>
-            </div>}
-            <span className={styles.recordCount} aria-live="polite">{count} 天记录</span>
-            {primary && <div className={styles.quickMonths}>
-              {today && month !== today.slice(0, 7) && <button type="button" aria-label="跳到今天所在月份" onClick={() => setMonth(today.slice(0, 7))}>今天</button>}
-              {month !== date.slice(0, 7) && <button type="button" aria-label="返回日记月份" onClick={() => setMonth(date.slice(0, 7))}>日记月</button>}
-            </div>}
+          <header className={styles.calendarHeader}>
+            <h2 id={`${id}-month-${month}`}><time dateTime={month}>{year} 年 {monthNumber} 月</time></h2>
+            <span className={styles.recordCount}>{count} 天记录</span>
           </header>
           <div className="annual-calendar__weekdays" aria-hidden="true">{['一', '二', '三', '四', '五', '六', '日'].map((day) => <span key={day}>{day}</span>)}</div>
           <div className="annual-calendar__days">
@@ -160,7 +163,7 @@ export default function DailyRecordSidebar({date}: {date: string}) {
           <div className={styles.dateKeys}><span><i className={styles.currentKey} />正在阅读</span><span><i className={styles.todayKey} />今天</span></div>
         </section>
       );
-    })}</div>
+    })}</div></div>
     <section className={styles.yearSection} aria-labelledby={`${id}-year`}>
       <div className={styles.yearProgress}>
         <Tooltip.Root openDelay={200}><Tooltip.Trigger asChild><h2 id={`${id}-year`} tabIndex={0}>{year} 年</h2></Tooltip.Trigger>

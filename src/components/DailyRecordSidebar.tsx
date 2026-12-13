@@ -6,7 +6,7 @@ import type {HomeAnnualReview, HomeRecord} from '../../plugins/homeRecordsPlugin
 import AnnualDayPreview from './AnnualDayPreview';
 import DiaryLifeTime from './DiaryLifeTime';
 import {intensityLevel, measureMedia} from './annualCalendarMetrics';
-import {adjacentRecordedMonths, calendarDay, calendarYearPosition, daysInCalendarMonth, shiftCalendarMonth, yearPosition} from './diaryCalendar';
+import {adjacentRecordedMonths, calendarDay, calendarYearPosition, daysInCalendarMonth, diaryCalendarId, shiftCalendarMonth, yearPosition} from './diaryCalendar';
 import styles from './DailyRecordSidebar.module.css';
 
 function Arrow({next = false}: {next?: boolean}) {
@@ -44,6 +44,7 @@ export default function DailyRecordSidebar({date}: {date: string}) {
   const currentPosition = today ? yearPosition(today) : null;
   const elapsed = today ? calendarDay(today) - calendarDay(date) : null;
   const months = useMemo(() => [shiftCalendarMonth(month, -1), month], [month]);
+  const hasVisibleRecords = months.some((key) => recordMonths.includes(key));
   const year = Number(month.slice(0, 4));
   const viewedYear = today ? calendarYearPosition(year, today) : null;
   const yearCalendar = `/annual-review/${year}`;
@@ -83,7 +84,7 @@ export default function DailyRecordSidebar({date}: {date: string}) {
   }, [months, recordMonths]);
 
   return <div className={styles.sidebar} aria-label="日记时间与回顾">
-    <section className={styles.monthsSection} aria-label="年历与月历">
+    <section id={diaryCalendarId} className={styles.monthsSection} aria-label="年历与月历" tabIndex={-1}>
       <header className={styles.yearHeader}>
         <select aria-label="选择年份" className={styles.yearSelect} value={year}
           onChange={(event) => setMonth(`${event.target.value}${month.slice(4)}`)}>
@@ -128,7 +129,9 @@ export default function DailyRecordSidebar({date}: {date: string}) {
           <section className={styles.calendar} key={month} aria-labelledby={`${id}-month-${month}`}>
             <header className={styles.calendarHeader}>
               <h2 id={`${id}-month-${month}`}><time dateTime={month}>{year} 年 {monthNumber} 月</time></h2>
-              <span className={styles.recordCount}>{count} 天记录</span>
+              <span className={styles.recordCount}>
+                {count} 天记录{count > 0 && mediaStatus === 'unavailable' && ' · 仅正文'}
+              </span>
             </header>
             <div className="annual-calendar__weekdays" aria-hidden="true">{['一', '二', '三', '四', '五', '六', '日'].map((day) => <span key={day}>{day}</span>)}</div>
             <div className="annual-calendar__days">
@@ -153,23 +156,29 @@ export default function DailyRecordSidebar({date}: {date: string}) {
               <div>{adjacent.previous && <button type="button" aria-label={`跳到上个有记录月份 ${adjacent.previous}`} onClick={() => setMonth(adjacent.previous!)}>← 上个记录月</button>}
                 {adjacent.next && <button type="button" aria-label={`跳到下个有记录月份 ${adjacent.next}`} onClick={() => setMonth(adjacent.next!)}>下个记录月 →</button>}</div>
             </div>}
-            {count > 0 && <div className={styles.legend}>
-              <Popover.Root lazyMount unmountOnExit positioning={{placement: 'top', strategy: 'fixed', gutter: 8, hideWhenDetached: true}}>
-                <Popover.Trigger asChild><button type="button" className={styles.legendHelp} aria-label="查看内容量说明">内容量 ⓘ</button></Popover.Trigger>
-                <Portal><Popover.Positioner><Popover.Content className={styles.explanation}>
-                  <Popover.Title>灰阶表示内容量</Popover.Title>
-                  <p>按正文文字、图片和视频的数量综合分为四档。内容越多，对比越鲜明；深色主题反向显示。</p>
-                  <p>{mediaStatus === 'ready' ? '日期摘要中可查看具体字数、图片与视频数。' : mediaStatus === 'loading' ? '媒体统计正在加载，当前颜色暂按正文计算。' : '媒体暂不可用，当前颜色仅按正文计算。'}</p>
-                  <Popover.CloseTrigger className={styles.explanationClose} aria-label="关闭内容量说明">×</Popover.CloseTrigger>
-                </Popover.Content></Popover.Positioner></Portal>
-              </Popover.Root>
-              <span>少</span>{[1, 2, 3, 4].map((level) => <i key={level} className={`annual-calendar__heat-${level}`} aria-hidden="true" />)}<span>多</span>
-              {mediaStatus === 'unavailable' && <span className={styles.mediaNote}>仅正文</span>}
-            </div>}
-            <div className={styles.dateKeys}><span><i className={styles.currentKey} />正在阅读</span><span><i className={styles.todayKey} />今天</span></div>
           </section>
         );
       })}</div>
+      <div className={styles.calendarLegend}>
+        {hasVisibleRecords && (
+          <div className={styles.legend}>
+            <Popover.Root lazyMount unmountOnExit positioning={{placement: 'top', strategy: 'fixed', gutter: 8, hideWhenDetached: true}}>
+              <Popover.Trigger asChild><button type="button" className={styles.legendHelp} aria-label="查看内容量说明">内容量 ⓘ</button></Popover.Trigger>
+              <Portal><Popover.Positioner><Popover.Content className={styles.explanation}>
+                <Popover.Title>灰阶表示内容量</Popover.Title>
+                <p>按正文文字、图片和视频的数量分为四档。内容越多，对比越鲜明。深色主题反向显示。</p>
+                <p>打开日期摘要可查看具体数量。媒体统计加载中或暂不可用时，颜色按正文计算。</p>
+                <Popover.CloseTrigger className={styles.explanationClose} aria-label="关闭内容量说明">×</Popover.CloseTrigger>
+              </Popover.Content></Popover.Positioner></Portal>
+            </Popover.Root>
+            <span>少</span>{[1, 2, 3, 4].map((level) => <i key={level} className={`annual-calendar__heat-${level}`} aria-hidden="true" />)}<span>多</span>
+          </div>
+        )}
+        <div className={styles.dateKeys}>
+          <span><i className={styles.currentKey} aria-hidden="true" />正在阅读</span>
+          <span><i className={styles.todayKey} aria-hidden="true" />今天</span>
+        </div>
+      </div>
     </section>
     {today && <DiaryLifeTime today={today} readingDate={date} />}
 

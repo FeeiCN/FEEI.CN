@@ -1,4 +1,5 @@
 const dayMilliseconds = 86400000;
+export const diaryCalendarId = 'diary-calendar';
 
 export function calendarDay(date: string): number {
   return Date.parse(`${date}T00:00:00Z`) / dayMilliseconds;

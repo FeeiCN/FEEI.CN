@@ -23,6 +23,7 @@ import {
 } from '@site/src/utils/stateOfMind';
 import styles from './DailyRecordMeta.module.css';
 import SleepStageChart from './SleepStageChart';
+import {diaryCalendarId} from './diaryCalendar';
 
 type WeatherResponse = {
   daily?: {
@@ -1384,6 +1385,7 @@ export default function DailyRecordMeta() {
         {dateLabel}（{weekday}
         {displayedDayStatus?.holiday && <>，<span className={styles.specialDay}>{displayedDayStatus.holiday}</span></>}）
         {displayedDayStatus && <>，{displayedDayStatus.label}</>}
+        <a className={styles.calendarLink} href={`#${diaryCalendarId}`}>查看日历 ↓</a>
       </div>
       {location && (
         <span className={styles.routeLine} aria-label={isMultiLocation ? '当天行程天气' : '当天地点天气'}>

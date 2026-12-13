@@ -9,6 +9,28 @@
   margin-bottom: 0.25rem;
 }
 
+.calendarLink {
+  display: none;
+}
+
+@media (max-width: 1279px) {
+  .calendarLink {
+    display: inline-flex;
+    align-items: center;
+    min-height: 36px;
+    margin-inline-start: 0.75rem;
+    color: var(--ifm-color-emphasis-800);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    white-space: nowrap;
+  }
+
+  .calendarLink:focus-visible {
+    outline: 2px solid var(--ifm-color-primary);
+    outline-offset: 2px;
+  }
+}
+
 .specialDay {
   color: var(--ifm-color-emphasis-650);
   font-weight: 500;

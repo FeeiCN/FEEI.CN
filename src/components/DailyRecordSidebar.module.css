@@ -1,5 +1,5 @@
 .sidebar { color: var(--ifm-font-color-base); font-size: 13px; line-height: 1.6; font-variant-numeric: tabular-nums; }
-.lifeSection, .yearSection, .readingSection { min-width: 0; }
+.lifeSection, .readingSection { min-width: 0; }
 .sidebar > * + * { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--ifm-color-emphasis-200); }
 .sidebar h2 { margin: 0; font-size: 13px; font-weight: 600; line-height: 1.5; }
 .monthsSection { min-width: 0; }
@@ -7,14 +7,18 @@
 .calendar { --calendar-day-size: 20px; width: 100%; min-width: 0; }
 .calendarHeader { min-height: 44px; margin-bottom: 6px; }
 .calendarHeader .recordCount { display: block; margin-top: 2px; }
-.monthHeader { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 8px; margin-bottom: 8px; }
-.monthTitle { min-width: 0; }
+.yearHeader { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; }
+.yearHeader > a { margin-left: auto; color: var(--ifm-color-emphasis-700); font-size: 11px; }
+.yearSelect { min-height: 32px; padding: 0 4px; border: 1px solid var(--ifm-color-emphasis-300); border-radius: 4px; background: var(--ifm-background-surface-color); color: inherit; font: inherit; font-weight: 600; cursor: pointer; }
+.calendarToolbar { display: flex; align-items: center; gap: 8px; margin-block: 4px; }
+.calendarToolbar .quickMonths { margin-left: auto; }
+.yearAsOf { color: var(--ifm-color-emphasis-700); font-size: 11px; }
 .recordCount { color: var(--ifm-color-emphasis-700); font-size: 10px; white-space: nowrap; }
 .monthNavigation { display: flex; }
 .monthNavigation button { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--ifm-font-color-base); cursor: pointer; }
 .monthNavigation button:hover:not(:disabled) { background: var(--ifm-hover-overlay); }
 .monthNavigation button:disabled { opacity: .25; cursor: default; }
-.sidebar button:focus-visible, .sidebar a:focus-visible { outline: 2px solid var(--ifm-color-primary); outline-offset: 2px; }
+.sidebar button:focus-visible, .sidebar a:focus-visible, .sidebar select:focus-visible { outline: 2px solid var(--ifm-color-primary); outline-offset: 2px; }
 .calendar :global(.annual-calendar__weekdays) { margin: 0 0 4px; gap: 2px; font-size: 9px; }
 .calendar :global(.annual-calendar__days) { margin-inline: 0; gap: 2px; }
 .calendar :global(.annual-calendar__days) > i { height: 24px; aspect-ratio: auto; }
@@ -43,14 +47,13 @@
 .diaryTime > span { white-space: nowrap; }
 .distance { color: var(--ifm-color-emphasis-700); }
 .distance strong { color: var(--ifm-font-color-base); font-weight: 600; }
-.yearProgress { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
 .timePercent { color: var(--ifm-color-emphasis-700); font-size: 13px; font-weight: 500; line-height: 1.5; }
 @media (max-width: 1279px) {
   .sidebar { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; gap: 28px; }
   .sidebar > * + * { margin-top: 0; padding-top: 8px; border-top: 0; }
   .monthsSection { grid-column: 1 / -1; }
   .calendar { --calendar-day-size: 22px; }
-  .monthNavigation button { width: 44px; height: 44px; }
+  .monthNavigation button { width: 36px; height: 44px; }
   .calendar .day, .calendar :global(.annual-calendar__days) > i { height: 28px; }
 }
 @media (max-width: 540px) {
@@ -58,19 +61,9 @@
   .sidebar > * + * { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--ifm-color-emphasis-200); }
 }
 
-.monthHeader h2 { min-width: 0; }
-.monthPickerTrigger { display: inline-flex; align-items: center; gap: 4px; min-height: 32px; padding: 0; border: 0; border-radius: 4px; background: transparent; color: inherit; font: inherit; white-space: nowrap; cursor: pointer; }
-.monthPickerTrigger > svg { flex-shrink: 0; color: var(--ifm-color-emphasis-600); }
-.monthPicker, .explanation { width: min(280px, calc(100vw - 24px)); padding: 16px; border: 1px solid var(--ifm-color-emphasis-200); border-radius: 10px; background: var(--ifm-background-surface-color); color: var(--ifm-font-color-base); font-family: var(--ifm-font-family-base); font-size: 12px; line-height: 1.7; box-shadow: 0 8px 24px rgba(0,0,0,.12); }
-.monthPicker [data-part='title'], .explanation [data-part='title'] { margin-bottom: 12px; padding-right: 24px; font-size: 13px; font-weight: 600; }
-.monthPicker select { width: 100%; height: 36px; padding: 0 8px; border: 1px solid var(--ifm-color-emphasis-300); border-radius: 5px; background: var(--ifm-background-color); color: inherit; font: inherit; }
-.monthPickerGrid { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 4px; margin-top: 10px; }
-.monthPickerGrid button { position: relative; min-height: 40px; padding: 4px; border: 0; border-radius: 5px; background: transparent; color: inherit; font: inherit; cursor: pointer; }
-.monthPickerGrid button:hover { background: var(--ifm-hover-overlay); }
-.monthPickerGrid button[aria-pressed='true'] { background: var(--ifm-font-color-base); color: var(--ifm-background-color); }
-.monthPickerGrid i { position: absolute; bottom: 5px; left: calc(50% - 1.5px); width: 3px; height: 3px; border-radius: 50%; background: currentColor; }
-.monthPicker > p { margin: 12px 0 0; color: var(--ifm-color-emphasis-700); font-size: 11px; }
-.monthPicker button:focus-visible, .monthPicker select:focus-visible, .explanation button:focus-visible, .explanation a:focus-visible { outline: 2px solid var(--ifm-font-color-base); outline-offset: 2px; }
+.explanation { width: min(280px, calc(100vw - 24px)); padding: 16px; border: 1px solid var(--ifm-color-emphasis-200); border-radius: 10px; background: var(--ifm-background-surface-color); color: var(--ifm-font-color-base); font-family: var(--ifm-font-family-base); font-size: 12px; line-height: 1.7; box-shadow: 0 8px 24px rgba(0,0,0,.12); }
+.explanation [data-part='title'] { margin-bottom: 12px; padding-right: 24px; font-size: 13px; font-weight: 600; }
+.explanation button:focus-visible, .explanation a:focus-visible { outline: 2px solid var(--ifm-font-color-base); outline-offset: 2px; }
 .explanation p { margin: 0 0 10px; }
 .explanation p:last-of-type { margin-bottom: 0; }
 .explanation a { text-decoration: underline; text-underline-offset: 3px; }
@@ -93,7 +86,6 @@
 .emptyMonth p { margin: 0 0 4px; }
 .emptyMonth > div { display: flex; justify-content: space-between; gap: 8px; }
 .emptyMonth button { min-height: 28px; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
-.timeTooltip { max-width: 240px; padding: 6px 10px; border-radius: 5px; background: var(--ifm-font-color-base); color: var(--ifm-background-color); font-size: 11px; }
 .lifeHeader { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .lifeTitle { display: flex; align-items: center; gap: 2px; }
 .lifeAge { margin: 4px 0 10px; color: var(--ifm-color-emphasis-700); font-size: 11px; }
@@ -110,34 +102,27 @@
 .referenceButton:hover { background: var(--ifm-hover-overlay); }
 @media (max-width: 540px) {
   .lifeGrid { max-width: none; }
-  .monthPickerTrigger, .referenceButton, .legendHelp { min-height: 44px; }
+  .yearSelect, .referenceButton, .legendHelp { min-height: 44px; }
   .quickMonths button { min-height: 28px; }
   .referenceButton { width: 44px; }
-  .monthPickerGrid button { min-height: 44px; }
   .explanationClose { width: 44px; height: 44px; }
 }
 
 .lifeGrid i[data-reading-year] { outline: 1px solid var(--ifm-font-color-base); outline-offset: 1px; }
-.yearContext { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; margin: 5px 0 8px; color: var(--ifm-color-emphasis-700); font-size: 10px; }
-.yearContext a { color: inherit; white-space: nowrap; }
-.yearMonthGrid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 2px; }
-.yearMonthGrid button { display: flex; align-items: center; justify-content: center; height: 22px; min-width: 0; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; cursor: pointer; }
-.yearMonthGrid button > span { display: flex; align-items: center; justify-content: center; flex: none; width: min(18px, 100%); aspect-ratio: 1; border-radius: 2px; font-size: 10px; font-weight: 500; line-height: 1; white-space: nowrap; }
-.yearMonthGrid button[data-phase='past'] > span { background: var(--ifm-font-color-base); color: var(--ifm-background-color); }
-.yearMonthGrid button[data-phase='current'] > span { background: var(--ifm-color-emphasis-300); color: var(--ifm-font-color-base); }
-.yearMonthGrid button[data-phase='future'] > span { box-shadow: inset 0 0 0 1px var(--ifm-color-emphasis-200); color: var(--ifm-color-emphasis-600); }
-.yearMonthGrid button[data-reading-month] > span { outline: 1px solid var(--ifm-font-color-base); outline-offset: 1px; }
-.yearMonthGrid button[aria-pressed='true']:not([data-reading-month]) > span { outline: 1px dashed var(--ifm-font-color-base); outline-offset: 1px; }
-.yearMonthGrid button:hover > span { filter: brightness(.9); }
-.yearAsOf { display: flex; justify-content: space-between; gap: 6px; margin: 6px 0 0; color: var(--ifm-color-emphasis-700); font-size: 10px; }
-.yearSection h2:focus-visible { outline: 2px solid var(--ifm-font-color-base); outline-offset: 2px; }
-@media (max-width: 1279px) {
-  .yearMonthGrid { max-width: 312px; }
-  .yearMonthGrid button { height: 28px; }
+.yearMonthGrid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 2px; margin-top: 6px; }
+.yearMonthGrid button { display: grid; align-content: center; gap: 4px; min-width: 0; min-height: 32px; padding: 4px 2px; border: 1px solid transparent; border-radius: 4px; background: transparent; color: var(--ifm-color-emphasis-700); font: inherit; font-size: 11px; line-height: 1; cursor: pointer; }
+.yearMonthGrid button[data-reading-month] { border-color: var(--ifm-color-emphasis-500); }
+.yearMonthGrid button[aria-pressed='true'] { border-color: var(--ifm-font-color-base); background: var(--ifm-color-emphasis-100); color: var(--ifm-font-color-base); font-weight: 600; }
+.yearMonthGrid button[aria-pressed='true']:not([data-reading-month]) { border-style: dashed; }
+.yearMonthGrid button:hover { background: var(--ifm-color-emphasis-200); }
+.yearMonthGrid button[aria-current='date'] .monthTrack > i { background: var(--ifm-color-primary); }
+.monthTrack { display: block; height: 3px; overflow: hidden; border-radius: 2px; background: var(--ifm-color-emphasis-300); }
+.monthTrack > i { display: block; height: 100%; background: var(--ifm-font-color-base); }
+@media (pointer: coarse) {
+  .yearMonthGrid button { min-height: 44px; }
 }
 @media (min-width: 1280px) and (max-width: 1399px) {
   .lifeGrid { grid-template-columns: repeat(6, minmax(0,1fr)); max-width: 178px; }
-  .yearMonthGrid { grid-template-columns: repeat(6, minmax(0,1fr)); }
 }
 @media (min-width: 541px) and (max-width: 639px) {
   .lifeGrid { grid-template-columns: repeat(6, minmax(0,1fr)); max-width: 178px; }

@@ -3,9 +3,9 @@
 .sidebar > * + * { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--ifm-color-emphasis-200); }
 .sidebar h2 { margin: 0; font-size: 13px; font-weight: 600; line-height: 1.5; }
 .monthsSection { min-width: 0; scroll-margin-top: calc(var(--ifm-navbar-height) + 12px); }
-.calendars { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; max-width: 420px; }
-.calendar { --calendar-day-size: 20px; width: 100%; min-width: 0; }
-.calendarHeader { min-height: 44px; margin-bottom: 6px; }
+.calendars { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; max-width: 280px; }
+.calendar { --calendar-day-size: 16px; --calendar-day-row: 20px; min-width: 0; }
+.calendarHeader { margin-bottom: 5px; }
 .calendarHeader .recordCount { display: block; margin-top: 2px; }
 .yearHeader { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; }
 .yearHeader > a { margin-left: auto; color: var(--ifm-color-emphasis-700); font-size: 11px; }
@@ -19,10 +19,10 @@
 .monthNavigation button:hover:not(:disabled) { background: var(--ifm-hover-overlay); }
 .monthNavigation button:disabled { opacity: .25; cursor: default; }
 .sidebar button:focus-visible, .sidebar a:focus-visible, .sidebar select:focus-visible { outline: 2px solid var(--ifm-color-primary); outline-offset: 2px; }
-.calendar :global(.annual-calendar__weekdays) { margin: 0 0 4px; gap: 2px; font-size: 9px; }
-.calendar :global(.annual-calendar__days) { margin-inline: 0; gap: 2px; }
-.calendar :global(.annual-calendar__days) > i { height: 24px; aspect-ratio: auto; }
-.calendar .day { display: flex; align-items: center; justify-content: center; position: relative; width: 100%; height: 24px; aspect-ratio: auto; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; font: inherit; font-size: 11px; font-weight: 500; line-height: 1; transform: none; }
+.calendar :global(.annual-calendar__weekdays) { margin: 0 0 3px; gap: 1px; font-size: 9px; }
+.calendar :global(.annual-calendar__days) { margin-inline: 0; gap: 1px; }
+.calendar :global(.annual-calendar__days) > i { height: var(--calendar-day-row); aspect-ratio: auto; }
+.calendar .day { display: flex; align-items: center; justify-content: center; position: relative; width: 100%; height: var(--calendar-day-row); aspect-ratio: auto; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; font: inherit; font-size: 11px; font-weight: 500; line-height: 1; transform: none; }
 .calendar .day > span { display: flex; align-items: center; justify-content: center; flex: 0 1 var(--calendar-day-size); width: var(--calendar-day-size); height: var(--calendar-day-size); border-radius: 2px; color: var(--ifm-color-emphasis-600); }
 .calendar .day:global(.annual-calendar__day--recorded) { background: transparent; color: var(--heat-text); cursor: pointer; box-shadow: none; }
 .calendar .day:global(.annual-calendar__day--recorded) > span { background: var(--heat-color); color: var(--heat-text); box-shadow: inset 0 0 0 1px var(--heat-border, transparent); }
@@ -30,7 +30,7 @@
 .calendar .day:hover, .calendar .day:focus-visible, .calendar .day[data-state='open'] { transform: none; background: transparent; box-shadow: none; }
 .calendar .day[aria-current='date'] > span { outline: 1px solid var(--ifm-font-color-base); outline-offset: 1px; }
 .calendar .day:focus-visible { outline: none; }
-.calendar .day:focus-visible > span { outline: 2px solid var(--ifm-font-color-base); outline-offset: 3px; }
+.calendar .day:focus-visible > span { outline: 2px solid var(--ifm-font-color-base); outline-offset: 0; }
 .monthsSection :global(.annual-calendar__heat-1) { --heat-color: #fafafa; --heat-text: #454545; --heat-border: #dedede; }
 .monthsSection :global(.annual-calendar__heat-2) { --heat-color: #dedede; --heat-text: #333; }
 .monthsSection :global(.annual-calendar__heat-3) { --heat-color: #686868; --heat-text: #fff; }
@@ -53,9 +53,10 @@
   .sidebar { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; gap: 28px; }
   .sidebar > * + * { margin-top: 0; padding-top: 8px; border-top: 0; }
   .monthsSection { grid-column: 1 / -1; }
-  .calendar { --calendar-day-size: 22px; }
   .monthNavigation button { width: 36px; height: 44px; }
-  .calendar .day, .calendar :global(.annual-calendar__days) > i { height: 28px; }
+}
+@media (pointer: coarse) {
+  .calendar { --calendar-day-row: 24px; }
 }
 @media (max-width: 540px) {
   .sidebar { display: block; max-width: 350px; margin-inline: auto; }

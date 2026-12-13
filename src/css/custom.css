@@ -1666,6 +1666,23 @@ table.standard-consent-example .feei-table-wrap[data-columns='3'] > table :is(th
   background: var(--ifm-color-emphasis-200);
 }
 
+.dailyRecordMediaTime {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  max-width: calc(100% - 12px);
+  padding: 2px 5px;
+  border-radius: 3px;
+  background: rgba(0, 0, 0, 0.65);
+  color: #fff;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.5;
+  pointer-events: none;
+}
+
+.dailyRecordMediaFrame:has(video) .dailyRecordMediaTime { top: 6px; bottom: auto; }
+
 .dailyRecordMediaFrame img,
 .dailyRecordMediaFrame video {
   display: block;

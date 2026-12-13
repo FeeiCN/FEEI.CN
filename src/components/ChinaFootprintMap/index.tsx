@@ -1,6 +1,9 @@
 import {useEffect, useMemo, useState} from 'react';
 import BrowserOnly from '@docusaurus/BrowserOnly';
 import {useColorMode} from '@docusaurus/theme-common';
+import Link from '@docusaurus/Link';
+import {usePluginData} from '@docusaurus/useGlobalData';
+import type {HomeRecord} from '../../../plugins/homeRecordsPlugin';
 import ReactECharts from 'echarts-for-react';
 import * as echarts from 'echarts';
 import styles from './styles.module.css';
@@ -702,6 +705,7 @@ function buildChinaOption(data: ProvinceVisit[], isDark: boolean, isMobile: bool
 }
 
 function ChinaFootprintMapInner() {
+  const {dailyRecords} = usePluginData('home-records-plugin') as {dailyRecords: HomeRecord[]};
   const {colorMode} = useColorMode();
   const isDark = colorMode === 'dark';
   const [ready, setReady] = useState(false);
@@ -843,6 +847,7 @@ function ChinaFootprintMapInner() {
         </div>
       ) : null}
       <div className={styles.tableWrap}>
+        <p className={styles.dateNote}>日期链接来自同年日记的地点记录；没有对应日记的足迹保留年份。</p>
         <table className={styles.table}>
           <thead>
             <tr>
@@ -871,7 +876,18 @@ function ChinaFootprintMapInner() {
                             : styles.footprintItem}
                         >
                           <span className={styles.provinceName}>{province}</span>
-                          {places}
+                          {places?.split('、').map((place, index) => {
+                            const visits = dailyRecords.filter((record) => Number(record.date.slice(0, 4)) === item.year
+                              && record.location?.split(/\s*(?:→|·|\/|、)\s*/).includes(place));
+                            return <span key={place} className={styles.place}>
+                              {index > 0 && '、'}{place}
+                              {visits.length > 0 && <span className={styles.visitDates} aria-label={`${place}的日记`}>
+                                {visits.map((record) => <Link key={record.date} to={record.to} title={`${record.date} · ${record.title}`} aria-label={`${record.date} ${place}：${record.title}`}>
+                                  <time dateTime={record.date}>{record.date.slice(5).replace('-', '.')}</time>
+                                </Link>)}
+                              </span>}
+                            </span>;
+                          })}
                         </div>
                       ))}
                     </div>

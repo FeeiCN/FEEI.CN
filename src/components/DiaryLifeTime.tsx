@@ -37,11 +37,11 @@ export default function DiaryLifeTime({today, readingDate}: {today: string; read
           data-reading-year={readingLife.age >= index && readingLife.age < index + duration || undefined}
           data-reference-partial={duration < 1 || undefined}
           style={{background: `linear-gradient(to right, var(--ifm-color-emphasis-200) ${duration * 100}%, transparent ${duration * 100}%)`}} aria-hidden="true">
-          <span style={{width: `${elapsed * 100}%`}} /><b>{index + 1}</b>
+          <span style={{width: `${elapsed * 100}%`}} /><b>{index + 1}<small>{Number(birthDate.slice(0, 4)) + index + 1}</small></b>
         </i>;
       })}
     </div>
-    <div className={styles.lifeScale}>一格一年 · 日记第 {readingLife.years + 1} 年</div>
+    <div className={styles.lifeScale}>一格一年 · 上方为岁数，下方为满岁年份 · 日记第 {readingLife.years + 1} 年</div>
     <div className={styles.timeKeys}><span><i className={styles.elapsedKey} />实心：已走过</span><span><i className={styles.currentKey} />描边：日记位置</span></div>
   </section>;
 }

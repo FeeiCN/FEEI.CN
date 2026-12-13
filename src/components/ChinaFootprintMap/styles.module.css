@@ -217,6 +217,13 @@ html[data-theme='dark'] .legendSwatchVisited {
   line-height: 1.55;
 }
 
+.place { display: inline-block; margin-right: 0.35rem; }
+.dateNote { margin: 0 0 0.5rem; color: var(--ifm-color-emphasis-700); font-size: 0.75rem; }
+.visitDates { display: inline-flex; flex-wrap: wrap; gap: 0.15rem 0.4rem; margin-left: 0.3rem; font-size: 0.75rem; font-variant-numeric: tabular-nums; }
+.visitDates a { color: var(--ifm-color-emphasis-700); text-decoration: underline; text-underline-offset: 2px; }
+.visitDates a:hover { color: var(--ifm-color-primary); }
+.visitDates a:focus-visible { outline: 2px solid var(--ifm-color-primary); outline-offset: 2px; }
+
 .footprintItemIndented {
   padding-left: 1.25rem;
 }

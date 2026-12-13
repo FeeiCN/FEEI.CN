@@ -14,6 +14,7 @@ type PhotoEntry = {
   type?: unknown;
   width?: unknown;
   height?: unknown;
+  taken_at?: unknown;
 };
 
 type AlbumMedia = {
@@ -22,6 +23,7 @@ type AlbumMedia = {
   height: number;
   alt: string;
   mediaType: 'photo' | 'video';
+  takenAt?: string;
 };
 
 type MediaPhase = 'loading' | 'ready' | 'empty' | 'error';
@@ -101,7 +103,7 @@ export default function DailyRecordPhotos() {
 
         const candidates = entries
           .map((entry) => {
-            if (typeof entry === 'string') return {value: entry, width: null, height: null};
+            if (typeof entry === 'string') return {value: entry, width: null, height: null, mediaType: isVideoUrl(entry) ? 'video' : 'photo', takenAt: undefined};
             if (!entry || typeof entry !== 'object') return null;
             const photo = entry as PhotoEntry;
             const value = typeof photo.url === 'string' ? photo.url : photo.name;
@@ -111,6 +113,7 @@ export default function DailyRecordPhotos() {
                   width: positiveNumber(photo.width),
                   height: positiveNumber(photo.height),
                   mediaType: photo.type === 'video' || isVideoUrl(value) ? 'video' : 'photo',
+                  takenAt: typeof photo.taken_at === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/.test(photo.taken_at) && Number.isFinite(Date.parse(photo.taken_at)) ? photo.taken_at : undefined,
                 }
               : null;
           })
@@ -119,6 +122,7 @@ export default function DailyRecordPhotos() {
             width: number | null;
             height: number | null;
             mediaType: 'photo' | 'video';
+            takenAt: string | undefined;
           } => Boolean(value))
           .map((entry) => ({
             ...entry,
@@ -129,6 +133,7 @@ export default function DailyRecordPhotos() {
             width: number | null;
             height: number | null;
             mediaType: 'photo' | 'video';
+            takenAt: string | undefined;
             src: string;
           } => Boolean(entry.src));
         const uniqueMedia = [...new Map(candidates.map((entry) => [entry.src, entry])).values()];
@@ -138,6 +143,7 @@ export default function DailyRecordPhotos() {
           height: item.height || 3,
           alt: '',
           mediaType: item.mediaType,
+          takenAt: item.takenAt,
         } satisfies AlbumMedia));
 
         if (!active) return;
@@ -257,6 +263,7 @@ export default function DailyRecordPhotos() {
                     className="react-photo-album--image"
                     src={photo.src}
                     alt={photo.alt}
+                    data-caption={photo.takenAt ? `拍摄于 ${photo.takenAt.slice(0, 19).replace('T', ' ').replaceAll('-', '.')}` : undefined}
                     loading={index < 2 ? 'eager' : 'lazy'}
                     decoding="async"
                     fetchPriority={index === 0 ? 'high' : 'auto'}
@@ -271,6 +278,9 @@ export default function DailyRecordPhotos() {
                 {itemPhases[photo.src] === 'loading' ? (
                   <span className="dailyRecordMediaMessage" role="status">加载中…</span>
                 ) : null}
+                {photo.takenAt && <time className="dailyRecordMediaTime" dateTime={photo.takenAt} title={`拍摄时间：${photo.takenAt}`}>
+                  {photo.takenAt.slice(0, 19).replace('T', ' ').replaceAll('-', '.')}
+                </time>}
                 {itemPhases[photo.src] === 'error' ? (
                   <button
                     className="dailyRecordMediaMessage dailyRecordMediaMessage--error"

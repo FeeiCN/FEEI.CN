@@ -1,6 +1,6 @@
 .sidebar { color: var(--ifm-font-color-base); font-size: 13px; line-height: 1.6; font-variant-numeric: tabular-nums; }
 .lifeSection, .yearSection, .readingSection { min-width: 0; }
-.sidebar section + section { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--ifm-color-emphasis-200); }
+.sidebar > * + *, .calendars section + section { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--ifm-color-emphasis-200); }
 .sidebar h2 { margin: 0; font-size: 13px; font-weight: 600; line-height: 1.5; }
 .calendar { --calendar-day-size: 20px; width: 100%; max-width: 170px; }
 .monthHeader { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 8px; margin-bottom: 8px; }
@@ -43,14 +43,14 @@
 .timePercent { color: var(--ifm-color-emphasis-700); font-size: 13px; font-weight: 500; line-height: 1.5; }
 @media (max-width: 1279px) {
   .sidebar { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; gap: 28px; }
-  .sidebar section + section { margin-top: 0; padding-top: 8px; border-top: 0; }
+  .sidebar > * + * { margin-top: 0; padding-top: 8px; border-top: 0; }
   .calendar { --calendar-day-size: 22px; max-width: 196px; }
   .monthNavigation button { width: 44px; height: 44px; }
   .calendar .day, .calendar :global(.annual-calendar__days) > i { height: 28px; }
 }
 @media (max-width: 540px) {
   .sidebar { display: block; max-width: 350px; margin-inline: auto; }
-  .sidebar section + section { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--ifm-color-emphasis-200); }
+  .sidebar > * + *, .calendars section + section { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--ifm-color-emphasis-200); }
 }
 
 .monthHeader h2 { min-width: 0; }
@@ -93,10 +93,11 @@
 .lifeTitle { display: flex; align-items: center; gap: 2px; }
 .lifeAge { margin: 4px 0 10px; color: var(--ifm-color-emphasis-700); font-size: 11px; }
 .lifeAge strong { color: var(--ifm-font-color-base); font-weight: 600; }
-.lifeGrid { display: grid; grid-template-columns: repeat(16, minmax(0,1fr)); gap: 2px; max-width: 286px; }
-.lifeGrid i { position: relative; display: block; min-width: 0; aspect-ratio: 1; border-radius: 2px; isolation: isolate; font-style: normal; }
+.lifeGrid { display: grid; grid-template-columns: repeat(6, minmax(0,1fr)); gap: 3px; max-width: 286px; }
+.lifeGrid i { position: relative; display: block; min-width: 0; height: 32px; border-radius: 2px; isolation: isolate; font-style: normal; }
 .lifeGrid i > span { display: block; height: 100%; border-radius: inherit; background: var(--ifm-font-color-base); }
-.lifeGrid b { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #fff; mix-blend-mode: difference; font-size: 10px; font-weight: 500; line-height: 1; }
+.lifeGrid b { position: absolute; inset: 0; display: flex; flex-direction: column; gap: 3px; align-items: center; justify-content: center; color: #fff; mix-blend-mode: difference; font-size: 11px; font-weight: 500; line-height: 1; }
+.lifeGrid small { font-size: 9px; font-weight: 400; }
 .lifeGrid i[data-reference-partial] b { color: var(--ifm-font-color-base); mix-blend-mode: normal; }
 .lifeScale { margin-top: 6px; color: var(--ifm-color-emphasis-700); font-size: 10px; }
 .timeKeys { margin-top: 4px; }
@@ -130,9 +131,9 @@
   .yearMonthGrid button { height: 28px; }
 }
 @media (min-width: 1280px) and (max-width: 1399px) {
-  .lifeGrid { grid-template-columns: repeat(10, minmax(0,1fr)); max-width: 178px; }
+  .lifeGrid { grid-template-columns: repeat(6, minmax(0,1fr)); max-width: 178px; }
   .yearMonthGrid { grid-template-columns: repeat(6, minmax(0,1fr)); }
 }
 @media (min-width: 541px) and (max-width: 639px) {
-  .lifeGrid { grid-template-columns: repeat(10, minmax(0,1fr)); max-width: 178px; }
+  .lifeGrid { grid-template-columns: repeat(6, minmax(0,1fr)); max-width: 178px; }
 }

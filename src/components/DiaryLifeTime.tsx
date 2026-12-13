@@ -43,7 +43,6 @@ export default function DiaryLifeTime({today, readingDate}: {today: string; read
         </i>;
       })}
     </div>
-    <div className={styles.lifeScale}>上方是人生第几年，下方是起始年份后两位 · 日记第 {readingLife.years + 1} 年</div>
     <div className={styles.timeKeys}><span><i className={styles.elapsedKey} />实心：已走过</span><span><i className={styles.currentKey} />描边：日记位置</span></div>
   </section>;
 }

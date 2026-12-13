@@ -174,19 +174,14 @@ export default function DailyRecordSidebar({date}: {date: string}) {
             <span>少</span>{[1, 2, 3, 4].map((level) => <i key={level} className={`annual-calendar__heat-${level}`} aria-hidden="true" />)}<span>多</span>
           </div>
         )}
-        <div className={styles.dateKeys}>
-          <span><i className={styles.currentKey} aria-hidden="true" />正在阅读</span>
-          <span><i className={styles.todayKey} aria-hidden="true" />今天</span>
-        </div>
+        <span className={styles.dateKey}><i className={styles.todayKey} aria-hidden="true" />今天</span>
+        <span className={styles.dateKey}>
+          <i className={styles.currentKey} aria-hidden="true" />正在阅读
+          <time dateTime={date}>{date.replaceAll('-', '.')}</time>
+          {elapsed !== null && <span>· {elapsed > 0 ? `距今 ${elapsed.toLocaleString('zh-CN')} 天` : elapsed === 0 ? '写于今天' : `还有 ${-elapsed} 天`}</span>}
+        </span>
       </div>
     </section>
     {today && <DiaryLifeTime today={today} readingDate={date} />}
-
-    <section className={styles.readingSection} aria-labelledby={`${id}-reading`}>
-      <h2 id={`${id}-reading`}>正在阅读</h2>
-      <p className={styles.diaryTime}><span><time dateTime={date}>{date.replaceAll('-', '.')}</time> · 第 {position.day} 天</span>
-        {elapsed !== null && <span className={styles.distance}>{elapsed > 0 ? <>距今 <strong>{elapsed.toLocaleString('zh-CN')}</strong> 天</> : elapsed === 0 ? '写于今天' : <>还有 <strong>{-elapsed}</strong> 天</>}</span>}
-      </p>
-    </section>
   </div>;
 }

@@ -1,5 +1,5 @@
 .sidebar { color: var(--ifm-font-color-base); font-size: 13px; line-height: 1.6; font-variant-numeric: tabular-nums; }
-.lifeSection, .readingSection { min-width: 0; }
+.lifeSection { min-width: 0; }
 .sidebar > * + * { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--ifm-color-emphasis-200); }
 .sidebar h2 { margin: 0; font-size: 13px; font-weight: 600; line-height: 1.5; }
 .monthsSection { min-width: 0; scroll-margin-top: calc(var(--ifm-navbar-height) + 12px); }
@@ -39,15 +39,11 @@
 :global([data-theme='dark']) .monthsSection :global(.annual-calendar__heat-2) { --heat-color: #484848; --heat-text: #f5f5f5; }
 :global([data-theme='dark']) .monthsSection :global(.annual-calendar__heat-3) { --heat-color: #a3a3a3; --heat-text: #161616; }
 :global([data-theme='dark']) .monthsSection :global(.annual-calendar__heat-4) { --heat-color: #efefef; --heat-text: #171717; }
-.calendarLegend { display: flex; flex-wrap: wrap; align-items: center; gap: 0 16px; margin-top: 8px; }
-.legend { display: flex; align-items: center; gap: 4px; color: var(--ifm-color-emphasis-700); font-size: 10px; }
+.calendarLegend { display: flex; flex-wrap: wrap; align-items: center; gap: 0 16px; margin-top: 8px; color: var(--ifm-color-emphasis-700); font-size: 10px; }
+.legend { display: flex; align-items: center; gap: 4px; }
 .legend i { width: 7px; height: 7px; border-radius: 2px; background: var(--heat-color); box-shadow: inset 0 0 0 1px var(--heat-border, transparent); }
-.currentKey { width: 7px; height: 7px; margin-left: auto; border: 1px solid var(--ifm-font-color-base); border-radius: 2px; }
+.currentKey { width: 7px; height: 7px; border: 1px solid var(--ifm-font-color-base); border-radius: 2px; }
 .yearLink { display: inline-block; margin-top: 10px; color: var(--ifm-color-emphasis-700); font-size: 11px; }
-.diaryTime { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 8px; margin: 8px 0 0; color: var(--ifm-color-emphasis-700); font-size: 11px; }
-.diaryTime > span { white-space: nowrap; }
-.distance { color: var(--ifm-color-emphasis-700); }
-.distance strong { color: var(--ifm-font-color-base); font-weight: 600; }
 .timePercent { color: var(--ifm-color-emphasis-700); font-size: 13px; font-weight: 500; line-height: 1.5; }
 @media (max-width: 1279px) {
   .sidebar { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; gap: 28px; }
@@ -78,9 +74,8 @@
 .calendar .today > span::after { content: ''; position: absolute; bottom: 2px; left: calc(50% - 1px); width: 2px; height: 2px; border-radius: 50%; background: currentColor; }
 .legendHelp, .referenceButton { min-height: 24px; padding: 0; border: 0; background: transparent; color: var(--ifm-color-emphasis-700); font: inherit; text-align: left; cursor: pointer; }
 .legendHelp { font-size: 10px; }
-.dateKeys, .timeKeys { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; color: var(--ifm-color-emphasis-700); font-size: 10px; }
-.dateKeys > span, .timeKeys > span { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
-.dateKeys .currentKey, .timeKeys .currentKey { margin: 0; }
+.timeKeys { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; color: var(--ifm-color-emphasis-700); font-size: 10px; }
+.dateKey, .timeKeys > span { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
 .elapsedKey { width: 7px; height: 7px; border-radius: 2px; background: var(--ifm-font-color-base); }
 .todayKey { display: inline-block; width: 3px; height: 3px; border-radius: 50%; background: var(--ifm-font-color-base); }
 .emptyMonth { margin-top: 8px; color: var(--ifm-color-emphasis-700); font-size: 11px; }

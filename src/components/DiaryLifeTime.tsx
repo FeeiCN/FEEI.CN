@@ -32,17 +32,18 @@ export default function DiaryLifeTime({today, readingDate}: {today: string; read
     <div className={styles.lifeGrid} role="progressbar" aria-label="人生时间，按全国人均预期寿命参考" aria-valuemin={0} aria-valuemax={referenceYears}
       aria-valuenow={Math.min(referenceYears, life.age)} aria-valuetext={`已走过 ${life.years} 年 ${life.days} 天，参考刻度 ${referenceYears} 年`}>
       {Array.from({length: Math.ceil(referenceYears)}, (_, index) => {
+        const year = String(birthYear + index);
         const duration = Math.min(1, referenceYears - index);
         const elapsed = Math.max(0, Math.min(duration, life.age - index));
         return <i key={index} data-life-year={index + 1} data-current-year={life.age >= index && life.age < index + duration || undefined}
           data-reading-year={readingLife.age >= index && readingLife.age < index + duration || undefined}
           data-reference-partial={duration < 1 || undefined}
           style={{background: `linear-gradient(to right, var(--ifm-color-emphasis-200) ${duration * 100}%, transparent ${duration * 100}%)`}} aria-hidden="true">
-          <span style={{width: `${elapsed * 100}%`}} /><b>{index + 1}<small>{birthYear + index}</small></b>
+          <span style={{width: `${elapsed * 100}%`}} /><b>{index + 1}<small title={year}>{year.slice(-2)}</small></b>
         </i>;
       })}
     </div>
-    <div className={styles.lifeScale}>上方是人生第几年，下方是起始年份 · 日记第 {readingLife.years + 1} 年</div>
+    <div className={styles.lifeScale}>上方是人生第几年，下方是起始年份后两位 · 日记第 {readingLife.years + 1} 年</div>
     <div className={styles.timeKeys}><span><i className={styles.elapsedKey} />实心：已走过</span><span><i className={styles.currentKey} />描边：日记位置</span></div>
   </section>;
 }

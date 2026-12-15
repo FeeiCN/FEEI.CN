@@ -1,12 +1,12 @@
 {
   "vendor": "openai",
-  "fetchedAt": "2026-12-15 19:42:51",
+  "fetchedAt": "2026-12-16 00:42:53",
   "source": "ai.feei.cn",
   "source_endpoint": "https://ai.feei.cn/api/v1/admin/usage/stats",
   "timezone": "Asia/Shanghai",
   "sync_window": {
-    "start_date": "2026-11-16",
-    "end_date": "2026-12-15",
+    "start_date": "2026-11-17",
+    "end_date": "2026-12-16",
     "days": 30
   },
   "daily_token_usage": {
@@ -184,7 +184,7 @@
     "2026-12-12": 7906117,
     "2026-12-13": 55936949,
     "2026-12-14": 19032154,
-    "2026-12-15": 2124211
+    "2026-12-15": 4246230
   },
   "date_usage_stats": {
     "2026-05-22": {
@@ -2672,28 +2672,40 @@
       "average_duration_ms": 13273.735632183909
     },
     "2026-12-15": {
-      "total_requests": 36,
-      "total_input_tokens": 410973,
-      "total_output_tokens": 21852,
-      "total_cache_tokens": 1691386,
+      "total_requests": 59,
+      "total_input_tokens": 642229,
+      "total_output_tokens": 35126,
+      "total_cache_tokens": 3568875,
       "total_cache_creation_tokens": 0,
-      "total_cache_read_tokens": 1691386,
-      "total_tokens": 2124211,
-      "total_cost": 1.331867,
-      "total_actual_cost": 2.582225,
-      "average_duration_ms": 23377.972222222223
+      "total_cache_read_tokens": 3568875,
+      "total_tokens": 4246230,
+      "total_cost": 5.856254,
+      "total_actual_cost": 9.368807,
+      "average_duration_ms": 20135.79661016949
+    },
+    "2026-12-16": {
+      "total_requests": 0,
+      "total_input_tokens": 0,
+      "total_output_tokens": 0,
+      "total_cache_tokens": 0,
+      "total_cache_creation_tokens": 0,
+      "total_cache_read_tokens": 0,
+      "total_tokens": 0,
+      "total_cost": 0.0,
+      "total_actual_cost": 0.0,
+      "average_duration_ms": 0
     }
   },
-  "window_total_requests": 920,
-  "window_total_cost": 29.275532,
-  "window_total_actual_cost": 58.469556,
+  "window_total_requests": 943,
+  "window_total_cost": 33.79992,
+  "window_total_actual_cost": 65.256137,
   "total_token_consumed": "12.59B",
   "total_days": 175,
   "active_days": 175,
-  "current_consecutive_days": 68,
+  "current_consecutive_days": 69,
   "most_active_day": {
     "date": "2026-10-25",
     "token_count": "1.23B"
   },
-  "daily_avg_token_consumed": "71.96M"
+  "daily_avg_token_consumed": "71.97M"
 }

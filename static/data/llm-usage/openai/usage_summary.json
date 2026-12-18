@@ -1,6 +1,6 @@
 {
   "vendor": "openai",
-  "fetchedAt": "2026-12-18 03:20:24",
+  "fetchedAt": "2026-12-18 10:10:45",
   "source": "ai.feei.cn",
   "source_endpoint": "https://ai.feei.cn/api/v1/admin/usage/stats",
   "timezone": "Asia/Shanghai",
@@ -186,7 +186,8 @@
     "2026-12-14": 19032154,
     "2026-12-15": 4246230,
     "2026-12-16": 26206994,
-    "2026-12-17": 41234701
+    "2026-12-17": 41234701,
+    "2026-12-18": 729219
   },
   "date_usage_stats": {
     "2026-05-22": {
@@ -2662,16 +2663,16 @@
       "average_duration_ms": 0
     },
     "2026-12-14": {
-      "total_requests": 261,
-      "total_input_tokens": 2871029,
-      "total_output_tokens": 135348,
-      "total_cache_tokens": 16025777,
+      "total_requests": 0,
+      "total_input_tokens": 0,
+      "total_output_tokens": 0,
+      "total_cache_tokens": 0,
       "total_cache_creation_tokens": 0,
-      "total_cache_read_tokens": 16025777,
-      "total_tokens": 19032154,
-      "total_cost": 8.698116,
-      "total_actual_cost": 17.396231,
-      "average_duration_ms": 13273.735632183909
+      "total_cache_read_tokens": 0,
+      "total_tokens": 0,
+      "total_cost": 0.0,
+      "total_actual_cost": 0.0,
+      "average_duration_ms": 0
     },
     "2026-12-15": {
       "total_requests": 59,
@@ -2710,28 +2711,28 @@
       "average_duration_ms": 20602.471882640588
     },
     "2026-12-18": {
-      "total_requests": 0,
-      "total_input_tokens": 0,
-      "total_output_tokens": 0,
-      "total_cache_tokens": 0,
+      "total_requests": 14,
+      "total_input_tokens": 183587,
+      "total_output_tokens": 6923,
+      "total_cache_tokens": 538709,
       "total_cache_creation_tokens": 0,
-      "total_cache_read_tokens": 0,
-      "total_tokens": 0,
-      "total_cost": 0.0,
-      "total_actual_cost": 0.0,
-      "average_duration_ms": 0
+      "total_cache_read_tokens": 538709,
+      "total_tokens": 729219,
+      "total_cost": 0.490275,
+      "total_actual_cost": 1.470825,
+      "average_duration_ms": 11356.92857142857
     }
   },
-  "window_total_requests": 1034,
-  "window_total_cost": 71.538205,
-  "window_total_actual_cost": 155.644547,
+  "window_total_requests": 787,
+  "window_total_cost": 63.330364,
+  "window_total_actual_cost": 139.71914,
   "total_token_consumed": "12.66B",
-  "total_days": 177,
-  "active_days": 177,
+  "total_days": 178,
+  "active_days": 178,
   "current_consecutive_days": 71,
   "most_active_day": {
     "date": "2026-10-25",
     "token_count": "1.23B"
   },
-  "daily_avg_token_consumed": "71.54M"
+  "daily_avg_token_consumed": "71.14M"
 }

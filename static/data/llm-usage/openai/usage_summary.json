@@ -1,6 +1,6 @@
 {
   "vendor": "openai",
-  "fetchedAt": "2026-12-20 02:50:47",
+  "fetchedAt": "2026-12-20 09:51:17",
   "source": "ai.feei.cn",
   "source_endpoint": "https://ai.feei.cn/api/v1/admin/usage/stats",
   "timezone": "Asia/Shanghai",
@@ -188,7 +188,8 @@
     "2026-12-16": 26206994,
     "2026-12-17": 41234701,
     "2026-12-18": 11488220,
-    "2026-12-19": 20613161
+    "2026-12-19": 20613161,
+    "2026-12-20": 759276
   },
   "date_usage_stats": {
     "2026-05-22": {
@@ -2736,28 +2737,28 @@
       "average_duration_ms": 15238.492
     },
     "2026-12-20": {
-      "total_requests": 0,
-      "total_input_tokens": 0,
-      "total_output_tokens": 0,
-      "total_cache_tokens": 0,
+      "total_requests": 10,
+      "total_input_tokens": 121831,
+      "total_output_tokens": 5891,
+      "total_cache_tokens": 631554,
       "total_cache_creation_tokens": 0,
-      "total_cache_read_tokens": 0,
-      "total_tokens": 0,
-      "total_cost": 0.0,
-      "total_actual_cost": 0.0,
-      "average_duration_ms": 0
+      "total_cache_read_tokens": 631554,
+      "total_tokens": 759276,
+      "total_cost": 2.144414,
+      "total_actual_cost": 12.866484,
+      "average_duration_ms": 14585
     }
   },
-  "window_total_requests": 816,
-  "window_total_cost": 36.544206,
-  "window_total_actual_cost": 137.358352,
+  "window_total_requests": 826,
+  "window_total_cost": 38.68862,
+  "window_total_actual_cost": 150.224836,
   "total_token_consumed": "12.69B",
-  "total_days": 179,
-  "active_days": 179,
+  "total_days": 180,
+  "active_days": 180,
   "current_consecutive_days": 73,
   "most_active_day": {
     "date": "2026-10-25",
     "token_count": "1.23B"
   },
-  "daily_avg_token_consumed": "70.92M"
+  "daily_avg_token_consumed": "70.53M"
 }

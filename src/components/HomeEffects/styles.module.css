@@ -1,18 +1,18 @@
 .particleScene {
-  --particle-glow: radial-gradient(ellipse at 49% 42%, #c6dbef 0%, #d9ece9 27%, transparent 65%);
-  --particle-grid: rgb(49 95 159 / 6%);
-  --particle-base: #497ab1;
-  --particle-highlight: #2e6b85;
+  --particle-glow: radial-gradient(ellipse at 49% 42%, #d9d9d9 0%, #e8e8e8 27%, transparent 65%);
+  --particle-grid: rgb(64 64 64 / 6%);
+  --particle-base: #777;
+  --particle-highlight: #444;
   position: relative;
   width: 100%;
   height: 100%;
   isolation: isolate;
 }
 :global([data-theme='dark']) .particleScene {
-  --particle-glow: radial-gradient(ellipse at 49% 42%, #103567 0%, #0a1d3c 27%, transparent 65%);
-  --particle-grid: #8db3ff12;
-  --particle-base: #477cf5;
-  --particle-highlight: #d2e6ff;
+  --particle-glow: radial-gradient(ellipse at 49% 42%, #333 0%, #222 27%, transparent 65%);
+  --particle-grid: rgb(192 192 192 / 6%);
+  --particle-base: #777;
+  --particle-highlight: #ddd;
 }
 .particleCanvas,
 .particleFallback,

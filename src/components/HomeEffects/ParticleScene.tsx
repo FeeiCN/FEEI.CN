@@ -14,7 +14,7 @@ const vertex = /* glsl */ `
   uniform vec2 uPointer;
   uniform float uPointerStrength;
   uniform float uLightMode;
-  varying vec3 vColor;
+  varying float vGray;
   varying float vOpacity;
 
   vec3 curve(float angle) {
@@ -53,8 +53,7 @@ const vertex = /* glsl */ `
     gl_Position = vec4(screen, 0.0, 1.0);
     gl_PointSize = (1.25 + seed.w * 2.2) * uDpr * perspective;
     float highlight = smoothstep(-0.6, 0.8, p.z) * 0.65 + seed.y * 0.35;
-    vColor = mix(vec3(0.22, 0.55, 0.91), vec3(0.87, 0.97, 1.0), highlight);
-    vColor = mix(vColor, mix(vec3(0.08, 0.28, 0.64), vec3(0.05, 0.64, 0.66), highlight), uLightMode);
+    vGray = mix(mix(0.46, 0.92, highlight), mix(0.14, 0.42, highlight), uLightMode);
     float clearCenter = smoothstep(0.18, 0.7, length(screen * vec2(1.35, 0.85)));
     vOpacity = (mix(0.2, 0.8, seed.w) + influence * 0.2) * mix(1.0, mix(0.16, 1.0, clearCenter), mobile);
   }
@@ -62,13 +61,13 @@ const vertex = /* glsl */ `
 
 const fragment = /* glsl */ `
   precision highp float;
-  varying vec3 vColor;
+  varying float vGray;
   varying float vOpacity;
   void main() {
     float radius = length(gl_PointCoord - 0.5);
     if (radius > 0.5) discard;
     float alpha = (1.0 - smoothstep(0.1, 0.5, radius)) * vOpacity;
-    gl_FragColor = vec4(vColor, alpha);
+    gl_FragColor = vec4(vec3(vGray), alpha);
   }
 `;
 

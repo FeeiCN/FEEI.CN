@@ -74,7 +74,7 @@ export function attachDocFrontMatterToSidebar<
 >(items: Item[], docs: Doc[]): Item[] {
   const docsById = new Map(docs.map((doc) => [doc.id, doc]));
   const hiddenSlugs = new Set([
-    '/links', '/health-data', '/index-data', '/stock-data', '/hk-ipo-data',
+    '/health-data', '/index-data', '/stock-data', '/hk-ipo-data',
     '/ai-security', '/ai-system-security', '/ai-for-security',
     '/security-incidents', '/security-incident-analysis-examples', '/data-breach-list',
   ]);

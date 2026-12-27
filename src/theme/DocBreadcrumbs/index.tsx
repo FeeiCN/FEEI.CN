@@ -86,6 +86,7 @@ export default function DocBreadcrumbs(): ReactNode {
   const themeConfig = useThemeConfig();
   const homePageRoute = useHomePageRoute();
   const {frontMatter, metadata, toc} = useDoc();
+  const showActions = !frontMatter.hide_title && !['/about', '/resume', '/speech', '/publications', '/contact', '/links'].includes(metadata.permalink.replace(/\/$/, ''));
   const [mobileExpanded, setMobileExpanded] = useState(false);
   const [mobileTailCount, setMobileTailCount] = useState(1);
   const [mobileShowRoot, setMobileShowRoot] = useState(true);
@@ -234,10 +235,10 @@ export default function DocBreadcrumbs(): ReactNode {
             </ul>
           </nav>
         )}
-        {(!frontMatter.hide_title || (!frontMatter.hide_table_of_contents && toc.length > 0)) && (
+        {(showActions || (!frontMatter.hide_table_of_contents && toc.length > 0)) && (
           <div className={styles.actions} aria-label="文章操作">
             {!frontMatter.hide_table_of_contents && toc.length > 0 && <DocTOCMenu key={metadata.permalink} />}
-            {!frontMatter.hide_title && <DocActionsMenu />}
+            {showActions && <DocActionsMenu />}
           </div>
         )}
       </div>

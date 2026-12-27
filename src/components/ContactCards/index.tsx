@@ -31,8 +31,8 @@ const CONTACTS: ContactItem[] = [
   {
     id: 'mail',
     label: '邮箱',
-    value: '点击发送邮件',
-    hint: '适合正式沟通、项目合作与需要保留上下文的长内容',
+    value: '发送邮件',
+    hint: '正式沟通、项目合作或长文交流',
     icon: MailFilledIcon,
     encodedValue: EMAIL_LINK_BASE64,
     action: 'email',
@@ -40,7 +40,7 @@ const CONTACTS: ContactItem[] = [
   {
     id: 'wechat',
     label: '微信',
-    value: '点击复制微信号',
+    value: '复制微信号',
     hint: '添加时请简单注明来意',
     icon: MessageCircleIcon,
     encodedValue: WECHAT_ID_BASE64,
@@ -112,15 +112,9 @@ function ContactCard({
         <span className="contactCardValue">{item.value}</span>
         <span className="contactCardHint">{item.hint}</span>
       </span>
-      <span className="contactCardAction" aria-hidden="true">
-        {item.action === 'copy'
-          ? copied
-            ? '已复制'
-            : '复制'
-          : item.action === 'email'
-            ? '写邮件'
-            : '↗'}
-      </span>
+      {(!item.action || copied) && (
+        <span className="contactCardAction" aria-hidden="true">{copied ? '已复制' : '↗'}</span>
+      )}
     </>
   );
 

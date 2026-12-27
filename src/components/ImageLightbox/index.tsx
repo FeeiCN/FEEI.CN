@@ -263,7 +263,7 @@ export default function ImageLightbox() {
 
     const slides = pageImages.map((image) => ({
       element: image,
-      src: image.currentSrc || image.src,
+      src: image.dataset.original || image.currentSrc || image.src,
       width: image.naturalWidth || image.width,
       height: image.naturalHeight || image.height,
       msrc: image.currentSrc || image.src,

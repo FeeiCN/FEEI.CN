@@ -1206,28 +1206,16 @@ html {
   flex-basis: 1.08rem;
 }
 
-.resumeActions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.75rem;
-  margin: 1.1rem 0 1.4rem;
+.menu__list-item:has(> a:is([href="/resume"], [href="/resume/"], [href="/contact"], [href="/contact/"])) {
+  margin-top: 0.65rem;
+  padding-top: 0.65rem;
+  border-top: 1px solid var(--feei-border);
 }
 
-.resumeAction {
-  border-radius: 999px;
-  padding-inline: 1.05rem;
-  box-shadow: 0 0.35rem 1rem rgba(15, 23, 42, 0.08);
-}
-
-.resumeAction.button--secondary {
-  background: rgba(243, 244, 246, 0.95);
-  border-color: rgba(17, 24, 39, 0.08);
-  color: #374151;
-}
-
-.resumeAction.button--secondary:hover {
-  background: rgba(229, 231, 235, 1);
-  color: #111827;
+.menu__list-item:has(> .menu__list-item-collapsible a[href^="/about-feei-cn"]) .badge {
+  background: var(--ifm-color-emphasis-100);
+  color: var(--ifm-color-emphasis-700);
+  border-color: var(--feei-border);
 }
 
 .tocHeader {

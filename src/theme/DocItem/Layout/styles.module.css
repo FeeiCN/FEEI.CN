@@ -48,6 +48,10 @@
 }
 
 @media (min-width: 997px) {
+  .mdx .content {
+    max-width: 1104px;
+  }
+
   .content {
     max-width: 824px;
     padding-inline: 32px;
@@ -60,6 +64,10 @@
 
     align-items: stretch;
     grid-template-columns: minmax(0, 1fr) var(--doc-toc-width);
+  }
+
+  .mdx {
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .desktopTOC {

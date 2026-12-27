@@ -16,12 +16,13 @@ import styles from './styles.module.css';
 
 export default function DocItemLayout({children}: Props): ReactNode {
   const {metadata, frontMatter, toc} = useDoc();
+  const isMdx = metadata.source.endsWith('.mdx');
   const hasTOC = !frontMatter.hide_table_of_contents && toc.length > 0;
   const diaryDate = typeof frontMatter.slug === 'string' ? frontMatter.slug.match(/^\/(\d{4}-\d{2}-\d{2})\/?$/)?.[1] : undefined;
   const [tocCollapsed, setTocCollapsed] = useState(false);
 
   return (
-    <div className={clsx(styles.layout, tocCollapsed && styles.tocCollapsed)}>
+    <div className={clsx(styles.layout, isMdx ? styles.mdx : tocCollapsed && styles.tocCollapsed)}>
       <div className={styles.content}>
         <ContentVisibility metadata={metadata} />
         <DocVersionBanner />
@@ -33,21 +34,23 @@ export default function DocItemLayout({children}: Props): ReactNode {
         </article>
         {diaryDate ? <div className={styles.diaryPaginator}><DocItemPaginator /></div> : <DocItemPaginator />}
       </div>
-      <aside className={clsx(styles.desktopTOC, diaryDate && styles.diaryRail)} aria-label={diaryDate ? '日记回顾' : hasTOC ? '文章目录' : '阅读侧栏'}>
-        <div className={styles.tocContent} data-doc-toc-scroll>
-          {diaryDate && <DailyRecordSidebar key={diaryDate} date={diaryDate} />}
-          {hasTOC && <DocItemTOCDesktop />}
-        </div>
-        <button
-          type="button"
-          className={`docRailToggle ${styles.tocCollapseButton}`}
-          aria-expanded={!tocCollapsed}
-          aria-label={tocCollapsed ? diaryDate ? '展开回顾' : '展开目录' : diaryDate ? '收起回顾' : '收起目录'}
-          title={tocCollapsed ? diaryDate ? '展开回顾' : '展开目录' : diaryDate ? '收起回顾' : '收起目录'}
-          onClick={() => setTocCollapsed((collapsed) => !collapsed)}>
-          <SidebarIcon icon="arrow-big-left-dash-icon" disableHover />
-        </button>
-      </aside>
+      {!isMdx && (
+        <aside className={clsx(styles.desktopTOC, diaryDate && styles.diaryRail)} aria-label={diaryDate ? '日记回顾' : hasTOC ? '文章目录' : '阅读侧栏'}>
+          <div className={styles.tocContent} data-doc-toc-scroll>
+            {diaryDate && <DailyRecordSidebar key={diaryDate} date={diaryDate} />}
+            {hasTOC && <DocItemTOCDesktop />}
+          </div>
+          <button
+            type="button"
+            className={`docRailToggle ${styles.tocCollapseButton}`}
+            aria-expanded={!tocCollapsed}
+            aria-label={tocCollapsed ? diaryDate ? '展开回顾' : '展开目录' : diaryDate ? '收起回顾' : '收起目录'}
+            title={tocCollapsed ? diaryDate ? '展开回顾' : '展开目录' : diaryDate ? '收起回顾' : '收起目录'}
+            onClick={() => setTocCollapsed((collapsed) => !collapsed)}>
+            <SidebarIcon icon="arrow-big-left-dash-icon" disableHover />
+          </button>
+        </aside>
+      )}
     </div>
   );
 }

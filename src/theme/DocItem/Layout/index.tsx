@@ -31,7 +31,7 @@ export default function DocItemLayout({children}: Props): ReactNode {
           <DocItemContent>{children}</DocItemContent>
           <DocItemFooter />
         </article>
-        <DocItemPaginator />
+        {diaryDate ? <div className={styles.diaryPaginator}><DocItemPaginator /></div> : <DocItemPaginator />}
       </div>
       <aside className={clsx(styles.desktopTOC, diaryDate && styles.diaryRail)} aria-label={diaryDate ? '日记回顾' : hasTOC ? '文章目录' : '阅读侧栏'}>
         <div className={styles.tocContent} data-doc-toc-scroll>

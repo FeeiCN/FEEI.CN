@@ -23,7 +23,7 @@ import {
 } from '@site/src/utils/stateOfMind';
 import styles from './DailyRecordMeta.module.css';
 import SleepStageChart from './SleepStageChart';
-import {diaryCalendarId} from './diaryCalendar';
+import {DiaryCalendarTrigger} from './DiaryMobileCalendar';
 
 type WeatherResponse = {
   daily?: {
@@ -1382,10 +1382,13 @@ export default function DailyRecordMeta() {
   return (
     <div className={styles.dailyMeta} aria-label="当天基本信息">
       <div className={styles.metaLine}>
-        {dateLabel}（{weekday}
-        {displayedDayStatus?.holiday && <>，<span className={styles.specialDay}>{displayedDayStatus.holiday}</span></>}）
-        {displayedDayStatus && <>，{displayedDayStatus.label}</>}
-        <a className={styles.calendarLink} href={`#${diaryCalendarId}`}>查看日历 ↓</a>
+        <span className={styles.desktopDate}>
+          {dateLabel}（{weekday}
+          {displayedDayStatus?.holiday && <>，<span className={styles.specialDay}>{displayedDayStatus.holiday}</span></>}）
+          {displayedDayStatus && <>，{displayedDayStatus.label}</>}
+        </span>
+        <DiaryCalendarTrigger header>{dateLabel} · {weekday}<span aria-hidden="true">⌄</span></DiaryCalendarTrigger>
+        <span className={styles.mobileStatus}>{[displayedDayStatus?.holiday, displayedDayStatus?.label].filter(Boolean).join(' · ')}</span>
       </div>
       {location && (
         <span className={styles.routeLine} aria-label={isMultiLocation ? '当天行程天气' : '当天地点天气'}>

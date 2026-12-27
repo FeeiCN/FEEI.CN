@@ -48,7 +48,8 @@
 @media (max-width: 1279px) {
   .sidebar { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; gap: 28px; }
   .sidebar > * + * { margin-top: 0; padding-top: 8px; border-top: 0; }
-  .monthsSection { grid-column: 1 / -1; }
+  .monthsSection, .sidebar > nav, .lifeSection { grid-column: 1 / -1; }
+  .lifeGrid { max-width: none; }
   .monthNavigation button { width: 36px; height: 44px; }
 }
 @media (pointer: coarse) {

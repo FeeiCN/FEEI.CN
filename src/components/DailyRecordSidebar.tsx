@@ -1,9 +1,10 @@
 import {useEffect, useId, useMemo, useState} from 'react';
-import {Popover, Portal} from '@chakra-ui/react';
+import {Popover, Portal, useMediaQuery} from '@chakra-ui/react';
 import Link from '@docusaurus/Link';
 import {usePluginData} from '@docusaurus/useGlobalData';
 import type {HomeAnnualReview, HomeRecord} from '../../plugins/homeRecordsPlugin';
 import AnnualDayPreview from './AnnualDayPreview';
+import DiaryMobileCalendar from './DiaryMobileCalendar';
 import DiaryLifeTime from './DiaryLifeTime';
 import {intensityLevel, measureMedia} from './annualCalendarMetrics';
 import {adjacentRecordedMonths, calendarDay, calendarYearPosition, daysInCalendarMonth, diaryCalendarId, shiftCalendarMonth, yearPosition} from './diaryCalendar';
@@ -33,6 +34,7 @@ export default function DailyRecordSidebar({date}: {date: string}) {
     annualReviews: HomeAnnualReview[];
     updatedAtByPermalink: Record<string, number>;
   };
+  const [mobile] = useMediaQuery(['(max-width: 1279px)'], {fallback: [false]});
   const id = useId();
   const today = useToday();
   const [month, setMonth] = useState(date.slice(0, 7));
@@ -47,10 +49,11 @@ export default function DailyRecordSidebar({date}: {date: string}) {
   const hasVisibleRecords = months.some((key) => recordMonths.includes(key));
   const year = Number(month.slice(0, 4));
   const viewedYear = today ? calendarYearPosition(year, today) : null;
-  const yearCalendar = `/annual-review/${year}`;
-  const yearLink = yearCalendar in updatedAtByPermalink
-    ? yearCalendar
-    : annualReviews.find((review) => review.year === String(year))?.to;
+  function annualLink(value: string) {
+    const url = `/annual-review/${value}`;
+    return url in updatedAtByPermalink ? url : annualReviews.find(review => review.year === value)?.to;
+  }
+  const yearLink = annualLink(String(year));
   const firstYear = Math.min(position.year, Number(recordMonths[0]?.slice(0, 4) ?? position.year));
   const lastYear = Math.max(position.year, currentPosition?.year ?? position.year, Number(recordMonths.at(-1)?.slice(0, 4) ?? position.year));
 
@@ -63,6 +66,7 @@ export default function DailyRecordSidebar({date}: {date: string}) {
     return () => query.removeEventListener('change', update);
   }, []);
   useEffect(() => {
+    if (mobile || window.matchMedia('(max-width: 1279px)').matches) return;
     const controller = new AbortController();
     setMedia({});
     months.forEach((key) => {
@@ -81,7 +85,14 @@ export default function DailyRecordSidebar({date}: {date: string}) {
         .catch(() => { if (!controller.signal.aborted) setMedia((previous) => ({...previous, [key]: null})); });
     });
     return () => controller.abort();
-  }, [months, recordMonths]);
+  }, [months, recordMonths, mobile]);
+
+  if (mobile) {
+    return <div className={styles.sidebar} aria-label="日记时间与回顾">
+      <DiaryMobileCalendar date={date} today={today} records={dailyRecords} annualLink={annualLink} />
+      {today && <DiaryLifeTime today={today} readingDate={date} />}
+    </div>;
+  }
 
   return <div className={styles.sidebar} aria-label="日记时间与回顾">
     <section id={diaryCalendarId} className={styles.monthsSection} aria-label="年历与月历" tabIndex={-1}>

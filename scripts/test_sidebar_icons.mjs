@@ -132,22 +132,42 @@ test('software tools form one group while existing topics and new articles remai
   assert.deepEqual(input, before);
 });
 
-test('security overview is first, professional history is last, and the cross-topic guide stays out of the menu', () => {
-  const items = [
-    {type: 'doc', id: 'journey'}, {type: 'doc', id: 'overview'},
-    ...['威胁', '组织', '体系', '工程'].map(label => ({type: 'category', label, items: []})),
-    {type: 'doc', id: 'ai-guide'},
+test('security chapters follow the reading path and keep each article in one chapter', () => {
+  const docs = [];
+  function entry(slug, items, label = slug) {
+    const id = slug.slice(1);
+    docs.push({id, frontMatter: {slug}});
+    return items ? {type: 'category', label, link: {type: 'doc', id}, items} : {type: 'doc', id, label};
+  }
+  const input = [
+    entry('/my-journey-in-cybersecurity'), entry('/security-engineering'), entry('/ai-security'),
+    entry('/security-threats', [entry('/cyber-incidents', [entry('/incident')]),
+      entry('/attack-techniques', [entry('/technique')])]),
+    entry('/security-organization', [entry('/governance')], '安全组织'),
+    entry('/security-system', [
+      entry('/cybersecurity-laws', [entry('/law')], '安全合法合规'),
+      entry('/security-risk-discovery', [entry('/risk')]), entry('/security-defense', [entry('/defense')]),
+      entry('/security-drill', [entry('/drill')], '安全实战检验'),
+      entry('/security-framework', [entry('/security-paradigms', [entry('/principle')]), entry('/framework')]),
+    ]),
+    entry('/software', [entry('/ai')]), entry('/security-effectiveness'),
+    entry('/security-principles'), entry('/security-design'),
   ];
-  const docs = [
-    {id: 'journey', frontMatter: {slug: '/my-journey-in-cybersecurity'}},
-    {id: 'overview', frontMatter: {slug: '/security-engineering'}},
-    {id: 'ai-guide', frontMatter: {slug: '/ai-security'}},
-  ];
-  const result = attachDocFrontMatterToSidebar(items, docs);
-  assert.deepEqual(result.map(item => item.id ?? item.label), ['overview', '威胁', '组织', '体系', '工程', 'journey']);
-  assert.equal(items[0].id, 'journey');
-  assert.deepEqual(attachDocFrontMatterToSidebar(items.slice(1), docs).map(item => item.id ?? item.label),
-    items.slice(1).filter(item => item.id !== 'ai-guide').map(item => item.id ?? item.label));
+  const before = structuredClone(input);
+  const results = attachDocFrontMatterToSidebar(input, docs);
+  assert.deepEqual(results.slice(1).map(item => item.label),
+    ['软件工程', '历史安全事件', '攻击技术与手法', '安全原理', '安全体系设计', '安全能力建设', '安全效果与持续演进']);
+  assert.equal(results[0].id, 'security-engineering');
+  assert.equal(results[3].items[0].id, 'security-threats');
+  assert.equal(results[4].items[5].link.id, 'security-paradigms');
+  assert.deepEqual(results[5].items.map(item => item.label), ['安全目标', '安全框架', '安全架构', '安全组织', '安全规划']);
+  assert.deepEqual(results[6].items.map(item => item.label),
+    ['安全资产画像', '安全情报', '风险发现与治理', '默认安全', '可信纵深防御', '威胁感知与响应', '安全实战检验', '安全合法合规']);
+  const ids = items => items.flatMap(item => item.type === 'category'
+    ? [item.link?.id, ...ids(item.items)] : [item.id]).filter(Boolean);
+  assert.deepEqual(ids(results).sort(), docs.map(doc => doc.id)
+    .filter(id => !['ai-security', 'my-journey-in-cybersecurity'].includes(id)).sort());
+  assert.deepEqual(input, before);
 });
 
 test('nested categories and documents retain their own icons at every depth', () => {

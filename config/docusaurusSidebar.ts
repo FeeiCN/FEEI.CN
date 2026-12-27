@@ -1,3 +1,4 @@
+import {securityChapters} from './securityChapters';
 import {getDocIcon} from '../src/utils/docIcons';
 
 type SidebarItemWithProps = {
@@ -77,7 +78,7 @@ export function attachDocFrontMatterToSidebar<
   const docsById = new Map(docs.map((doc) => [doc.id, doc]));
   const hiddenSlugs = new Set([
     '/health-data', '/index-data', '/stock-data', '/hk-ipo-data',
-    '/ai-security', '/ai-system-security', '/ai-for-security',
+    '/my-journey-in-cybersecurity', '/ai-security', '/ai-system-security', '/ai-for-security',
     '/security-incidents', '/security-incident-analysis-examples', '/data-breach-list',
   ]);
 
@@ -123,21 +124,66 @@ export function attachDocFrontMatterToSidebar<
     ];
   }
 
-  function orderSecurityTopics(children: SidebarItemWithProps[]): SidebarItemWithProps[] {
-    const topics: SidebarItemWithProps[] = [
-      {type: 'link', label: '安全资产画像', href: encodeURI('/security-system#安全资产画像')},
-      {type: 'link', label: '威胁感知响应', href: encodeURI('/security-system#威胁感知响应')},
-    ];
-    const order = ['安全资产画像', '风险发现治理', '风险防御对抗', '威胁感知响应', '安全实战检验', '安全框架研究', '安全合法合规'];
-    const rank = (item: SidebarItemWithProps) => {
-      const index = order.indexOf(item.label ?? '');
-      return index < 0 ? order.length : index;
+  function orderSecurityChapters(roots: SidebarItemWithProps[]): SidebarItemWithProps[] {
+    const take = (items: SidebarItemWithProps[], slug: string) => {
+      const index = items.findIndex((item) => docSlug(item) === slug);
+      if (index < 0) throw new Error(`安全导航缺少入口 ${slug}`);
+      const [item] = items.splice(index, 1);
+      return item.type === 'category' ? {...item, items: [...(item.items ?? [])]} : item;
     };
-    return [...children, ...topics].sort((a, b) => rank(a) - rank(b)).map((item) => {
-      if (item.label === '安全框架研究') return {...item, className: 'security-reference'};
-      if (item.label === '风险防御对抗') return {...item, label: '可信纵深防御'};
-      return item;
+    const remaining = [...roots];
+    const overview = take(remaining, '/security-engineering');
+    const threats = take(remaining, '/security-threats');
+    const threatItems = threats.items ?? [];
+    const incidents = take(threatItems, '/cyber-incidents');
+    const attacks = take(threatItems, '/attack-techniques');
+    attacks.items = [{type: 'doc', id: threats.link?.id, label: '安全威胁与风险判断'}, ...threatItems, ...(attacks.items ?? [])];
+
+    const abilities = take(remaining, '/security-system');
+    const framework = take(abilities.items ?? [], '/security-framework');
+    const paradigms = take(framework.items ?? [], '/security-paradigms');
+    const organization = take(remaining, '/security-organization');
+    const chapter = (slug: string, items: SidebarItemWithProps[]) => ({
+      type: 'category', collapsible: true, collapsed: true, items,
+      link: {type: 'doc', id: take(remaining, slug).id},
     });
+    const section = (slug: string, label: string, anchor = label) => ({
+      type: 'link', label, href: encodeURI(`${slug}#${anchor}`),
+    });
+    const principles = chapter('/security-principles', [
+      section('/security-principles', '安全的本质'),
+      section('/security-principles', '企业安全为什么难'),
+      section('/security-principles', '安全失效的原因'),
+      section('/security-principles', '影响安全有效性的因素'),
+      section('/security-principles', '攻防双方的优劣势', '甲方安全的优势'),
+      paradigms,
+      section('/security-principles', '安全设计原则'),
+    ]);
+    const design = chapter('/security-design', [
+      section('/security-design', '安全目标'),
+      {...framework, label: '安全框架'},
+      section('/security-design', '安全架构'),
+      {...organization, collapsed: true},
+      section('/security-design', '安全规划'),
+    ]);
+    const topics = abilities.items ?? [];
+    abilities.items = [
+      section('/security-system', '安全资产画像'),
+      section('/security-system', '安全情报'),
+      {...take(topics, '/security-risk-discovery'), label: '风险发现与治理'},
+      section('/security-system', '默认安全'),
+      {...take(topics, '/security-defense'), label: '可信纵深防御'},
+      section('/security-system', '威胁感知与响应', '威胁感知响应'),
+      take(topics, '/security-drill'),
+      take(topics, '/cybersecurity-laws'),
+      ...topics,
+    ];
+    remaining.push(incidents, attacks, principles, design, abilities);
+    const chapters = securityChapters.map(({slug, label}) => {
+      const item = take(remaining, slug);
+      return item.type === 'category' ? {...item, label, collapsed: true} : {...item, label};
+    });
+    return [overview, ...chapters, ...remaining];
   }
 
   function groupSoftwareTools(children: SidebarItemWithProps[]): SidebarItemWithProps[] {
@@ -262,7 +308,6 @@ export function attachDocFrontMatterToSidebar<
       // Keep explicitly configured category index documents as navigation targets.
       if (item.link?.type !== 'doc') delete nextItem.link;
 
-      if (docSlug(item) === '/security-system') children = orderSecurityTopics(children);
       const visitedChildren = sortMonthCategories(children.map((child) => visit(child, depth + 1)));
       nextItem.items = visitedChildren.map((child) => {
         if (
@@ -281,11 +326,8 @@ export function attachDocFrontMatterToSidebar<
   }
 
   const visibleItems = items.filter(includeInSidebar);
-  const overview = visibleItems.find((item) => docSlug(item) === '/security-engineering');
-  const journey = visibleItems.find((item) => docSlug(item) === '/my-journey-in-cybersecurity');
-  const architecture = visibleItems.find((item) => docSlug(item) === '/security-system');
-  const orderedItems = overview && journey && architecture
-    ? [overview, architecture, ...visibleItems.filter((item) => item !== overview && item !== architecture && item !== journey), journey]
+  const orderedItems = visibleItems.some((item) => docSlug(item) === '/security-engineering')
+    ? orderSecurityChapters(visibleItems)
     : visibleItems;
   return orderedItems.map((item) => visit(item, 0) as Item);
 }

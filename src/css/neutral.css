@@ -177,11 +177,15 @@
   font-variant-numeric: tabular-nums;
 }
 .topic-guide li:focus-within { outline: 1px solid var(--ifm-color-emphasis-500); }
-.security-crosslinks p { font-size: .95rem; }
-.security-reference {
-  padding-top: .5rem;
-  margin-top: .5rem;
-  border-top: 1px solid var(--feei-border);
+.security-overview small { flex-shrink: 0; }
+@media (max-width: 660px) {
+  .theme-doc-markdown .security-overview li > a:first-child:not(.hash-link) {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 2px 8px;
+  }
+  .security-overview strong { line-height: 1.5; text-wrap: balance; }
+  .security-overview small { grid-row: 2; margin-left: 0; line-height: 1.5; }
 }
 .security-flow, .security-roles, .security-journey {
   margin: 1.3rem 0;

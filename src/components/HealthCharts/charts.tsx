@@ -1,3 +1,4 @@
+import {chartTheme} from '../chartTheme';
 import React, {useContext, useEffect, useMemo, useRef, useState} from 'react';
 import {
   STATE_OF_MIND_ASSOCIATION_LABELS,
@@ -200,11 +201,8 @@ export function fetchHealthMonth(key: string, currentKey: string): Promise<Healt
 }
 
 export function cc(isDark: boolean): CC {
-  return {
-    axis: isDark ? 'rgba(148,163,184,0.22)' : 'rgba(100,116,139,0.20)',
-    label: isDark ? '#94a3b8' : '#64748b',
-    split: isDark ? 'rgba(148,163,184,0.10)' : 'rgba(100,116,139,0.14)',
-  };
+  const {axis, label, split} = chartTheme(isDark);
+  return {axis, label, split};
 }
 
 export function xCat(c: CC, data: [string, number][], interval?: number) {

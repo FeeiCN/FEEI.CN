@@ -1,18 +1,19 @@
 .dashboard {
+  font-variant-numeric: tabular-nums;
   --llm-empty: #ebedf0;
   --llm-l1: #c7d2fe;
   --llm-l2: #818cf8;
   --llm-l3: #4f46e5;
   --llm-l4: #3730a3;
   --llm-l5: #1e1b4b;
-  --llm-label: #64748b;
+  --llm-label: var(--feei-text-secondary);
   --llm-card-bg: var(--ifm-background-color, #ffffff);
   --llm-card-border: rgba(148, 163, 184, 0.18);
-  --llm-tooltip-bg: var(--ifm-background-color, #ffffff);
-  --llm-tooltip-border: rgba(15, 23, 42, 0.12);
+  --llm-tooltip-bg: var(--ifm-background-surface-color);
+  --llm-tooltip-border: var(--feei-border);
   --llm-tooltip-shadow: 0 6px 20px -8px rgba(15, 23, 42, 0.32);
-  --llm-tooltip-text: #1e293b;
-  --llm-tooltip-muted: #64748b;
+  --llm-tooltip-text: var(--ifm-font-color-base);
+  --llm-tooltip-muted: var(--feei-text-secondary);
   margin: 1.5rem 0 2rem;
   color: var(--ifm-font-color-base, #1e293b);
 }
@@ -26,11 +27,7 @@
   --llm-l5: #e0e7ff;
   --llm-card-bg: rgba(15, 23, 42, 0.4);
   --llm-card-border: rgba(148, 163, 184, 0.18);
-  --llm-tooltip-bg: #0f172a;
-  --llm-tooltip-border: rgba(148, 163, 184, 0.24);
   --llm-tooltip-shadow: 0 8px 24px -6px rgba(0, 0, 0, 0.6);
-  --llm-tooltip-text: #e2e8f0;
-  --llm-tooltip-muted: #94a3b8;
 }
 
 .loading,

@@ -1,3 +1,4 @@
+import {chartTheme} from '../chartTheme';
 import {useEffect, useMemo, useState} from 'react';
 import BrowserOnly from '@docusaurus/BrowserOnly';
 import {useColorMode} from '@docusaurus/theme-common';
@@ -165,7 +166,7 @@ function pickDisplayDate(date: string | undefined, dates: string[]): string {
 }
 
 function buildDistributionOption(records: HoldingRecord[], isDark: boolean, isMobile: boolean) {
-  const labelColor = isDark ? '#94a3b8' : '#64748b';
+  const {label: labelColor, tooltip} = chartTheme(isDark);
   const colors = ['#2563eb', '#0891b2', '#7c3aed', '#db2777', '#ea580c', '#65a30d', '#0d9488', '#ca8a04'];
   const sorted = records
     .filter((record) => typeof recordAmount(record) === 'number' && (recordAmount(record) || 0) > 0)
@@ -175,13 +176,14 @@ function buildDistributionOption(records: HoldingRecord[], isDark: boolean, isMo
     backgroundColor: 'transparent',
     color: colors,
     tooltip: {
+      ...tooltip,
       trigger: 'item',
       formatter: (params: {name: string; value: number; percent: number}) =>
         `${params.name}<br/>金额：${formatMoney(params.value)}<br/>占比：${params.percent}%`,
     },
     legend: isMobile
       ? {show: false}
-      : {type: 'scroll', orient: 'vertical', right: 0, top: 12, bottom: 12, textStyle: {fontSize: 11, color: labelColor}},
+      : {type: 'scroll', orient: 'vertical', right: 0, top: 12, bottom: 12, textStyle: {fontSize: 12, color: labelColor}},
     series: [
       {
         name: '持仓金额',
@@ -197,8 +199,7 @@ function buildDistributionOption(records: HoldingRecord[], isDark: boolean, isMo
 }
 
 function buildProfitOption(records: HoldingRecord[], isDark: boolean, isMobile: boolean) {
-  const labelColor = isDark ? '#94a3b8' : '#64748b';
-  const splitColor = isDark ? 'rgba(148,163,184,0.1)' : 'rgba(148,163,184,0.2)';
+  const {label: labelColor, split: splitColor, tooltip} = chartTheme(isDark);
   const sorted = records
     .filter((record) => typeof recordProfit(record) === 'number')
     .sort((left, right) => (recordProfit(left) || 0) - (recordProfit(right) || 0));
@@ -207,6 +208,7 @@ function buildProfitOption(records: HoldingRecord[], isDark: boolean, isMobile: 
     backgroundColor: 'transparent',
     grid: {top: 8, right: isMobile ? 12 : 86, bottom: 8, left: isMobile ? 92 : 10, containLabel: !isMobile},
     tooltip: {
+      ...tooltip,
       trigger: 'item',
       formatter: (params: {dataIndex: number; name: string}) => {
         const item = sorted[params.dataIndex];
@@ -260,9 +262,7 @@ function buildProfitOption(records: HoldingRecord[], isDark: boolean, isMobile: 
 }
 
 function buildDailyTrendOption(points: InvestDailyPoint[], isDark: boolean, isMobile: boolean) {
-  const axisColor = isDark ? '#475569' : '#cbd5e1';
-  const labelColor = isDark ? '#94a3b8' : '#64748b';
-  const splitColor = isDark ? 'rgba(148,163,184,0.1)' : 'rgba(148,163,184,0.2)';
+  const {axis: axisColor, label: labelColor, split: splitColor, tooltip} = chartTheme(isDark);
 
   return {
     backgroundColor: 'transparent',
@@ -275,6 +275,7 @@ function buildDailyTrendOption(points: InvestDailyPoint[], isDark: boolean, isMo
       itemHeight: 10,
     },
     tooltip: {
+      ...tooltip,
       trigger: 'axis',
       formatter: (params: Array<{seriesName: string; value: number; dataIndex: number}>) => {
         const date = points[params[0]?.dataIndex || 0]?.date || '';

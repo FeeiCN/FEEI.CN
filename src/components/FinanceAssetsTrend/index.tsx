@@ -1,3 +1,4 @@
+import {chartTheme} from '../chartTheme';
 import {useEffect, useMemo, useState} from 'react';
 import BrowserOnly from '@docusaurus/BrowserOnly';
 import {useColorMode} from '@docusaurus/theme-common';
@@ -275,8 +276,8 @@ function buildTrendPoints(
 }
 
 function buildAllocationOption(point: TrendPoint | undefined, isDark: boolean) {
-  const labelColor = isDark ? '#cbd5e1' : '#475569';
-  const mutedColor = isDark ? '#94a3b8' : '#64748b';
+  const {label: mutedColor, tooltip} = chartTheme(isDark);
+  const labelColor = tooltip.textStyle.color;
   const data = ASSET_ROWS
     .map((row) => ({
       name: row.label,
@@ -288,6 +289,7 @@ function buildAllocationOption(point: TrendPoint | undefined, isDark: boolean) {
     backgroundColor: 'transparent',
     color: ['#2563eb', '#0891b2', '#7c3aed', '#ea580c'],
     tooltip: {
+      ...tooltip,
       trigger: 'item',
       formatter: (params: {name: string; value: number; percent: number}) =>
         `${params.name}<br/>${formatCompactMoney(params.value)} / ${params.percent.toFixed(1)}%`,
@@ -323,9 +325,7 @@ function buildAllocationOption(point: TrendPoint | undefined, isDark: boolean) {
 }
 
 function buildOption(points: TrendPoint[], isDark: boolean, isMobile: boolean) {
-  const axisColor = isDark ? '#475569' : '#cbd5e1';
-  const labelColor = isDark ? '#94a3b8' : '#64748b';
-  const splitColor = isDark ? 'rgba(148,163,184,0.1)' : 'rgba(148,163,184,0.2)';
+  const {axis: axisColor, label: labelColor, split: splitColor, tooltip} = chartTheme(isDark);
   const dates = points.map((point) => point.date.slice(5));
 
   return {
@@ -339,6 +339,7 @@ function buildOption(points: TrendPoint[], isDark: boolean, isMobile: boolean) {
       itemHeight: 10,
     },
     tooltip: {
+      ...tooltip,
       trigger: 'axis',
       formatter: (params: Array<{seriesName: string; value: number | null; axisValue: string; dataIndex: number}>) => {
         const index = params[0]?.dataIndex || 0;

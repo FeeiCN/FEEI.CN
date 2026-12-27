@@ -1,38 +1,16 @@
 .frame {
-  --nav-background: rgb(255 255 255 / 96%);
-  --nav-border: rgb(30 45 65 / 10%);
-  --nav-text: #4b5563;
-  --nav-strong: #111827;
-  --nav-search-background: #ebedf0;
-  --nav-search-text: #374151;
-  --nav-muted: #66758a;
-  --nav-hover: rgb(30 45 65 / 6%);
-  --nav-focus: #496c9c;
+  --nav-background: color-mix(in srgb, var(--ifm-background-surface-color) 96%, transparent);
+  --nav-border: var(--feei-border);
+  --nav-text: var(--feei-text-secondary);
+  --nav-strong: var(--ifm-font-color-base);
+  --nav-search-background: var(--feei-nav-selected);
+  --nav-search-text: var(--ifm-font-color-base);
+  --nav-muted: var(--feei-text-secondary);
+  --nav-hover: var(--feei-nav-hover);
+  --nav-focus: var(--ifm-font-color-base);
 }
 .frame.home {
-  --nav-background: rgb(250 250 250 / 94%);
-}
-:global([data-theme='dark']) .frame {
-  --nav-background: var(--ifm-navbar-background-color);
-  --nav-border: var(--feei-border);
-  --nav-text: var(--ifm-font-color-base);
-  --nav-strong: #f5f5f5;
-  --nav-search-background: color-mix(in srgb, var(--ifm-font-color-base) 8%, transparent);
-  --nav-search-text: var(--ifm-font-color-base);
-  --nav-muted: var(--ifm-color-emphasis-600);
-  --nav-hover: color-mix(in srgb, var(--ifm-font-color-base) 8%, transparent);
-  --nav-focus: var(--feei-accent);
-}
-:global([data-theme='dark']) .frame.home {
-  --nav-background: rgb(8 13 24 / 94%);
-  --nav-border: rgb(173 199 255 / 8%);
-  --nav-text: #c4cee0;
-  --nav-strong: #f1f5ff;
-  --nav-search-background: rgb(154 184 226 / 10%);
-  --nav-search-text: #e4ecf9;
-  --nav-muted: #a7b8d3;
-  --nav-hover: rgb(173 199 255 / 12%);
-  --nav-focus: #adc7ff;
+  --nav-background: color-mix(in srgb, var(--ifm-background-color) 94%, transparent);
 }
 .frame :global(.navbar) {
   background-color: var(--nav-background);

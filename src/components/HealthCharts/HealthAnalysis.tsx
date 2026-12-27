@@ -1,3 +1,4 @@
+import {chartTheme} from '../chartTheme';
 import React, {useContext, useEffect, useMemo, useState} from 'react';
 import {useColorMode} from '@docusaurus/theme-common';
 import ReactECharts from 'echarts-for-react';
@@ -86,6 +87,7 @@ function analysisEnabled(scope: TimeScope): {enabled: boolean; days: number} {
 }
 
 function correlationHeatmapOption(isDark: boolean, corr: CorrelationResult): object {
+  const colors = chartTheme(isDark);
   const isMobile = typeof window !== 'undefined' && window.innerWidth < 768;
   const labels = corr.metrics.map((m) => m.label);
   const data: [number, number, number][] = [];
@@ -98,10 +100,7 @@ function correlationHeatmapOption(isDark: boolean, corr: CorrelationResult): obj
     backgroundColor: 'transparent',
     tooltip: {
       position: 'top',
-      backgroundColor: isDark ? 'rgba(15,23,42,0.96)' : 'rgba(255,255,255,0.96)',
-      borderColor: isDark ? 'rgba(148,163,184,0.22)' : 'rgba(100,116,139,0.18)',
-      borderWidth: 1,
-      textStyle: {color: isDark ? '#e2e8f0' : '#334155', fontSize: 12},
+      ...colors.tooltip,
       formatter: (p: {value: [number, number, number]}) => {
         const [x, y, r] = p.value;
         return `${labels[y]} ↔ ${labels[x]}<br/>r = ${r.toFixed(2)}<br/>n = ${corr.counts[y][x]}`;
@@ -113,8 +112,8 @@ function correlationHeatmapOption(isDark: boolean, corr: CorrelationResult): obj
       data: labels,
       splitArea: {show: true},
       axisLabel: {
-        color: isDark ? '#94a3b8' : '#64748b',
-        fontSize: isMobile ? 9 : 10,
+        color: colors.label,
+        fontSize: isMobile ? 10 : 11,
         rotate: isMobile ? 60 : 45,
         interval: 0,
       },
@@ -125,7 +124,7 @@ function correlationHeatmapOption(isDark: boolean, corr: CorrelationResult): obj
       type: 'category',
       data: labels,
       splitArea: {show: true},
-      axisLabel: {color: isDark ? '#94a3b8' : '#64748b', fontSize: isMobile ? 9 : 10},
+      axisLabel: {color: colors.label, fontSize: isMobile ? 10 : 11},
       axisLine: {show: false},
       axisTick: {show: false},
     },
@@ -134,7 +133,7 @@ function correlationHeatmapOption(isDark: boolean, corr: CorrelationResult): obj
       calculable: true,
       orient: 'vertical', right: 0, top: 'center',
       itemWidth: 10, itemHeight: 80,
-      textStyle: {color: isDark ? '#94a3b8' : '#64748b', fontSize: 10},
+      textStyle: {color: colors.label, fontSize: 11},
       inRange: {color: isDark ? ['#1e3a8a', '#0f172a', '#7f1d1d'] : ['#3b82f6', '#f8fafc', '#ef4444']},
     },
     series: [{
@@ -156,6 +155,7 @@ function correlationHeatmapOption(isDark: boolean, corr: CorrelationResult): obj
 }
 
 function lagChartOption(isDark: boolean, lags: LagResult[]): object {
+  const colors = chartTheme(isDark);
   const isMobile = typeof window !== 'undefined' && window.innerWidth < 768;
   const palette = ['#16a34a', '#0d9488', '#f97316', '#0891b2', '#db2777', '#eab308', '#64748b', '#22c55e', '#0ea5e9', '#f59e0b'];
   const top = lags.slice(0, isMobile ? 4 : 6);
@@ -163,17 +163,14 @@ function lagChartOption(isDark: boolean, lags: LagResult[]): object {
     backgroundColor: 'transparent',
     tooltip: {
       trigger: 'axis',
-      backgroundColor: isDark ? 'rgba(15,23,42,0.96)' : 'rgba(255,255,255,0.96)',
-      borderColor: isDark ? 'rgba(148,163,184,0.22)' : 'rgba(100,116,139,0.18)',
-      borderWidth: 1,
-      textStyle: {color: isDark ? '#e2e8f0' : '#334155', fontSize: 12},
+      ...colors.tooltip,
       formatter: (p: {seriesName: string; value: [string, number]; axisValue: string; marker: string}[]) =>
         `${p[0]?.axisValue ?? ''}<br/>${p.map((x) => `${x.marker}${x.seriesName}：r=${x.value[1].toFixed(2)}`).join('<br/>')}`,
     },
     legend: {
       type: 'scroll',
       top: 4, left: 'center', right: 16,
-      textStyle: {color: isDark ? '#94a3b8' : '#64748b', fontSize: 11},
+      textStyle: {color: colors.label, fontSize: 11},
       itemWidth: 14, itemHeight: 8,
       data: top.map((l) => `${l.causeLabel} → ${l.effectLabel}`),
     },
@@ -183,16 +180,16 @@ function lagChartOption(isDark: boolean, lags: LagResult[]): object {
       name: '滞后天数',
       nameLocation: 'middle',
       nameGap: 18,
-      nameTextStyle: {color: isDark ? '#94a3b8' : '#64748b', fontSize: 10},
+      nameTextStyle: {color: colors.label, fontSize: 11},
       data: Array.from({length: 8}, (_, i) => String(i)),
-      axisLabel: {color: isDark ? '#94a3b8' : '#64748b', fontSize: 10},
-      axisLine: {lineStyle: {color: isDark ? 'rgba(148,163,184,0.22)' : 'rgba(100,116,139,0.20)'}},
+      axisLabel: {color: colors.label, fontSize: 11},
+      axisLine: {lineStyle: {color: colors.axis}},
     },
     yAxis: {
       type: 'value',
       min: -1, max: 1,
-      axisLabel: {color: isDark ? '#94a3b8' : '#64748b', fontSize: 10, formatter: (v: number) => v.toFixed(1)},
-      splitLine: {lineStyle: {color: isDark ? 'rgba(148,163,184,0.10)' : 'rgba(100,116,139,0.14)'}},
+      axisLabel: {color: colors.label, fontSize: 11, formatter: (v: number) => v.toFixed(1)},
+      splitLine: {lineStyle: {color: colors.split}},
     },
     series: top.map((l, i) => ({
       name: `${l.causeLabel} → ${l.effectLabel}`,
@@ -213,21 +210,19 @@ function lagChartOption(isDark: boolean, lags: LagResult[]): object {
 }
 
 function recoveryChartOption(isDark: boolean, recovery: RecoveryResult): object {
+  const colors = chartTheme(isDark);
   const dates = recovery.daily.map((d) => d.date);
   return {
     backgroundColor: 'transparent',
     tooltip: {
       trigger: 'axis',
-      backgroundColor: isDark ? 'rgba(15,23,42,0.96)' : 'rgba(255,255,255,0.96)',
-      borderColor: isDark ? 'rgba(148,163,184,0.22)' : 'rgba(100,116,139,0.18)',
-      borderWidth: 1,
-      textStyle: {color: isDark ? '#e2e8f0' : '#334155', fontSize: 12},
+      ...colors.tooltip,
       formatter: (p: {seriesName: string; value: [string, number]; axisValue: string; marker: string}[]) =>
         `${p[0]?.axisValue ?? ''}<br/>${p.map((x) => `${x.marker}${x.seriesName}：${x.value[1]}`).join('<br/>')}`,
     },
     legend: {
       top: 4, left: 'center',
-      textStyle: {color: isDark ? '#94a3b8' : '#64748b', fontSize: 11},
+      textStyle: {color: colors.label, fontSize: 11},
       itemWidth: 14, itemHeight: 8,
       data: ['每日恢复', '7日均'],
     },
@@ -235,13 +230,13 @@ function recoveryChartOption(isDark: boolean, recovery: RecoveryResult): object 
     xAxis: {
       type: 'category',
       data: dates,
-      axisLabel: {color: isDark ? '#94a3b8' : '#64748b', fontSize: 10, interval: Math.max(0, Math.floor(dates.length / 10))},
-      axisLine: {lineStyle: {color: isDark ? 'rgba(148,163,184,0.22)' : 'rgba(100,116,139,0.20)'}},
+      axisLabel: {color: colors.label, fontSize: 11, interval: Math.max(0, Math.floor(dates.length / 10))},
+      axisLine: {lineStyle: {color: colors.axis}},
     },
     yAxis: {
       type: 'value', min: 0, max: 100,
-      axisLabel: {color: isDark ? '#94a3b8' : '#64748b', fontSize: 10},
-      splitLine: {lineStyle: {color: isDark ? 'rgba(148,163,184,0.10)' : 'rgba(100,116,139,0.14)'}},
+      axisLabel: {color: colors.label, fontSize: 11},
+      splitLine: {lineStyle: {color: colors.split}},
     },
     series: [
       {

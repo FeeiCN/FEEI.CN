@@ -1,14 +1,15 @@
 .heatmap {
+  font-variant-numeric: tabular-nums;
   --hm-empty: #ebedf0;
   --hm-l1: #9be9a8;
   --hm-l2: #40c463;
   --hm-l3: #30a14e;
   --hm-l4: #216e39;
   --hm-l5: #0a4622;
-  --hm-split: rgba(15, 23, 42, 0.08);
-  --hm-label: #64748b;
-  --hm-tooltip-bg: var(--ifm-background-color, #ffffff);
-  --hm-tooltip-border: rgba(148, 163, 184, 0.32);
+  --hm-split: var(--feei-nav-guide);
+  --hm-label: var(--feei-text-secondary);
+  --hm-tooltip-bg: var(--ifm-background-surface-color);
+  --hm-tooltip-border: var(--feei-border);
   margin: 1.5rem 0 2rem;
 }
 
@@ -19,10 +20,6 @@
   --hm-l3: #2ea043;
   --hm-l4: #56d364;
   --hm-l5: #7ee787;
-  --hm-split: rgba(148, 163, 184, 0.12);
-  --hm-label: #94a3b8;
-  --hm-tooltip-bg: #1e293b;
-  --hm-tooltip-border: rgba(148, 163, 184, 0.28);
 }
 
 .scrollWrap {

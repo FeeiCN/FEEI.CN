@@ -8,32 +8,32 @@
   --home-background: #fafafa;
   --home-background-rgb: 250 250 250;
   --home-shade-rgb: 250 250 250;
-  --home-ink: #172438;
-  --home-secondary: #52657b;
-  --home-rule: #d3dde8;
-  --home-accent: #315f9f;
-  --home-accent-rgb: 49 95 159;
-  --home-index: #61748c;
-  --home-legal: #596b83;
-  --home-selected-border: #7c98b8;
+  --home-ink: #191919;
+  --home-secondary: #484848;
+  --home-rule: #ddd;
+  --home-accent: #292929;
+  --home-accent-rgb: 41 41 41;
+  --home-index: #5e5e5e;
+  --home-legal: #616161;
+  --home-selected-border: #999;
   --home-text-shadow: none;
   min-height: 100svh;
   color: var(--home-ink);
   background: var(--home-background);
 }
 :global([data-theme='dark']) .page {
-  --home-background: #080d18;
-  --home-background-rgb: 8 13 24;
-  --home-shade-rgb: 3 9 22;
-  --home-ink: #f1f5ff;
-  --home-secondary: #b6c6de;
-  --home-rule: #34445c;
-  --home-accent: #adc7ff;
-  --home-accent-rgb: 173 199 255;
-  --home-index: #8ea5c5;
-  --home-legal: #a4b2c9;
-  --home-selected-border: #6f8baa;
-  --home-text-shadow: 0 2px 18px #030916;
+  --home-background: #111;
+  --home-background-rgb: 17 17 17;
+  --home-shade-rgb: 17 17 17;
+  --home-ink: #f4f4f4;
+  --home-secondary: #ccc;
+  --home-rule: #3d3d3d;
+  --home-accent: #eee;
+  --home-accent-rgb: 238 238 238;
+  --home-index: #bdbdbd;
+  --home-legal: #aaa;
+  --home-selected-border: #777;
+  --home-text-shadow: 0 2px 18px #090909;
 }
 .container {
   width: min(100% - 6rem, 1220px);
@@ -211,7 +211,7 @@
 }
 .itemIndex {
   color: var(--home-index);
-  font-size: 10px;
+  font-size: 12px;
   font-variant-numeric: tabular-nums;
 }
 .itemTitle {
@@ -222,7 +222,7 @@
 .readingItem p {
   margin: 0.3rem 0 0;
   color: var(--home-secondary);
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1.75;
 }
 .readingItem:hover .itemTitle {
@@ -364,7 +364,7 @@
   align-items: center;
   gap: 0.5rem;
   color: var(--home-legal);
-  font-size: 10px;
+  font-size: 12px;
   line-height: 1.6;
 }
 .legal :global(.footer-copyright),
@@ -452,7 +452,7 @@
     font-size: 14px;
   }
   .readingItem p {
-    font-size: 12px;
+    font-size: 13px;
     line-height: 1.75;
   }
   .annualIntro {

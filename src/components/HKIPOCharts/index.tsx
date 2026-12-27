@@ -1,3 +1,4 @@
+import {chartTheme} from '../chartTheme';
 import {useEffect, useMemo, useState} from 'react';
 import BrowserOnly from '@docusaurus/BrowserOnly';
 import {useColorMode} from '@docusaurus/theme-common';
@@ -109,9 +110,7 @@ function processData(trades: Trade[]) {
 function buildOption(trades: Trade[], isDark: boolean) {
   const {dates, cnPnl, cn2Pnl, total, feeiCN, feeiCN2} = processData(trades);
 
-  const labelColor = isDark ? '#94a3b8' : '#64748b';
-  const splitColor = isDark ? 'rgba(148,163,184,0.1)' : 'rgba(148,163,184,0.2)';
-  const axisColor = isDark ? '#475569' : '#cbd5e1';
+  const {axis: axisColor, label: labelColor, split: splitColor, tooltip} = chartTheme(isDark);
 
   return {
     backgroundColor: 'transparent',
@@ -120,12 +119,13 @@ function buildOption(trades: Trade[], isDark: boolean) {
       data: ['总累计', 'FeeiCN累计', 'FeeiCN2累计', 'FeeiCN', 'FeeiCN2'],
       top: 0,
       right: 0,
-      textStyle: {fontSize: 11, color: labelColor},
+      textStyle: {fontSize: 12, color: labelColor},
       itemHeight: 10,
     },
     tooltip: {
+      ...tooltip,
       trigger: 'axis',
-      axisPointer: {type: 'cross', label: {backgroundColor: '#7c3aed'}},
+      axisPointer: {type: 'cross', label: {backgroundColor: '#525252'}},
       formatter: (params: Array<{seriesName: string; value?: number | null; axisValue?: string}>) => {
         const date = params[0]?.axisValue ?? '';
         const dayTrades = trades.filter((t) => t.date === date);

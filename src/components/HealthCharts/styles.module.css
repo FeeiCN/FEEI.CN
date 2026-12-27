@@ -1,4 +1,5 @@
 .wrap {
+  font-variant-numeric: tabular-nums;
   display: grid;
   gap: 0.75rem;
   width: 100%;
@@ -342,16 +343,10 @@
 .sectionTitle {
   display: flex;
   align-items: center;
-  font-size: 0.75rem;
+  font-size: 13px;
   font-weight: 600;
-  color: #64748b;
-  letter-spacing: 0;
-  text-transform: uppercase;
-  margin-bottom: 0.22rem;
-}
-
-[data-theme='dark'] .sectionTitle {
-  color: #cbd5e1;
+  color: var(--ifm-font-color-base);
+  margin-bottom: 0.4rem;
 }
 
 .chartPlaceholder {

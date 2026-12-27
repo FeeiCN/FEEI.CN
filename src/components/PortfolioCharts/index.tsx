@@ -1,3 +1,4 @@
+import {chartTheme} from '../chartTheme';
 import {useEffect, useMemo, useState} from 'react';
 import BrowserOnly from '@docusaurus/BrowserOnly';
 import {useColorMode} from '@docusaurus/theme-common';
@@ -39,9 +40,7 @@ function filterByScope<T extends {date: string; fullDate?: string}>(
 }
 
 function buildLineOption(data: PortfolioData, isDark: boolean, isMobile: boolean) {
-  const axisColor = isDark ? '#475569' : '#cbd5e1';
-  const labelColor = isDark ? '#94a3b8' : '#64748b';
-  const splitColor = isDark ? 'rgba(148,163,184,0.1)' : 'rgba(148,163,184,0.2)';
+  const {axis: axisColor, label: labelColor, split: splitColor, tooltip} = chartTheme(isDark);
 
   return {
     backgroundColor: 'transparent',
@@ -54,8 +53,9 @@ function buildLineOption(data: PortfolioData, isDark: boolean, isMobile: boolean
       itemHeight: 10,
     },
     tooltip: {
+      ...tooltip,
       trigger: 'axis',
-      axisPointer: {type: 'cross', label: {backgroundColor: '#2563eb'}},
+      axisPointer: {type: 'cross', label: {backgroundColor: '#525252'}},
       formatter: (params: Array<{seriesName: string; value: number; axisValue: string}>) => {
         const date = params[0]?.axisValue ?? '';
         const lines = params.map((p) => {
@@ -148,8 +148,7 @@ function buildLineOption(data: PortfolioData, isDark: boolean, isMobile: boolean
 }
 
 function buildPnlOption(holdings: Holding[], isDark: boolean, isMobile: boolean) {
-  const labelColor = isDark ? '#94a3b8' : '#64748b';
-  const splitColor = isDark ? 'rgba(148,163,184,0.1)' : 'rgba(148,163,184,0.2)';
+  const {label: labelColor, split: splitColor, tooltip} = chartTheme(isDark);
 
   const sorted = [...holdings].sort((a, b) => a.pnl - b.pnl);
 
@@ -163,6 +162,7 @@ function buildPnlOption(holdings: Holding[], isDark: boolean, isMobile: boolean)
       containLabel: !isMobile,
     },
     tooltip: {
+      ...tooltip,
       trigger: 'item',
       formatter: (params: {name: string; dataIndex: number}) => {
         const h = sorted[params.dataIndex];
@@ -224,7 +224,7 @@ function buildPnlOption(holdings: Holding[], isDark: boolean, isMobile: boolean)
 }
 
 function buildPieOption(data: PortfolioData, isDark: boolean, isMobile: boolean) {
-  const labelColor = isDark ? '#94a3b8' : '#64748b';
+  const {label: labelColor, tooltip} = chartTheme(isDark);
   const usd = data.holdings.filter((h) => h.currency === 'USD');
   const hkd = data.holdings.filter((h) => h.currency === 'HKD');
 
@@ -245,7 +245,7 @@ function buildPieOption(data: PortfolioData, isDark: boolean, isMobile: boolean)
         radius: ['36%', '62%'] as [string, string],
         usdTitle: {left: '25%', top: '4%'},
         hkdTitle: {left: '75%', top: '4%'},
-        legend: {type: 'scroll', orient: 'horizontal', bottom: 0, textStyle: {fontSize: 11, color: labelColor}} as Record<string, unknown>,
+        legend: {type: 'scroll', orient: 'horizontal', bottom: 0, textStyle: {fontSize: 12, color: labelColor}} as Record<string, unknown>,
       };
 
   return {
@@ -255,6 +255,7 @@ function buildPieOption(data: PortfolioData, isDark: boolean, isMobile: boolean)
       {text: 'HKD', ...layout.hkdTitle, textAlign: 'center', textStyle: {fontSize: 12, fontWeight: 500, color: labelColor}},
     ],
     tooltip: {
+      ...tooltip,
       trigger: 'item',
       formatter: (params: {name: string; value: number; percent: number; seriesName: string}) =>
         `${params.name}<br/>${params.value.toLocaleString()} ${params.seriesName}　${params.percent}%`,

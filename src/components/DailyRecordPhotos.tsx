@@ -263,7 +263,7 @@ export default function DailyRecordPhotos() {
                     className="react-photo-album--image"
                     src={photo.src}
                     alt={photo.alt}
-                    data-caption={photo.takenAt ? `拍摄于 ${photo.takenAt.slice(0, 19).replace('T', ' ').replaceAll('-', '.')}` : undefined}
+                    data-caption={photo.takenAt ? `拍摄于 ${photo.takenAt.slice(11, 19)}` : undefined}
                     loading={index < 2 ? 'eager' : 'lazy'}
                     decoding="async"
                     fetchPriority={index === 0 ? 'high' : 'auto'}
@@ -278,8 +278,8 @@ export default function DailyRecordPhotos() {
                 {itemPhases[photo.src] === 'loading' ? (
                   <span className="dailyRecordMediaMessage" role="status">加载中…</span>
                 ) : null}
-                {photo.takenAt && <time className="dailyRecordMediaTime" dateTime={photo.takenAt} title={`拍摄时间：${photo.takenAt}`}>
-                  {photo.takenAt.slice(0, 19).replace('T', ' ').replaceAll('-', '.')}
+                {photo.takenAt && <time className="dailyRecordMediaTime" dateTime={photo.takenAt} title={`拍摄时间：${photo.takenAt.slice(11, 19)}`}>
+                  {photo.takenAt.slice(11, 19)}
                 </time>}
                 {itemPhases[photo.src] === 'error' ? (
                   <button

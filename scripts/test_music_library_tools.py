@@ -153,6 +153,16 @@ with open(os.environ['MUSIC_TOOL_LOG'], 'a') as out:
                 self.assertNotEqual(self.run_tool('--music-files-from', str(self.files)).returncode, 0)
                 self.assertEqual(self.calls(), [])
 
+    def test_nested_music_is_rejected_before_network_calls(self):
+        (self.root / 'static/media').mkdir()
+        (self.music / 'music').mkdir()
+        (self.music / 'music/duplicate.flac').write_bytes(b'audio fixture')
+        self.files.write_text('./music/duplicate.flac\n')
+        for args in [(), ('--music-files-from', str(self.files))]:
+            with self.subTest(args=args):
+                self.assertNotEqual(self.run_tool(*args).returncode, 0)
+                self.assertEqual(self.calls(), [])
+
     def test_targeted_upload_rejects_delete(self):
         result = self.run_tool('--music-files-from', str(self.files), '--delete')
         self.assertNotEqual(result.returncode, 0)

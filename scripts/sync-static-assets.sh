@@ -91,11 +91,15 @@ if not files:
 for name in files:
     relative = Path(name)
     path = root / relative
-    if (relative.is_absolute() or ".." in relative.parts or path.is_symlink()
+    if (relative.parts[:1] == ("music",) or relative.is_absolute() or ".." in relative.parts or path.is_symlink()
             or not path.resolve().is_relative_to(root) or not path.is_file()):
         raise SystemExit("Invalid music file: " + name)
 PY
 else
+  if [ -d "$local_music_dir/music" ] || [ -L "$local_music_dir/music" ]; then
+    echo "Refusing to sync nested static/music/music directory" >&2
+    exit 2
+  fi
   require_dir "$local_media_dir"
 fi
 

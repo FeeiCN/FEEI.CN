@@ -115,7 +115,7 @@ export function attachDocFrontMatterToSidebar<
       });
       return items.length ? [{
         type: 'category', label, collapsible: true, collapsed: true,
-        customProps: {overviewHref: `/security-defense#${label}`}, items,
+        items,
       }] : [];
     });
     return [
@@ -147,47 +147,20 @@ export function attachDocFrontMatterToSidebar<
       type: 'category', collapsible: true, collapsed: true, items,
       link: {type: 'doc', id: take(remaining, slug).id},
     });
-    const section = (slug: string, label: string, anchor = label) => ({
-      type: 'link', label, href: encodeURI(`${slug}#${anchor}`),
-    });
-    const software = take(remaining, '/software-engineering');
-    software.items = [
-      section('/software-engineering', '请求与进程', '一笔付款如何穿过系统'),
-      section('/software-engineering', '数据库与事务'),
-      section('/software-engineering', '分布式系统与重试', '超时以后能不能重试'),
-      section('/software-engineering', '构建与发布'),
-      ...(software.items ?? []),
-    ];
-    const principles = chapter('/security-principles', [
-      section('/security-principles', '安全的本质'),
-      section('/security-principles', '企业安全的难点', '企业安全为什么难'),
-      section('/security-principles', '防线失效的原因', '安全失效的原因'),
-      section('/security-principles', '安全水位的影响因素', '影响安全有效性的因素'),
-      section('/security-principles', '攻防双方的优势与局限', '甲方安全的优势'),
-      paradigms,
-      section('/security-principles', '安全设计原则'),
-    ]);
+    const principles = chapter('/security-principles', [paradigms]);
     const design = chapter('/security-design', [
-      section('/security-design', '安全目标'),
-      section('/security-design', '威胁建模与风险评估'),
       {...framework, label: '安全框架'},
-      section('/security-design', '安全架构'),
       {...organization, collapsed: true},
-      section('/security-design', '安全规划'),
     ]);
     const topics = abilities.items ?? [];
     abilities.items = [
-      section('/security-system', '安全资产画像'),
-      section('/security-system', '安全情报'),
       {...take(topics, '/security-risk-discovery'), label: '风险发现与治理'},
-      section('/security-system', '默认安全'),
       {...take(topics, '/security-defense'), label: '可信纵深防御'},
-      section('/security-system', '威胁感知与响应', '威胁感知响应'),
       take(topics, '/security-drill'),
       take(topics, '/cybersecurity-laws'),
       ...topics,
     ];
-    remaining.push(software, incidents, attacks, principles, design, abilities);
+    remaining.push(incidents, attacks, principles, design, abilities);
     const chapters = securityChapters.map(({slug, label}) => {
       const item = take(remaining, slug);
       return item.type === 'category' ? {...item, label, collapsed: true} : {...item, label};
@@ -202,7 +175,7 @@ export function attachDocFrontMatterToSidebar<
       ...children.filter((child) => !tools.includes(child)),
       {
         type: 'category', label: '开发与实用工具', collapsible: true, collapsed: true,
-        customProps: {overviewHref: '/software-engineering#开发与实用工具'}, items: tools,
+        items: tools,
       },
     ];
   }

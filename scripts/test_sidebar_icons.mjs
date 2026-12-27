@@ -92,7 +92,7 @@ test('defense navigation groups actual articles once and retains uncategorized a
   const [result] = attachDocFrontMatterToSidebar(input, [...docs, extra]);
   const groups = result.items.filter(item => item.type === 'category');
   assert.deepEqual(groups.map(item => item.label), ['身份与权限', '应用与接口', '数据与凭据', '终端与办公', '监测与响应']);
-  assert.ok(groups.every(item => item.customProps.overviewHref === `/security-defense#${item.label}`));
+  assert.ok(groups.every(item => !item.link && !item.customProps?.overviewHref));
   assert.equal(result.items.at(-1).id, extra.id);
   const ids = result.items.flatMap(item => item.type === 'category' ? item.items.map(child => child.id) : [item.id]);
   assert.deepEqual([...ids].sort(), [...docs.filter(doc => doc !== index && doc !== aiIndex).map(doc => doc.id), extra.id].sort());
@@ -126,7 +126,8 @@ test('software tools form one group while existing topics and new articles remai
   const [category] = attachDocFrontMatterToSidebar(input, docs);
   const tools = category.items.at(-1);
   assert.equal(tools.label, '开发与实用工具');
-  assert.equal(tools.customProps.overviewHref, '/software-engineering#开发与实用工具');
+  assert.equal(tools.customProps?.overviewHref, undefined);
+  assert.equal(tools.link, undefined);
   assert.deepEqual(tools.items.map(item => item.id), docs.slice(1, -1).map(doc => doc.id));
   assert.deepEqual(category.items.slice(0, -1).map(item => item.id ?? item.label), ['人工智能', '产品体验', 'future']);
   assert.deepEqual(input, before);
@@ -158,13 +159,13 @@ test('security chapters follow the reading path and keep each article in one cha
   assert.deepEqual(results.slice(1).map(item => item.label),
     ['软件工程', '安全事件复盘', '威胁与攻击技术', '安全原理', '安全体系设计', '安全能力建设', '安全度量与改进']);
   assert.equal(results[0].id, 'security-engineering');
-  assert.deepEqual(results[1].items.slice(0, 4).map(item => item.label),
-    ['请求与进程', '数据库与事务', '分布式系统与重试', '构建与发布']);
+  assert.deepEqual(results[1].items.map(item => item.id), ['ai']);
   assert.equal(results[3].items[0].id, 'security-threats');
-  assert.equal(results[4].items[5].link.id, 'security-paradigms');
-  assert.deepEqual(results[5].items.map(item => item.label), ['安全目标', '威胁建模与风险评估', '安全框架', '安全架构', '安全组织', '安全规划']);
+  assert.deepEqual(results[4].items.map(item => item.link.id), ['security-paradigms']);
+  assert.deepEqual(results[5].items.map(item => item.label), ['安全框架', '安全组织']);
   assert.deepEqual(results[6].items.map(item => item.label),
-    ['安全资产画像', '安全情报', '风险发现与治理', '默认安全', '可信纵深防御', '威胁感知与响应', '安全实战检验', '安全合法合规']);
+    ['风险发现与治理', '可信纵深防御', '安全实战检验', '安全合法合规']);
+  assert.doesNotMatch(JSON.stringify(results), /#/);
   const ids = items => items.flatMap(item => item.type === 'category'
     ? [item.link?.id, ...ids(item.items)] : [item.id]).filter(Boolean);
   assert.deepEqual(ids(results).sort(), docs.map(doc => doc.id)

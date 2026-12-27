@@ -147,6 +147,7 @@ export function attachDocFrontMatterToSidebar<
       type: 'category', collapsible: true, collapsed: true,
       link: {type: 'doc', id: take(remaining, '/security-design').id},
       items: [
+        take(remaining, '/security-goals'),
         {...paradigms, collapsed: true},
         {...framework, label: '安全框架'},
         {...organization, collapsed: true},

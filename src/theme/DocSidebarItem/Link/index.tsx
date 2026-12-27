@@ -3,6 +3,7 @@ import clsx from 'clsx';
 import {ThemeClassNames} from '@docusaurus/theme-common';
 import {isActiveSidebarItem} from '@docusaurus/plugin-content-docs/client';
 import Link from '@docusaurus/Link';
+import {useLocation} from '@docusaurus/router';
 import isInternalUrl from '@docusaurus/isInternalUrl';
 import IconExternalLink from '@theme/Icon/ExternalLink';
 import type {Props} from '@theme/DocSidebarItem/Link';
@@ -20,7 +21,8 @@ export default function DocSidebarItemLink({
   ...props
 }: Props): ReactNode {
   const {href, label, className, autoAddBaseUrl, customProps} = item;
-  const isActive = isActiveSidebarItem(item, activePath);
+  const {hash} = useLocation();
+  const isActive = isActiveSidebarItem(item, activePath) || Boolean(hash && href === activePath + hash);
   const isInternalLink = isInternalUrl(href);
   const icon = level === 1 && customProps?.hideSidebarIcon !== true && typeof customProps?.icon === 'string'
     ? customProps.icon

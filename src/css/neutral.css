@@ -159,3 +159,137 @@
   text-decoration: underline;
   text-underline-offset: 0.22em;
 }
+
+.topic-guide li > a:first-child {
+  align-items: baseline;
+  gap: .75rem;
+}
+.topic-guide li > a:first-child::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+.topic-guide li > a:first-child[href^="#"]::after { content: '↓'; }
+.topic-guide small {
+  margin-left: auto;
+  color: var(--feei-text-secondary);
+  font-size: .8rem;
+  font-variant-numeric: tabular-nums;
+}
+.topic-guide li:focus-within { outline: 1px solid var(--ifm-color-emphasis-500); }
+.security-crosslinks p { font-size: .95rem; }
+.security-reference {
+  padding-top: .5rem;
+  margin-top: .5rem;
+  border-top: 1px solid var(--feei-border);
+}
+.security-flow, .security-roles, .security-journey {
+  margin: 1.3rem 0;
+  font: 14px/1.6 var(--ifm-font-family-base);
+  text-align: center;
+}
+.markdown .security-flow ul, .markdown .security-journey ul, .security-roles > div {
+  display: flex;
+  list-style: none;
+  gap: 1.25rem;
+  padding: 0;
+  margin: 0;
+}
+.markdown .security-flow li, .markdown .security-journey li {
+  position: relative;
+  margin: 0;
+  flex: 1;
+}
+.security-flow li + li::before {
+  content: '→';
+  position: absolute;
+  width: 1.25rem;
+  right: 100%;
+  top: calc(50% - .8em);
+}
+.markdown .security-flow li a[href], .markdown .security-roles a[href] {
+  display: block;
+  padding: .6rem .2rem;
+  border: 1px solid var(--ifm-color-emphasis-300);
+  border-radius: .35rem;
+  color: var(--feei-text-secondary);
+  text-decoration: none;
+}
+.markdown .security-flow li a[href]:hover, .markdown .security-roles a[href]:hover {
+  border-color: currentColor;
+}
+.security-flow strong, .security-journey strong {
+  display: block;
+  color: var(--ifm-font-color-base);
+}
+.security-cycle ul::after {
+  content: '';
+  position: absolute;
+  inset: 100% 9% auto;
+  height: .8rem;
+  border: 1px dashed var(--ifm-color-emphasis-500);
+  border-top: none;
+}
+.security-cycle ul { position: relative; }
+.security-cycle { padding-bottom: .8rem; }
+.security-roles > span, .security-roles > strong { display: block; }
+.security-roles > span::before, .security-roles > span::after {
+  content: '';
+  display: block;
+  margin: .35rem auto;
+  height: .8rem;
+  border-left: 1px solid var(--ifm-color-emphasis-500);
+  width: 0;
+}
+.security-roles > div { gap: .5rem; }
+.security-roles a { flex: 1; }
+.security-roles small { display: block; font-size: .85rem; }
+.markdown:has(.security-roles) .article-diagram :is(.article-diagram-main, .article-diagram-control) rect {
+  fill: var(--ifm-color-emphasis-100);
+}
+.security-journey li {
+  border-top: 1px solid var(--feei-border);
+  padding-top: .8rem;
+  color: var(--feei-text-secondary);
+  text-align: left;
+}
+@media (max-width: 760px) {
+  .theme-doc-markdown .topic-guide li { padding: 10px 0 10px 29px; }
+  .topic-guide li::before { top: 13px; }
+  .markdown .security-flow ul, .markdown .security-journey ul { flex-direction: column; }
+  .security-flow li + li::before {
+    content: '↓';
+    right: calc(50% - .625rem);
+    top: -1.25rem;
+    line-height: 1.25rem;
+  }
+  .security-flow strong { display: inline; margin-right: 1rem; }
+  .security-cycle { padding: 0 1rem 0 0; }
+  .security-cycle ul::after {
+    inset: 6% auto 6% 100%;
+    height: auto;
+    width: .8rem;
+    border: 1px dashed var(--ifm-color-emphasis-500);
+    border-left: none;
+  }
+  .markdown .security-journey ul { gap: .6rem; }
+  .security-journey li { padding-top: .6rem; }
+}
+
+.markdown:has(.topic-guide) details.alert {
+  --docusaurus-details-decoration-color: var(--feei-text-secondary);
+  margin-block: .65rem;
+  padding: .6rem .8rem;
+  border: 1px solid var(--feei-border);
+  border-radius: .35rem;
+  background: transparent;
+  color: inherit;
+  box-shadow: none;
+}
+.markdown:has(.topic-guide) details.alert > summary {
+  font: .9rem/1.8 var(--ifm-font-family-base);
+  color: var(--feei-text-secondary);
+}
+.markdown:has(.topic-guide) details.alert > summary:hover {
+  color: var(--ifm-font-color-base);
+}

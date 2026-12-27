@@ -3,6 +3,8 @@ import {getDocIcon} from '../src/utils/docIcons';
 type SidebarItemWithProps = {
   type: string;
   id?: string;
+  href?: string;
+  className?: string;
   items?: SidebarItemWithProps[];
   customProps?: Record<string, unknown>;
   collapsible?: boolean;
@@ -119,6 +121,23 @@ export function attachDocFrontMatterToSidebar<
       ...groups,
       ...articles.filter((article) => !assigned.has(article)),
     ];
+  }
+
+  function orderSecurityTopics(children: SidebarItemWithProps[]): SidebarItemWithProps[] {
+    const topics: SidebarItemWithProps[] = [
+      {type: 'link', label: '安全资产画像', href: encodeURI('/security-system#安全资产画像')},
+      {type: 'link', label: '威胁感知响应', href: encodeURI('/security-system#威胁感知响应')},
+    ];
+    const order = ['安全资产画像', '风险发现治理', '风险防御对抗', '威胁感知响应', '安全实战检验', '安全框架研究', '安全合法合规'];
+    const rank = (item: SidebarItemWithProps) => {
+      const index = order.indexOf(item.label ?? '');
+      return index < 0 ? order.length : index;
+    };
+    return [...children, ...topics].sort((a, b) => rank(a) - rank(b)).map((item) => {
+      if (item.label === '安全框架研究') return {...item, className: 'security-reference'};
+      if (item.label === '风险防御对抗') return {...item, label: '可信纵深防御'};
+      return item;
+    });
   }
 
   function groupSoftwareTools(children: SidebarItemWithProps[]): SidebarItemWithProps[] {
@@ -243,6 +262,7 @@ export function attachDocFrontMatterToSidebar<
       // Keep explicitly configured category index documents as navigation targets.
       if (item.link?.type !== 'doc') delete nextItem.link;
 
+      if (docSlug(item) === '/security-system') children = orderSecurityTopics(children);
       const visitedChildren = sortMonthCategories(children.map((child) => visit(child, depth + 1)));
       nextItem.items = visitedChildren.map((child) => {
         if (

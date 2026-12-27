@@ -28,6 +28,7 @@ import DocSidebarItemLink from '@theme/DocSidebarItem/Link';
 import type {Props} from '@theme/DocSidebarItem/Category';
 import SidebarItemLabel, {SidebarLabelTooltip} from '@site/src/components/SidebarItemLabel';
 import useControlledIconAnimation from '@site/src/components/ItsHoverIcon/useControlledIconAnimation';
+import {countArticles} from '@site/src/utils/countArticles';
 import {hideRepeatedSidebarIcons} from '@site/src/utils/docIcons';
 
 import type {
@@ -35,25 +36,6 @@ import type {
   PropSidebarItemLink,
 } from '@docusaurus/plugin-content-docs';
 import styles from './styles.module.css';
-
-function countArticles(items: PropSidebarItemCategory['items']): number {
-  const docIds = new Set<string>();
-  function visit(children: PropSidebarItemCategory['items'], categoryHref?: string) {
-    for (const child of children) {
-      if (child.type === 'category') {
-        visit(child.items, child.href);
-      } else if (
-        child.type === 'link' && child.docId && !child.unlisted
-        && child.href !== categoryHref
-        && child.label !== '总览' && child.label !== '人工智能安全体系'
-      ) {
-        docIds.add(child.docId);
-      }
-    }
-  }
-  visit(items);
-  return docIds.size;
-}
 
 function useAutoExpandActiveCategory({
   isActive,
@@ -207,7 +189,8 @@ function DocSidebarItemCategoryCollapsible({
     && [overviewHash, encodeURIComponent(overviewHash)].includes(hash.slice(1)));
   const isActive = isActiveSidebarItem(item, activePath) || isOverviewPage;
   const isCategoryPage = overviewHref ? isOverviewPage : isSamePath(href, activePath);
-  const isCurrentPage = isCategoryPage && !items.some((child) => isActiveSidebarItem(child, activePath));
+  const isCurrentPage = isCategoryPage && !items.some((child) =>
+    isActiveSidebarItem(child, activePath) || (child.type === 'link' && hash && child.href === activePath + hash));
   const visibleItems = useVisibleSidebarItems(items, activePath);
   const labeledItems = useMemo(() => hideRepeatedSidebarIcons(visibleItems).map((child) => (
     child.type === 'link' && child.label === '总览'

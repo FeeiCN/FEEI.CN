@@ -79,7 +79,7 @@ export function attachDocFrontMatterToSidebar<
   const hiddenSlugs = new Set([
     '/health-data', '/index-data', '/stock-data', '/hk-ipo-data',
     '/my-journey-in-cybersecurity', '/ai-security', '/ai-system-security', '/ai-for-security',
-    '/security-incidents', '/security-incident-analysis-examples', '/data-breach-list',
+    '/security-principles', '/security-incidents', '/security-incident-analysis-examples', '/data-breach-list',
   ]);
 
   const docSlug = (item: SidebarItemWithProps): string | undefined => {
@@ -143,15 +143,15 @@ export function attachDocFrontMatterToSidebar<
     const framework = take(abilities.items ?? [], '/security-framework');
     const paradigms = take(framework.items ?? [], '/security-paradigms');
     const organization = take(remaining, '/security-organization');
-    const chapter = (slug: string, items: SidebarItemWithProps[]) => ({
-      type: 'category', collapsible: true, collapsed: true, items,
-      link: {type: 'doc', id: take(remaining, slug).id},
-    });
-    const principles = chapter('/security-principles', [paradigms]);
-    const design = chapter('/security-design', [
-      {...framework, label: '安全框架'},
-      {...organization, collapsed: true},
-    ]);
+    const design = {
+      type: 'category', collapsible: true, collapsed: true,
+      link: {type: 'doc', id: take(remaining, '/security-design').id},
+      items: [
+        {...paradigms, collapsed: true},
+        {...framework, label: '安全框架'},
+        {...organization, collapsed: true},
+      ],
+    };
     const topics = abilities.items ?? [];
     abilities.items = [
       {...take(topics, '/security-risk-discovery'), label: '风险发现与治理'},
@@ -160,7 +160,7 @@ export function attachDocFrontMatterToSidebar<
       take(topics, '/cybersecurity-laws'),
       ...topics,
     ];
-    remaining.push(incidents, attacks, principles, design, abilities);
+    remaining.push(incidents, attacks, design, abilities);
     const chapters = securityChapters.map(({slug, label}) => {
       const item = take(remaining, slug);
       return item.type === 'category' ? {...item, label, collapsed: true} : {...item, label};

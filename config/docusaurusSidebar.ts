@@ -283,8 +283,9 @@ export function attachDocFrontMatterToSidebar<
   const visibleItems = items.filter(includeInSidebar);
   const overview = visibleItems.find((item) => docSlug(item) === '/security-engineering');
   const journey = visibleItems.find((item) => docSlug(item) === '/my-journey-in-cybersecurity');
-  const orderedItems = overview && journey
-    ? [overview, ...visibleItems.filter((item) => item !== overview && item !== journey), journey]
+  const architecture = visibleItems.find((item) => docSlug(item) === '/security-system');
+  const orderedItems = overview && journey && architecture
+    ? [overview, architecture, ...visibleItems.filter((item) => item !== overview && item !== architecture && item !== journey), journey]
     : visibleItems;
   return orderedItems.map((item) => visit(item, 0) as Item);
 }

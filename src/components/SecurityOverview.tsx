@@ -3,10 +3,10 @@ import {useDocsSidebar} from '@docusaurus/plugin-content-docs/client';
 import {countArticles} from '@site/src/utils/countArticles';
 
 const questions: Record<string, string> = {
-  '/security-threats': '从真实事件看，哪道防线失效了？',
-  '/security-organization': '谁能决定上线，谁承担风险，谁负责跟进？',
-  '/security-system': '防护、响应和复测怎样衔接，才能持续有效？',
-  '/software': '软件和模型怎样工作，安全边界在哪里？',
+  '/security-system': '一道检查失效，怎样限制损失、维持服务？',
+  '/security-threats': '用真实事件和 AI 放大的攻击压力检验假设。',
+  '/security-organization': '谁能叫停业务，谁负责恢复，谁接受风险？',
+  '/software': '在真正执行操作的地方核对权限。',
 };
 
 export default function SecurityOverview() {

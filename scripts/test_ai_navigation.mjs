@@ -59,7 +59,7 @@ for (const file of ['sidebars.ts', 'docusaurus.config.ts']) {
   assert.ok(!/ai(?:Security|Engineering)Sidebar/.test(read(file)), 'AI 页面应使用统一网络空间安全导航');
 }
 assert.ok(read('sidebars.ts').includes("dirName: '01-网络安全/01-网络空间安全'"));
-assert.ok(read('docusaurus.config.ts').includes("docId: '网络安全/网络空间安全/README', label: '网络空间安全'"));
+assert.ok(read('docusaurus.config.ts').includes("docId: '网络安全/网络空间安全/README', label: '高等级安全体系'"));
 assert.ok(read('scripts/workflow_delivery.py').includes(`${generalIntelligenceRoot}/03-AI应用实践/AI使用数据.mdx`), '数据交付页路径未更新');
 assert.ok(!read('.github/workflows/sync-security-engineering.yml').includes(legacyRoot), '同步不能继续读取旧目录');
 

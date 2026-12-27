@@ -152,18 +152,20 @@ test('security chapters follow the reading path and keep each article in one cha
       entry('/security-framework', [entry('/security-paradigms', [entry('/principle')]), entry('/framework')]),
     ]),
     entry('/software-engineering', [entry('/ai')]), entry('/security-effectiveness'),
-    entry('/security-principles'), entry('/security-design'), entry('/security-goals'),
+    entry('/security-principles'), entry('/security-design'), entry('/security-goals'), entry('/enterprise-ai-defense'),
   ];
   const before = structuredClone(input);
   const results = attachDocFrontMatterToSidebar(input, docs);
-  assert.deepEqual(results.slice(1).map(item => item.label),
+  const [overview, aiDefense, ...chapters] = results;
+  assert.equal(overview.id, 'security-engineering');
+  assert.equal(aiDefense.id, 'enterprise-ai-defense');
+  assert.deepEqual(chapters.map(item => item.label),
     ['业务、产品与技术', '安全事件复盘', '威胁与攻击技术', '安全体系设计', '安全能力建设', '安全度量与改进']);
-  assert.equal(results[0].id, 'security-engineering');
-  assert.deepEqual(results[1].items.map(item => item.id), ['ai']);
-  assert.equal(results[3].items[0].id, 'security-threats');
-  assert.deepEqual(results[4].items.map(item => item.id ?? item.link.id),
+  assert.deepEqual(chapters[0].items.map(item => item.id), ['ai']);
+  assert.equal(chapters[2].items[0].id, 'security-threats');
+  assert.deepEqual(chapters[3].items.map(item => item.id ?? item.link.id),
     ['security-goals', 'security-paradigms', 'security-framework', 'security-organization']);
-  assert.deepEqual(results[5].items.map(item => item.label),
+  assert.deepEqual(chapters[4].items.map(item => item.label),
     ['风险发现与治理', '可信纵深防御', '安全实战检验', '安全合法合规']);
   assert.doesNotMatch(JSON.stringify(results), /#/);
   const ids = items => items.flatMap(item => item.type === 'category'

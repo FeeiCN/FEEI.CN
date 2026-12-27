@@ -133,6 +133,7 @@ export function attachDocFrontMatterToSidebar<
     };
     const remaining = [...roots];
     const overview = take(remaining, '/security-engineering');
+    const aiDefense = take(remaining, '/enterprise-ai-defense');
     const threats = take(remaining, '/security-threats');
     const threatItems = threats.items ?? [];
     const incidents = take(threatItems, '/cyber-incidents');
@@ -166,7 +167,7 @@ export function attachDocFrontMatterToSidebar<
       const item = take(remaining, slug);
       return item.type === 'category' ? {...item, label, collapsed: true} : {...item, label};
     });
-    return [overview, ...chapters, ...remaining];
+    return [overview, aiDefense, ...chapters, ...remaining];
   }
 
   function groupSoftwareTools(children: SidebarItemWithProps[]): SidebarItemWithProps[] {

@@ -8,6 +8,14 @@ import styles from './DiaryMobileCalendar.module.css';
 
 type CalendarState = {diaryTrigger?: string; readingY?: number};
 
+function CalendarChevron() {
+  return (
+    <svg className={styles.chevron} width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true">
+      <path d="M2.5 4.25 6 7.75 9.5 4.25" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
 export function DiaryCalendarTrigger({children, header = false}: {children: ReactNode; header?: boolean}) {
   const history = useHistory();
   const id = header ? 'diary-date' : 'diary-picker';
@@ -30,7 +38,7 @@ export function DiaryCalendarTrigger({children, header = false}: {children: Reac
     history.push({pathname, hash, search: params.toString(), state: {diaryTrigger: id, readingY: window.scrollY}});
   }
   return <button id={id} type="button" className={header ? styles.date : styles.trigger}
-    aria-haspopup="dialog" onClick={show}>{children}</button>;
+    aria-haspopup="dialog" onClick={show}>{children}{header && <CalendarChevron />}</button>;
 }
 
 type Props = {date: string; today: string; records: HomeRecord[]; annualLink: (year: string) => string | undefined};
@@ -124,7 +132,7 @@ export default function DiaryMobileCalendar({date, today, records, annualLink}: 
               <div className={styles.toolbar}>
                 <button type="button" disabled={!canBack} aria-label={chooseMonth ? '上一年' : '上个月'} onClick={() => move(-1)}>‹</button>
                 <button type="button" id="diary-month" aria-live="polite" aria-expanded={chooseMonth} onClick={() => setChooseMonth(!chooseMonth)}>
-                  {year} 年{!chooseMonth && ' ' + Number(month.slice(5)) + ' 月'} <span aria-hidden="true">{chooseMonth ? '⌃' : '⌄'}</span>
+                  {year} 年{!chooseMonth && ' ' + Number(month.slice(5)) + ' 月'}<CalendarChevron />
                 </button>
                 <button type="button" disabled={!canForward} aria-label={chooseMonth ? '下一年' : '下个月'} onClick={() => move(1)}>›</button>
                 <Drawer.CloseTrigger className={styles.close} aria-label="关闭日历">×</Drawer.CloseTrigger>

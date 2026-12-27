@@ -1387,7 +1387,7 @@ export default function DailyRecordMeta() {
           {displayedDayStatus?.holiday && <>，<span className={styles.specialDay}>{displayedDayStatus.holiday}</span></>}）
           {displayedDayStatus && <>，{displayedDayStatus.label}</>}
         </span>
-        <DiaryCalendarTrigger header>{dateLabel} · {weekday}<span aria-hidden="true">⌄</span></DiaryCalendarTrigger>
+        <DiaryCalendarTrigger header>{dateLabel} · {weekday}</DiaryCalendarTrigger>
         <span className={styles.mobileStatus}>{[displayedDayStatus?.holiday, displayedDayStatus?.label].filter(Boolean).join(' · ')}</span>
       </div>
       {location && (

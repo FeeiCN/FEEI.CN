@@ -90,7 +90,6 @@ export default function DailyRecordSidebar({date}: {date: string}) {
   if (mobile) {
     return <div className={styles.sidebar} aria-label="日记时间与回顾">
       <DiaryMobileCalendar date={date} today={today} records={dailyRecords} annualLink={annualLink} />
-      {today && <DiaryLifeTime today={today} readingDate={date} />}
     </div>;
   }
 

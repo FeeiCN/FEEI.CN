@@ -37,7 +37,19 @@
 .trigger { min-width: 70px; font: inherit; font-weight: 600; }
 .backdrop { background: rgb(0 0 0 / 36%); }
 .positioner { justify-content: center; overscroll-behavior: contain; }
-.toolbar .close { position: static; width: 44px; }
+.handle .close { position: absolute; inset: auto 0 0 auto; width: 44px; font-size: 24px; line-height: 1; }
+.tabs { display: flex; justify-content: center; gap: 24px; }
+.tabs button { position: relative; min-width: 44px; color: var(--feei-text-secondary); }
+.tabs button[aria-selected='true'] { color: var(--ifm-font-color-base); font-weight: 600; }
+.tabs button[aria-selected='true']::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 -1px;
+  height: 2px;
+  background: currentColor;
+}
+.panel { min-height: 389px; }
+.panel[data-state='closed'] { display: none; }
 .sheet {
   width: 100%;
   max-width: 480px;
@@ -51,9 +63,9 @@
   font-size: 15px;
 }
 .sheet button { font: inherit; min-width: 0; }
-.handle { padding-top: 10px; touch-action: none; }
+.handle { position: relative; padding-top: 10px; border-bottom: 1px solid var(--feei-border); touch-action: none; }
 .handle::before { content: ''; display: block; width: 36px; height: 4px; border-radius: 4px; margin: 0 auto 4px; background: var(--ifm-color-emphasis-300); }
-.toolbar { display: grid; grid-template-columns: 44px 1fr 44px 44px; align-items: center; }
+.toolbar { display: grid; grid-template-columns: 44px 1fr 44px; align-items: center; }
 .toolbar button { font-size: 24px; line-height: 1; }
 .toolbar button[aria-expanded] { display: inline-flex; align-items: center; justify-content: center; gap: 6px; font-size: 17px; font-weight: 600; }
 .body { touch-action: pan-y; }

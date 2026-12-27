@@ -48,8 +48,7 @@
 @media (max-width: 1279px) {
   .sidebar { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; gap: 28px; }
   .sidebar > * + * { margin-top: 0; padding-top: 8px; border-top: 0; }
-  .monthsSection, .sidebar > nav, .lifeSection { grid-column: 1 / -1; }
-  .lifeGrid { max-width: none; }
+  .monthsSection, .sidebar > nav { grid-column: 1 / -1; }
   .monthNavigation button { width: 36px; height: 44px; }
 }
 @media (pointer: coarse) {
@@ -116,3 +115,22 @@
 @media (pointer: coarse) {
   .yearMonthGrid button { min-height: 44px; }
 }
+
+.lifeSection[data-compact] { padding: 4px 4px 0; font-size: 14px; line-height: 1.5; }
+.lifeSection[data-compact] .explanation { overflow-y: auto; overscroll-behavior: contain; max-height: var(--available-height, 80dvh); }
+.lifeSection[data-compact] .lifeTitle { gap: 0; }
+.lifeSection[data-compact] .timePercent { font-size: 16px; font-weight: 600; color: inherit; }
+.lifeSection[data-compact] .lifeGrid { grid-template-columns: repeat(10, 1fr); max-width: none; gap: 4px; }
+.lifeSection[data-compact] .lifeGrid i { height: 19px; }
+.lifeSection[data-compact] .lifeGrid b { justify-content: center; font-size: 11px; }
+.lifeSection[data-compact] .timeKeys { margin-top: 8px; font-size: 12px; }
+.yearProgress, .readingAge { margin-top: 12px; font-size: 13px; }
+.yearProgress div, .readingAge div { display: flex; justify-content: space-between; }
+.yearProgress progress { display: block; width: 100%; height: 4px; margin-top: 6px; border: 0; border-radius: 2px; overflow: hidden; appearance: none; background: var(--feei-border); }
+.yearProgress progress::-webkit-progress-bar { background: var(--feei-border); }
+.yearProgress progress::-webkit-progress-value { background: currentColor; }
+.yearProgress progress::-moz-progress-bar { background: currentColor; }
+.readingAge { padding: 10px 0 6px; border-top: 1px solid var(--feei-border); }
+.readingAge div { margin-bottom: 3px; color: var(--feei-text-secondary); }
+.readingAge strong { font-size: 16px; }
+.readingAge time { float: right; line-height: 24px; }

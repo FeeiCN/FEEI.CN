@@ -1,9 +1,10 @@
 import {useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type TouchEvent} from 'react';
-import {Drawer, Portal} from '@chakra-ui/react';
+import {Drawer, Portal, Tabs} from '@chakra-ui/react';
 import Link from '@docusaurus/Link';
 import {useHistory, useLocation} from '@docusaurus/router';
 import type {HomeRecord} from '../../plugins/homeRecordsPlugin';
 import {daysInCalendarMonth, shiftCalendarMonth} from './diaryCalendar';
+import DiaryLifeTime from './DiaryLifeTime';
 import styles from './DiaryMobileCalendar.module.css';
 
 type CalendarState = {diaryTrigger?: string; readingY?: number};
@@ -127,40 +128,51 @@ export default function DiaryMobileCalendar({date, today, records, annualLink}: 
       <Portal>
         <Drawer.Backdrop className={styles.backdrop} />
         <Drawer.Positioner className={styles.positioner}>
-          <Drawer.Content ref={sheet} className={styles.sheet} aria-label="选择日记日期">
-            <div className={styles.handle} onTouchStart={begin} onTouchEnd={event => finish(event, true)}>
-              <div className={styles.toolbar}>
-                <button type="button" disabled={!canBack} aria-label={chooseMonth ? '上一年' : '上个月'} onClick={() => move(-1)}>‹</button>
-                <button type="button" id="diary-month" aria-live="polite" aria-expanded={chooseMonth} onClick={() => setChooseMonth(!chooseMonth)}>
-                  {year} 年{!chooseMonth && ' ' + Number(month.slice(5)) + ' 月'}<CalendarChevron />
-                </button>
-                <button type="button" disabled={!canForward} aria-label={chooseMonth ? '下一年' : '下个月'} onClick={() => move(1)}>›</button>
+          <Drawer.Content ref={sheet} className={styles.sheet} aria-label="日记日历与人生时间">
+            <Tabs.Root defaultValue="calendar" unstyled lazyMount>
+              <div className={styles.handle} onTouchStart={begin} onTouchEnd={event => finish(event, true)}>
+                <Tabs.List className={styles.tabs} aria-label="时间视图">
+                  <Tabs.Trigger value="calendar">日历</Tabs.Trigger>
+                  <Tabs.Trigger value="life">人生时间</Tabs.Trigger>
+                </Tabs.List>
                 <Drawer.CloseTrigger className={styles.close} aria-label="关闭日历">×</Drawer.CloseTrigger>
               </div>
-            </div>
-            <div className={styles.body} onTouchStart={begin} onTouchEnd={event => finish(event)}>
-              {chooseMonth ? <div className={styles.months}>
-                {Array.from({length: 12}, (_, i) => {
-                  const key = year + '-' + String(i + 1).padStart(2, '0');
-                  return <button type="button" key={key} disabled={key > thisMonth}
-                    aria-pressed={key === month} onClick={() => changeMonth(key)}><span>{i + 1} 月</span></button>;
-                })}
-              </div> : <>
-                <div className={styles.week} aria-hidden="true">{Array.from('一二三四五六日', day => <span key={day}>{day}</span>)}</div>
-                <div className={styles.days}>
-                  {days.map((day, i) => <button type="button" key={day} style={i === 0 ? {gridColumnStart: firstColumn} : undefined}
-                    disabled={!index.has(day)} aria-current={day === date ? 'date' : undefined} data-today={day === today || undefined}
-                    aria-label={day + (day === date ? '，正在阅读' : '') + (day === today ? '，今天' : '') + (index.has(day) ? '' : '，暂无日记')}
-                    onClick={() => select(day)}><span>{i + 1}</span></button>)}
+              <Tabs.Content value="calendar" className={styles.panel}>
+                <div className={styles.toolbar}>
+                  <button type="button" disabled={!canBack} aria-label={chooseMonth ? '上一年' : '上个月'} onClick={() => move(-1)}>‹</button>
+                  <button type="button" id="diary-month" aria-live="polite" aria-expanded={chooseMonth} onClick={() => setChooseMonth(!chooseMonth)}>
+                    {year} 年{!chooseMonth && ' ' + Number(month.slice(5)) + ' 月'}<CalendarChevron />
+                  </button>
+                  <button type="button" disabled={!canForward} aria-label={chooseMonth ? '下一年' : '下个月'} onClick={() => move(1)}>›</button>
                 </div>
-              </>}
-            </div>
-            <footer className={styles.footer}>
-              <button type="button" onClick={() => changeMonth(readingMonth)}>本篇所在月</button>
-              {chooseMonth && yearLink ? <Link to={yearLink} replace>全年回顾 ↗</Link> :
-                <span aria-live="polite">{chooseMonth ? '选择月份' : count ? count + ' 篇日记' : '本月暂无日记'}</span>}
-              <button type="button" onClick={() => index.has(today) ? select(today) : changeMonth(thisMonth)}>今天</button>
-            </footer>
+                <div className={styles.body} onTouchStart={begin} onTouchEnd={event => finish(event)}>
+                  {chooseMonth ? <div className={styles.months}>
+                    {Array.from({length: 12}, (_, i) => {
+                      const key = year + '-' + String(i + 1).padStart(2, '0');
+                      return <button type="button" key={key} disabled={key > thisMonth}
+                        aria-pressed={key === month} onClick={() => changeMonth(key)}><span>{i + 1} 月</span></button>;
+                    })}
+                  </div> : <>
+                    <div className={styles.week} aria-hidden="true">{Array.from('一二三四五六日', day => <span key={day}>{day}</span>)}</div>
+                    <div className={styles.days}>
+                      {days.map((day, i) => <button type="button" key={day} style={i === 0 ? {gridColumnStart: firstColumn} : undefined}
+                        disabled={!index.has(day)} aria-current={day === date ? 'date' : undefined} data-today={day === today || undefined}
+                        aria-label={day + (day === date ? '，正在阅读' : '') + (day === today ? '，今天' : '') + (index.has(day) ? '' : '，暂无日记')}
+                        onClick={() => select(day)}><span>{i + 1}</span></button>)}
+                    </div>
+                  </>}
+                </div>
+                <footer className={styles.footer}>
+                  <button type="button" onClick={() => changeMonth(readingMonth)}>本篇所在月</button>
+                  {chooseMonth && yearLink ? <Link to={yearLink} replace>全年回顾 ↗</Link> :
+                    <span aria-live="polite">{chooseMonth ? '选择月份' : count ? count + ' 篇日记' : '本月暂无日记'}</span>}
+                  <button type="button" onClick={() => index.has(today) ? select(today) : changeMonth(thisMonth)}>今天</button>
+                </footer>
+              </Tabs.Content>
+              <Tabs.Content value="life" className={styles.panel}>
+                {today && <DiaryLifeTime today={today} readingDate={date} compact />}
+              </Tabs.Content>
+            </Tabs.Root>
           </Drawer.Content>
         </Drawer.Positioner>
       </Portal>

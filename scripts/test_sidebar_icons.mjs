@@ -114,7 +114,7 @@ test('cross-topic guides and incident reference collections stay accessible outs
 test('software tools form one group while existing topics and new articles remain intact', () => {
   const slugs = ['/autossh', '/ios-device-automation-control', '/install-windows-on-macos', '/remotely-control-the-home-computer', '/work-efficiency', '/how-modern-browsers-work'];
   const docs = [
-    {id: 'software', frontMatter: {slug: '/software'}},
+    {id: 'software', frontMatter: {slug: '/software-engineering'}},
     ...slugs.map((slug, index) => ({id: `tool-${index}`, frontMatter: {slug}})),
     {id: 'future', frontMatter: {slug: '/future-software'}},
   ];
@@ -126,7 +126,7 @@ test('software tools form one group while existing topics and new articles remai
   const [category] = attachDocFrontMatterToSidebar(input, docs);
   const tools = category.items.at(-1);
   assert.equal(tools.label, '开发与实用工具');
-  assert.equal(tools.customProps.overviewHref, '/software#开发与实用工具');
+  assert.equal(tools.customProps.overviewHref, '/software-engineering#开发与实用工具');
   assert.deepEqual(tools.items.map(item => item.id), docs.slice(1, -1).map(doc => doc.id));
   assert.deepEqual(category.items.slice(0, -1).map(item => item.id ?? item.label), ['人工智能', '产品体验', 'future']);
   assert.deepEqual(input, before);
@@ -150,17 +150,19 @@ test('security chapters follow the reading path and keep each article in one cha
       entry('/security-drill', [entry('/drill')], '安全实战检验'),
       entry('/security-framework', [entry('/security-paradigms', [entry('/principle')]), entry('/framework')]),
     ]),
-    entry('/software', [entry('/ai')]), entry('/security-effectiveness'),
+    entry('/software-engineering', [entry('/ai')]), entry('/security-effectiveness'),
     entry('/security-principles'), entry('/security-design'),
   ];
   const before = structuredClone(input);
   const results = attachDocFrontMatterToSidebar(input, docs);
   assert.deepEqual(results.slice(1).map(item => item.label),
-    ['软件工程', '历史安全事件', '攻击技术与手法', '安全原理', '安全体系设计', '安全能力建设', '安全效果与持续演进']);
+    ['软件工程', '历史安全事件', '威胁与攻击技术', '安全原理', '安全体系设计', '安全能力建设', '安全度量与持续演进']);
   assert.equal(results[0].id, 'security-engineering');
+  assert.deepEqual(results[1].items.slice(0, 4).map(item => item.label),
+    ['请求与进程', '数据库与事务', '分布式系统与重试', '构建与发布']);
   assert.equal(results[3].items[0].id, 'security-threats');
   assert.equal(results[4].items[5].link.id, 'security-paradigms');
-  assert.deepEqual(results[5].items.map(item => item.label), ['安全目标', '安全框架', '安全架构', '安全组织', '安全规划']);
+  assert.deepEqual(results[5].items.map(item => item.label), ['安全目标', '威胁建模与风险评估', '安全框架', '安全架构', '安全组织', '安全规划']);
   assert.deepEqual(results[6].items.map(item => item.label),
     ['安全资产画像', '安全情报', '风险发现与治理', '默认安全', '可信纵深防御', '威胁感知与响应', '安全实战检验', '安全合法合规']);
   const ids = items => items.flatMap(item => item.type === 'category'

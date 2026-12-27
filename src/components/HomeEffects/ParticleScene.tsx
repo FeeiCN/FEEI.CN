@@ -34,17 +34,18 @@ const vertex = /* glsl */ `
     vec3 p = center + normal * cos(tubeAngle) * radius + binormal * sin(tubeAngle) * radius;
     p += vec3(sin(p.y * 3.0 + uTime * 0.6), cos(p.z * 3.0 - uTime * 0.4), sin(p.x * 2.0 + uTime * 0.5)) * 0.075;
 
-    float yaw = sin(uTime * 0.12) * 0.32 + uPointer.x * 0.12 * uPointerStrength;
+    float portrait = 1.0 - smoothstep(0.65, 1.15, uAspect);
+    float yaw = sin(uTime * 0.12) * mix(0.32, 0.1, portrait) + uPointer.x * 0.12 * uPointerStrength;
     p.xz = mat2(cos(yaw), -sin(yaw), sin(yaw), cos(yaw)) * p.xz;
-    float pitch = 0.3 + sin(uTime * 0.17) * 0.12;
+    float pitch = 0.2 + sin(uTime * 0.17) * 0.1;
     p.yz = mat2(cos(pitch), -sin(pitch), sin(pitch), cos(pitch)) * p.yz;
-    float roll = mix(-0.68, -0.23, smoothstep(1.0, 2.3, uAspect));
+    float roll = mix(mix(-0.45, -0.13, smoothstep(1.0, 2.3, uAspect)), -1.46, portrait);
     p.xy = mat2(cos(roll), -sin(roll), sin(roll), cos(roll)) * p.xy;
     float perspective = 5.0 / (4.7 + p.z);
     vec2 screen = p.xy * 0.7 * perspective * uScale;
     screen.x /= uAspect;
     float mobile = 1.0 - smoothstep(0.85, 1.2, uAspect);
-    screen *= 1.0 + mobile * 0.4;
+    screen.x *= mix(1.0, min(1.0, uAspect * 1.85), portrait);
     vec2 delta = screen - uPointer;
     float distanceToPointer = length(delta);
     float influence = (1.0 - smoothstep(0.0, 0.32, distanceToPointer)) * uPointerStrength;
@@ -53,10 +54,9 @@ const vertex = /* glsl */ `
     gl_PointSize = (1.25 + seed.w * 2.2) * uDpr * perspective;
     float highlight = smoothstep(-0.6, 0.8, p.z) * 0.65 + seed.y * 0.35;
     vColor = mix(vec3(0.22, 0.55, 0.91), vec3(0.87, 0.97, 1.0), highlight);
-    vColor = mix(vColor, mix(vec3(0.18, 0.39, 0.68), vec3(0.12, 0.58, 0.63), highlight), uLightMode);
+    vColor = mix(vColor, mix(vec3(0.08, 0.28, 0.64), vec3(0.05, 0.64, 0.66), highlight), uLightMode);
     float clearCenter = smoothstep(0.18, 0.7, length(screen * vec2(1.35, 0.85)));
     vOpacity = (mix(0.2, 0.8, seed.w) + influence * 0.2) * mix(1.0, mix(0.16, 1.0, clearCenter), mobile);
-    vOpacity *= mix(1.0, 0.62, uLightMode);
   }
 `;
 
@@ -184,7 +184,7 @@ export function ParticleScene(): ReactNode {
       renderer.dpr = Math.min(window.devicePixelRatio || 1, 1.5);
       renderer.setSize(box.width, box.height);
       uniforms.uAspect.value = box.width / box.height;
-      uniforms.uScale.value = Math.min(1, uniforms.uAspect.value / 2.2);
+      uniforms.uScale.value = Math.min(0.9, Math.max(0.345, uniforms.uAspect.value / 2.5));
       uniforms.uDpr.value = renderer.dpr;
       mobile = box.width < 760;
       geometry.setDrawRange(0, mobile ? 24576 : 65536);

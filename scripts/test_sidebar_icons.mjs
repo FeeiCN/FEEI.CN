@@ -156,7 +156,7 @@ test('security chapters follow the reading path and keep each article in one cha
   const before = structuredClone(input);
   const results = attachDocFrontMatterToSidebar(input, docs);
   assert.deepEqual(results.slice(1).map(item => item.label),
-    ['软件工程', '历史安全事件', '威胁与攻击技术', '安全原理', '安全体系设计', '安全能力建设', '安全度量与持续演进']);
+    ['软件工程', '安全事件复盘', '威胁与攻击技术', '安全原理', '安全体系设计', '安全能力建设', '安全度量与改进']);
   assert.equal(results[0].id, 'security-engineering');
   assert.deepEqual(results[1].items.slice(0, 4).map(item => item.label),
     ['请求与进程', '数据库与事务', '分布式系统与重试', '构建与发布']);

@@ -160,10 +160,10 @@ export function attachDocFrontMatterToSidebar<
     ];
     const principles = chapter('/security-principles', [
       section('/security-principles', '安全的本质'),
-      section('/security-principles', '企业安全为什么难'),
-      section('/security-principles', '安全失效的原因'),
-      section('/security-principles', '影响安全有效性的因素'),
-      section('/security-principles', '攻防双方的优劣势', '甲方安全的优势'),
+      section('/security-principles', '企业安全的难点', '企业安全为什么难'),
+      section('/security-principles', '防线失效的原因', '安全失效的原因'),
+      section('/security-principles', '安全水位的影响因素', '影响安全有效性的因素'),
+      section('/security-principles', '攻防双方的优势与局限', '甲方安全的优势'),
       paradigms,
       section('/security-principles', '安全设计原则'),
     ]);

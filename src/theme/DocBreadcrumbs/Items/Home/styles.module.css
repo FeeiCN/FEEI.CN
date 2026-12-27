@@ -10,3 +10,18 @@
   stroke-width: 1.65;
   transform: translateY(0.2rem);
 }
+
+@media (max-width: 996px) {
+  .homeLink:global(.breadcrumbs__link) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    min-height: 24px;
+    vertical-align: middle;
+  }
+
+  .breadcrumbHomeIcon {
+    transform: none;
+  }
+}

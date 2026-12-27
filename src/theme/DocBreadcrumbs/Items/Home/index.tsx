@@ -17,7 +17,7 @@ export default function HomeBreadcrumbItem(): ReactNode {
           message: 'Home page',
           description: 'The ARIA label for the home page in the breadcrumbs',
         })}
-        className="breadcrumbs__link"
+        className={`breadcrumbs__link ${styles.homeLink}`}
         href={homeHref}>
         <SidebarIcon icon="house" className={styles.breadcrumbHomeIcon} />
       </Link>

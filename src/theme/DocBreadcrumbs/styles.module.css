@@ -134,7 +134,7 @@
     max-width: 9rem;
   }
 
-  .mobileBreadcrumbs :global(.breadcrumbs__item:last-child .breadcrumbs__link) {
+  .mobileBreadcrumbs :global(.breadcrumbs__item:last-child:not(:only-child) .breadcrumbs__link) {
     display: block;
     max-width: min(10rem, 100%);
   }

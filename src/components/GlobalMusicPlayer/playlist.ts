@@ -380,7 +380,12 @@ export const siteMusicGroups: PlaylistGroup[] = [
   {
     id: 'favorites',
     label: '我喜欢的音乐',
-    tracks: [...favoriteTracks, ...jayTracks],
+    tracks: favoriteTracks,
+  },
+  {
+    id: 'jay',
+    label: '周杰伦',
+    tracks: jayTracks,
   },
   {
     id: 'ambient',

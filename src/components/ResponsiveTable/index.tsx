@@ -1,5 +1,5 @@
 import React, {
-  useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type ComponentPropsWithoutRef,
@@ -15,16 +15,21 @@ export default function ResponsiveTable({
 }: TableProps): ReactNode {
   const wrapperRef = useRef<HTMLDivElement>(null);
   const [scrollable, setScrollable] = useState(false);
-  const [columnCount, setColumnCount] = useState<number | null>(null);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const wrapper = wrapperRef.current;
     const table = wrapper?.querySelector('table');
     if (!wrapper || !table) return undefined;
 
     const updateMeasurements = () => {
-      setScrollable(wrapper.scrollWidth > wrapper.clientWidth + 1);
-      setColumnCount(table.rows[0]?.cells.length ?? null);
+      // Set column widths before Docusaurus measures the destination heading.
+      const columns = table.rows[0]?.cells.length;
+      if (columns) wrapper.dataset.columns = String(columns);
+      else delete wrapper.dataset.columns;
+      const overflow = wrapper.scrollWidth > wrapper.clientWidth + 1;
+      if (overflow) wrapper.dataset.scrollable = 'true';
+      else delete wrapper.dataset.scrollable;
+      setScrollable(overflow);
     };
 
     updateMeasurements();
@@ -42,15 +47,13 @@ export default function ResponsiveTable({
     <div
       ref={wrapperRef}
       className="feei-table-wrap"
-      data-columns={columnCount ?? undefined}
-      data-scrollable={scrollable ? 'true' : undefined}
       role={scrollable ? 'region' : undefined}
       aria-label={scrollable ? '表格，可左右滑动查看完整内容' : undefined}
       tabIndex={scrollable ? 0 : undefined}>
       <table {...props} className={className}>
         {children}
       </table>
-      {scrollable && <span className="feei-table-scroll-hint" aria-hidden="true">左右滑动查看完整表格</span>}
+      <span className="feei-table-scroll-hint" aria-hidden="true">左右滑动查看完整表格</span>
     </div>
   );
 }

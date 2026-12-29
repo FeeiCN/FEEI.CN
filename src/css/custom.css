@@ -1470,6 +1470,10 @@ html:has(.main-wrapper > .docs-doc-page) {
   width: 34%;
 }
 
+.feei-table-wrap:not([data-scrollable]) > .feei-table-scroll-hint {
+  display: none;
+}
+
 .feei-table-scroll-hint {
   display: block;
   margin-top: 0.35rem;

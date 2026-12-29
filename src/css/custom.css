@@ -136,8 +136,12 @@ html {
   --feei-radius-lg: 14px;
 }
 
-.docs-doc-page {
+html.docs-doc-page,
+html:has(.main-wrapper > .docs-doc-page) {
   --docs-frame-width: 1584px;
+}
+
+.docs-doc-page {
   --doc-sidebar-width: 216px;
   --ifm-container-width: 1360px;
   --ifm-container-width-xl: 1360px;

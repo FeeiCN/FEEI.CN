@@ -168,7 +168,7 @@ export default function DocRoot(props: Props) {
         name={hideSidebar ? undefined : sidebarName}
         items={hideSidebar ? undefined : sidebarItems}
       >
-        <div ref={frameRef} className={clsx(styles.frame, !hideSidebar && sidebarName && styles.withSidebar)}>
+        <div ref={frameRef} className={clsx(styles.frame, ThemeClassNames.page.docsDocPage, !hideSidebar && sidebarName && styles.withSidebar)}>
           <DocRootLayout>{docElement}</DocRootLayout>
         </div>
       </DocsSidebarProvider>

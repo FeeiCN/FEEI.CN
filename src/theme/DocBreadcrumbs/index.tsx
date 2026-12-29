@@ -1,4 +1,5 @@
 import React, {useEffect, useRef, useState, type ReactNode} from 'react';
+import {createPortal} from 'react-dom';
 import {ThemeClassNames} from '@docusaurus/theme-common';
 import {findFirstSidebarItemLink, useDoc, useDocsSidebar, useSidebarBreadcrumbs} from '@docusaurus/plugin-content-docs/client';
 import {useThemeConfig} from '@docusaurus/theme-common';
@@ -86,6 +87,14 @@ export default function DocBreadcrumbs(): ReactNode {
   const themeConfig = useThemeConfig();
   const homePageRoute = useHomePageRoute();
   const {frontMatter, metadata, toc} = useDoc();
+  const [rail, setRail] = useState<Element | null>(null);
+  useEffect(() => {
+    const desktop = matchMedia('(min-width: 1280px)');
+    const sync = () => setRail(desktop.matches ? document.querySelector('[data-rail-actions]') : null);
+    sync();
+    desktop.addEventListener('change', sync);
+    return () => desktop.removeEventListener('change', sync);
+  });
   const showActions = !frontMatter.hide_title && !['/about', '/resume', '/speech', '/publications', '/contact', '/links'].includes(metadata.permalink.replace(/\/$/, ''));
   const [mobileExpanded, setMobileExpanded] = useState(false);
   const [mobileTailCount, setMobileTailCount] = useState(1);
@@ -238,11 +247,11 @@ export default function DocBreadcrumbs(): ReactNode {
         {!frontMatter.hide_table_of_contents && toc.length > 0 && (
           <span hidden data-doc-toc-anchor><DocTOCMenu key={metadata.permalink} /></span>
         )}
-        {showActions && (
+        {showActions && (rail ? createPortal(<DocActionsMenu share />, rail) : (
           <div className={styles.actions} aria-label="文章操作">
             <DocActionsMenu />
           </div>
-        )}
+        ))}
       </div>
     </>
   );

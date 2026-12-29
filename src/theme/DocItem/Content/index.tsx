@@ -1,4 +1,4 @@
-import React, {type ReactNode} from 'react';
+import React, {useEffect, useRef, type ReactNode} from 'react';
 import clsx from 'clsx';
 import {ThemeClassNames} from '@docusaurus/theme-common';
 import {useDoc} from '@docusaurus/plugin-content-docs/client';
@@ -45,13 +45,43 @@ function ReadingMode(): ReactNode {
 }
 
 export default function DocItemContent({children}: Props): ReactNode {
+  const article = useRef<HTMLDivElement>(null);
+  const status = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    const root = article.current!;
+    let timeout: number;
+    const links = root.querySelectorAll<HTMLAnchorElement>('.hash-link');
+    links.forEach(link => {
+      link.title = '复制章节链接';
+      link.setAttribute('aria-label', '复制章节链接 ' + link.parentElement?.textContent?.trim());
+    });
+    async function copy(event: MouseEvent) {
+      if (event.button || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+      const link = event.target instanceof Element && event.target.closest<HTMLAnchorElement>('a.hash-link');
+      if (!link) return;
+      event.preventDefault();
+      event.stopPropagation();
+      let message = '章节链接已复制';
+      try { await navigator.clipboard.writeText(link.href); }
+      catch { message = '复制失败，请长按或右键复制链接'; }
+      if (!status.current || !root.contains(link)) return;
+      status.current.textContent = message;
+      clearTimeout(timeout);
+      timeout = window.setTimeout(() => { if (status.current) status.current.textContent = ''; }, 2000);
+    }
+    root.addEventListener('click', copy, true);
+    return () => {
+      root.removeEventListener('click', copy, true);
+      clearTimeout(timeout);
+    };
+  }, [children]);
   const syntheticTitle = useSyntheticTitle();
   const {frontMatter} = useDoc();
   const diary = typeof frontMatter.slug === 'string' && /^\/\d{4}-\d{2}-\d{2}\/?$/.test(frontMatter.slug);
   const icon = getDocIcon(frontMatter as Record<string, unknown>);
 
   return (
-    <div className={clsx(ThemeClassNames.docs.docMarkdown, 'markdown', styles.themeDocMarkdown)}>
+    <div ref={article} className={clsx(ThemeClassNames.docs.docMarkdown, 'markdown', styles.themeDocMarkdown)}>
       {syntheticTitle && (
         <DocArticleHeader>
           <Heading as="h1">
@@ -63,6 +93,7 @@ export default function DocItemContent({children}: Props): ReactNode {
       <ReadingMode />
       <MDXContent>{children}</MDXContent>
       {diary && <DailyRecordPhotos />}
+      <span ref={status} role="status" className={styles.feedback} />
     </div>
   );
 }

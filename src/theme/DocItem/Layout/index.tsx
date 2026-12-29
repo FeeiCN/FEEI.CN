@@ -6,7 +6,7 @@ import DocItemPaginator from '@theme/DocItem/Paginator';
 import DocVersionBanner from '@theme/DocVersionBanner';
 import DocVersionBadge from '@theme/DocVersionBadge';
 import DocItemFooter from '@theme/DocItem/Footer';
-import DocItemTOCDesktop from '@theme/DocItem/TOC/Desktop';
+import ReadingGuide from './ReadingGuide';
 import DocItemContent from '@theme/DocItem/Content';
 import DocBreadcrumbs from '@theme/DocBreadcrumbs';
 import ContentVisibility from '@theme/ContentVisibility';
@@ -37,9 +37,12 @@ export default function DocItemLayout({children}: Props): ReactNode {
       </div>
       {!isMdx && (
         <aside className={clsx(styles.desktopTOC, diaryDate && styles.diaryRail)} aria-label={diaryDate ? '日记回顾' : hasTOC ? '文章目录' : '阅读侧栏'}>
+          {hasTOC && !diaryDate && !tocCollapsed && <div className={styles.toolbar}>
+            本页目录<div data-rail-actions />
+          </div>}
           <div className={styles.tocContent} data-doc-toc-scroll>
             {diaryDate && <DailyRecordSidebar key={diaryDate} date={diaryDate} />}
-            {hasTOC && <DocItemTOCDesktop />}
+            {hasTOC && <ReadingGuide key={metadata.permalink} />}
           </div>
           <button
             type="button"

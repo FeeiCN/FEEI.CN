@@ -229,7 +229,7 @@ html:has(.main-wrapper > .docs-doc-page) {
 }
 
 .theme-doc-markdown strong {
-  font-weight: 900;
+  font-weight: 700;
 }
 
 ::selection {
@@ -244,7 +244,7 @@ html:has(.main-wrapper > .docs-doc-page) {
 }
 
 .theme-doc-markdown h2 {
-  margin-top: 2.35rem;
+  margin-top: 2.55rem;
   margin-bottom: 0.8rem;
   font-size: 1.466667rem;
   letter-spacing: 0;
@@ -831,10 +831,10 @@ html:has(.main-wrapper > .docs-doc-page) {
 }
 
 .theme-doc-sidebar-menu {
-  --sidebar-text: var(--feei-text-secondary);
+  --sidebar-text: color-mix(in srgb, var(--feei-text-secondary) 94%, var(--ifm-background-color));
   --sidebar-current: var(--ifm-font-color-base);
   --sidebar-hover: var(--feei-nav-hover);
-  --sidebar-selected: color-mix(in srgb, var(--ifm-font-color-base) 7%, var(--feei-nav-selected));
+  --sidebar-selected: color-mix(in srgb, var(--ifm-font-color-base) 5%, transparent);
   --sidebar-guide: var(--feei-nav-guide);
   --ifm-menu-link-padding-vertical: 5px;
   --ifm-menu-link-padding-horizontal: 9px;
@@ -1992,4 +1992,74 @@ table.standard-consent-example .feei-table-wrap[data-columns='3'] > table :is(th
   .docs-doc-page .navbar__brand {
     min-width: 0;
   }
+}
+
+.theme-doc-markdown {
+  --reading-fill: color-mix(in srgb, var(--ifm-font-color-base) 4%, var(--ifm-background-color));
+  --reading-radius: 9px;
+}
+
+.theme-doc-markdown :is(h2, h3, h4, h5, h6) > .hash-link::before {
+  content: '';
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  vertical-align: middle;
+  background: currentColor;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M10 13a5 5 0 0 0 7 0l4-4a5 5 0 0 0-7-7l-2 2M14 11a5 5 0 0 0-7 0l-4 4a5 5 0 0 0 7 7l2-2'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+.theme-doc-markdown .hash-link::after { content: none; }
+
+@media (hover: none), (max-width: 996px) {
+  .theme-doc-markdown :is(h2, h3, h4, h5, h6) > .hash-link {
+    position: static;
+    display: inline-block;
+    vertical-align: middle;
+    width: 32px;
+    line-height: 32px;
+    opacity: 0.62;
+  }
+}
+
+.theme-doc-markdown :not(pre) > code:not([class*='codeBlock']) {
+  padding: 0.1em 0.32em;
+  background: var(--reading-fill);
+  border: 1px solid var(--feei-border);
+  border-radius: 5px;
+  overflow-wrap: anywhere;
+}
+
+.theme-doc-markdown :is(.theme-code-block, .feei-table-wrap, .theme-admonition, blockquote) {
+  border-radius: var(--reading-radius);
+  box-shadow: inset 0 0 0 1px var(--feei-border);
+}
+
+.theme-doc-markdown :is(.theme-code-block, .feei-table-wrap) {
+  outline: 1px solid var(--feei-border);
+  outline-offset: -1px;
+}
+
+.theme-doc-markdown .theme-code-block pre,
+.theme-doc-markdown .feei-table-wrap thead th,
+.theme-doc-markdown blockquote {
+  background: var(--reading-fill);
+}
+
+.theme-doc-markdown blockquote {
+  padding: 0.85rem 1rem;
+  border-left: 3px solid var(--feei-text-muted);
+  color: var(--feei-text-secondary);
+}
+
+.theme-doc-markdown .theme-admonition {
+  border-left-width: 3px;
+  background: color-mix(in srgb, var(--ifm-alert-border-color) 6%, var(--ifm-background-color));
+  color: var(--ifm-font-color-base);
+}
+
+.theme-doc-markdown .theme-code-block button {
+  border-radius: 6px;
+  border-color: var(--feei-border);
+  background: var(--ifm-background-surface-color);
 }

@@ -76,9 +76,10 @@ function issueUrl(title: string, pageUrl: string, selectedText = ''): string {
   return url.toString();
 }
 
-export default function DocActionsMenu(): ReactNode {
+export default function DocActionsMenu({share = false}: {share?: boolean}): ReactNode {
   const {metadata} = useDoc();
   const {siteConfig} = useDocusaurusContext();
+  const [linkStatus, setLinkStatus] = useState('');
   const [open, setOpen] = useState(false);
   const [copyState, setCopyState] = useState<CopyState>('idle');
   const [metadataMap, setMetadataMap] = useState<typeof import('../../utils/docRevisions').revisions>();
@@ -131,6 +132,19 @@ export default function DocActionsMenu(): ReactNode {
     <Menu.Root lazyMount open={open} onOpenChange={(details) => setOpen(details.open)}
       positioning={{placement: 'bottom-end', gutter: 6}}>
       <div className={styles.wrapper} data-open={open ? 'true' : undefined}>
+      {share && <button type="button" className={styles.triggerMain} title="复制文章链接" aria-label="复制文章链接"
+        onClick={async () => {
+          try {
+            await navigator.clipboard.writeText(pageUrl);
+            setLinkStatus('链接已复制');
+          } catch { setLinkStatus('复制失败'); }
+          setTimeout(() => setLinkStatus(''), 2000);
+        }}>
+        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+          <path d="M10 13a5 5 0 0 0 7 .1l4-4a5 5 0 0 0-7-7l-2 2M14 11a5 5 0 0 0-7-.1l-4 4a5 5 0 0 0 7 7l2-2"/>
+        </svg>
+      </button>}
+      {linkStatus && <span role="status" className={styles.copyStatus}>{linkStatus}</span>}
       {copyState !== 'idle' && <span role="status" className={styles.copyStatus}>{triggerLabel}</span>}
       <div className={styles.trigger} data-state={copyState}>
         {canCopyMarkdown && (

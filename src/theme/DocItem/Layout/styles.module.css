@@ -185,3 +185,31 @@
     }
   }
 }
+
+.toolbar, .guide > svg {
+  display: none;
+}
+
+@media (min-width: 1280px) {
+  .toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 14px 14px 0 18px;
+    min-height: 44px;
+    font-size: 13px;
+    font-weight: 600;
+  }
+
+  .toolbar + .tocContent { padding-top: 8px; }
+  .toolbar + .tocContent :global(.tocHeader) { display: none; }
+  .guide { position: relative; display: flow-root; }
+  .guide > svg { display: block; position: absolute; inset: 0; pointer-events: none; z-index: 1; }
+  .guide :global(.table-of-contents), .guide :global(.table-of-contents) ul { border-left: 0; }
+  .guide :global(.table-of-contents__link)::after { display: none; }
+  .guide :global(.table-of-contents) li a[data-reading] { color: var(--ifm-font-color-base); font-weight: 600; }
+  .guide :global(.table-of-contents) li a:not([data-reading]):not(:hover) { color: var(--feei-text-secondary); font-weight: 400; }
+  @media (prefers-reduced-motion: no-preference) {
+    .guide path:last-child { transition: clip-path 180ms ease; }
+  }
+}

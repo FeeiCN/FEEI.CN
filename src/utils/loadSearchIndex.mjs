@@ -118,3 +118,10 @@ export function bodyReader(lunr, url, {schema, terms, parts, texts}) {
 
   return {indexes, hydrate};
 }
+
+export async function searchHeadings() {
+  const target = new URL('/search-index.json', location.origin);
+  const manifest = await manifestFor(target);
+  if (!manifest || typeof DecompressionStream === 'undefined') return [];
+  return (await readShard(target, manifest.groups[1].file)).documents;
+}

@@ -15,12 +15,6 @@ const CONFIGS: IndicatorConfig[] = [
     axis: 'y',
   },
   {
-    container: '.table-of-contents',
-    links: '.table-of-contents__link',
-    id: 'sliding-line-toc',
-    axis: 'y',
-  },
-  {
     container: '.navbar__items:not(.navbar__items--right)',
     links: '.navbar__link',
     id: 'sliding-line-navbar',
@@ -92,7 +86,7 @@ function setup({container, links, id, axis}: IndicatorConfig) {
 
   function moveToActiveLink() {
     // Vertical navigation already has a static current marker. Animate on hover
-    // only so scrolling the TOC cannot leave a second marker on an old section.
+    // only to avoid a second marker on the active item.
     if (axis === 'y') {
       indicator.style.opacity = '0';
       return;

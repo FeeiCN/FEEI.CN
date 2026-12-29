@@ -38,3 +38,19 @@
     margin-bottom: 0.25rem;
   }
 }
+
+.feedback:not(:empty) {
+  position: fixed;
+  z-index: 1500;
+  bottom: max(32px, env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 90vw;
+  padding: 8px 16px;
+  color: var(--ifm-background-color);
+  background: var(--ifm-font-color-base);
+  font-size: 14px;
+  border-radius: 8px;
+  pointer-events: none;
+}

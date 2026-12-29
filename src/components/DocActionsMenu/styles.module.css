@@ -91,7 +91,22 @@
 .itemDesc { font-size: 0.75rem; color: var(--ifm-color-emphasis-600); line-height: 1.35; text-decoration: none; }
 .externalArrow { font-size: 0.72rem; opacity: 0.45; flex-shrink: 0; font-style: normal; text-decoration: none; }
 
-.copyStatus { display: none; }
+.copyStatus {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 3;
+  padding: 4px 8px;
+  background: var(--ifm-background-surface-color);
+  border: 1px solid var(--feei-border);
+  border-radius: 6px;
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.wrapper > .triggerMain { color: var(--feei-text-secondary); border-radius: 6px; }
+.wrapper > .triggerMain:hover { background: var(--feei-nav-hover); color: var(--ifm-font-color-base); }
 
 /* ── Mobile ─────────────────────────────────────────── */
 @media (max-width: 996px) {
@@ -100,18 +115,6 @@
   }
 
   .mobileCopy.item { display: flex; align-items: center; min-height: 44px; }
-  .copyStatus {
-    display: block;
-    position: absolute;
-    top: 100%;
-    right: 0;
-    z-index: 2;
-    padding: 4px 8px;
-    background: var(--ifm-background-surface-color);
-    white-space: nowrap;
-    font-size: 12px;
-  }
-
   .triggerMain {
     display: none;
   }

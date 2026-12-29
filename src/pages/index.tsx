@@ -1,4 +1,5 @@
 import type {ReactNode} from 'react';
+import {useHistory, useLocation} from '@docusaurus/router';
 import Link from '@docusaurus/Link';
 import Head from '@docusaurus/Head';
 import Layout from '@theme/Layout';
@@ -16,8 +17,15 @@ function Arrow(): ReactNode {
 }
 
 function HomeReading({reviews}: {reviews: HomeAnnualReview[]}): ReactNode {
+  const history = useHistory();
+  const location = useLocation();
+  const tab = location.hash === '#featured' ? 'reading' : location.hash === '#annual' ? 'annual' : 'intro';
+  function selectTab(value: string) {
+    history.replace({...location, hash: value === 'reading' ? '#featured' : value === 'annual' ? '#annual' : ''});
+  }
+
   return (
-    <Tabs.Root defaultValue="intro" className={styles.homeTabs} lazyMount={false} unmountOnExit={false}>
+    <Tabs.Root value={tab} onValueChange={({value}) => selectTab(value)} className={styles.homeTabs} lazyMount={false} unmountOnExit={false}>
       <div className={styles.heroActions}>
         <Tabs.List className={styles.tabList} aria-label="首页内容">
           <Tabs.Trigger value="intro" className={styles.tabTrigger}>
@@ -37,6 +45,10 @@ function HomeReading({reviews}: {reviews: HomeAnnualReview[]}): ReactNode {
           <span>记录安全与 AI 的实践和判断。</span>
         </p>
         <p className={styles.heroDescription}>记住生活，改善选择，积累认识。</p>
+        <div className={styles.introLinks}>
+          <button type="button" onClick={() => selectTab('reading')}>阅读精选文章 <Arrow /></button>
+          <Link to="/security-engineering">了解安全体系 <Arrow /></Link>
+        </div>
       </Tabs.Content>
       <Tabs.Content value="reading" className={styles.readingPanel} aria-label="三篇精选阅读">
         {featuredReading.map((item, index) => (

@@ -18,6 +18,14 @@
 }
 
 @media (min-width: 997px) {
+  :global(html[data-collapsed-left]) .withSidebar {
+    --doc-sidebar-width: 0px;
+  }
+
+  :global(html[data-collapsed-left]) .withSidebar :global(.theme-doc-sidebar-container) {
+    visibility: hidden;
+  }
+
   .withSidebar :global(.theme-doc-sidebar-container) {
     clip-path: inset(0 -28px 0 0);
   }

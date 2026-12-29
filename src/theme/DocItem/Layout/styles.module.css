@@ -106,8 +106,13 @@
     transform: rotate(180deg);
   }
 
+  :global(html[data-collapsed-right]) .layout:not(.mdx),
   .tocCollapsed {
     grid-template-columns: minmax(0, 1fr) 0;
+  }
+
+  :global(html[data-collapsed-right]) .layout:not(.mdx) .desktopTOC {
+    visibility: hidden;
   }
 
   .tocCollapsed .desktopTOC {
@@ -131,6 +136,7 @@
     transform: none;
   }
 
+  :global(html[data-collapsed-right]) .layout:has(.diaryRail),
   .tocCollapsed:has(.diaryRail) {
     grid-template-columns: minmax(0, 1fr) 24px;
   }

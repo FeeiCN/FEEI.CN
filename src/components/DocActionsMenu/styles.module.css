@@ -91,23 +91,34 @@
 .itemDesc { font-size: 0.75rem; color: var(--ifm-color-emphasis-600); line-height: 1.35; text-decoration: none; }
 .externalArrow { font-size: 0.72rem; opacity: 0.45; flex-shrink: 0; font-style: normal; text-decoration: none; }
 
+.copyStatus { display: none; }
+
 /* ── Mobile ─────────────────────────────────────────── */
 @media (max-width: 996px) {
   .trigger {
     border-radius: 6px;
   }
 
-  .triggerMain,
-  .triggerChevron {
-    min-height: 38px;
+  .mobileCopy.item { display: flex; align-items: center; min-height: 44px; }
+  .copyStatus {
+    display: block;
+    position: absolute;
+    top: 100%;
+    right: 0;
+    z-index: 2;
+    padding: 4px 8px;
+    background: var(--ifm-background-surface-color);
+    white-space: nowrap;
+    font-size: 12px;
   }
 
   .triggerMain {
-    width: 36px;
+    display: none;
   }
 
   .triggerChevron {
-    width: 30px;
+    width: 42px;
+    min-height: 42px;
   }
 
   /* The trigger sits at the right edge of the article header. Anchor the

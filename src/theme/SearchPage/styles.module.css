@@ -1,0 +1,31 @@
+.page {
+  width: min(100% - 32px, 800px);
+  margin: 2rem auto;
+  overflow-wrap: anywhere;
+}
+.page h1 { font-size: clamp(1.5rem, 4vw, 2rem); }
+.input, .toolbar select, .page button {
+  min-height: 42px;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--feei-border);
+  border-radius: 6px;
+  color: var(--ifm-font-color-base);
+  background: var(--ifm-background-surface-color);
+}
+.input { width: 100%; margin-bottom: 1rem; font-size: 16px; }
+.toolbar, .meta, .page [role='status'] { color: var(--feei-text-secondary); font-size: 0.875rem; }
+.toolbar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.5rem; }
+.toolbar select { margin-left: 0.5rem; }
+.page article { border-bottom: 1px solid var(--feei-border); padding: 1.2rem 0; }
+.page h2 { font-size: 1.25rem; margin-bottom: 0.35rem; }
+.page p { margin: 0.5rem 0 0; line-height: 1.75; }
+.page mark { background: color-mix(in srgb, #edb520 32%, transparent); color: inherit; }
+.chapters { padding-left: 0.85rem; border-left: 2px solid var(--feei-border); margin-top: 0.65rem; font-size: 0.92rem; }
+.chapters a, .chapters summary { display: block; width: fit-content; padding-block: 0.3rem; cursor: pointer; }
+.chapters summary { display: list-item; color: var(--feei-text-secondary); }
+.skeleton i { display: block; height: 4rem; margin-top: 2rem; border-radius: 4px;
+  background: linear-gradient(var(--feei-nav-hover) 0 30%, transparent 30% 58%, var(--feei-nav-hover) 58% 78%, transparent 78%); }
+@media (max-width: 640px) {
+  .page { margin-block: 1rem; }
+  .chapters a, .chapters summary { padding-block: 0.6rem; }
+}

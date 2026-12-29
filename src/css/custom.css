@@ -732,6 +732,8 @@ html:has(.main-wrapper > .docs-doc-page) {
     display: none;
   }
   .navbar__toggle {
+    min-width: 44px;
+    margin-inline-start: -10px;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -832,7 +834,7 @@ html:has(.main-wrapper > .docs-doc-page) {
   --sidebar-text: var(--feei-text-secondary);
   --sidebar-current: var(--ifm-font-color-base);
   --sidebar-hover: var(--feei-nav-hover);
-  --sidebar-selected: var(--feei-nav-selected);
+  --sidebar-selected: color-mix(in srgb, var(--ifm-font-color-base) 7%, var(--feei-nav-selected));
   --sidebar-guide: var(--feei-nav-guide);
   --ifm-menu-link-padding-vertical: 5px;
   --ifm-menu-link-padding-horizontal: 9px;
@@ -1311,7 +1313,7 @@ html:has(.main-wrapper > .docs-doc-page) {
 .table-of-contents li > .table-of-contents__link--active {
   color: var(--ifm-font-color-base);
   background: transparent;
-  font-weight: 600;
+  font-weight: 700;
 }
 
 .table-of-contents .table-of-contents__link--active:hover {

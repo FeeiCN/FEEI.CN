@@ -1,4 +1,5 @@
-import React, {type ReactNode, useState} from 'react';
+import React, {type ReactNode} from 'react';
+import {useRailPreference} from '@site/src/utils/useRailPreference';
 import clsx from 'clsx';
 import {useDoc} from '@docusaurus/plugin-content-docs/client';
 import DocItemPaginator from '@theme/DocItem/Paginator';
@@ -19,7 +20,7 @@ export default function DocItemLayout({children}: Props): ReactNode {
   const isMdx = metadata.source.endsWith('.mdx');
   const hasTOC = !frontMatter.hide_table_of_contents && toc.length > 0;
   const diaryDate = typeof frontMatter.slug === 'string' ? frontMatter.slug.match(/^\/(\d{4}-\d{2}-\d{2})\/?$/)?.[1] : undefined;
-  const [tocCollapsed, setTocCollapsed] = useState(false);
+  const [tocCollapsed, toggleTOC] = useRailPreference('right');
 
   return (
     <div className={clsx(styles.layout, isMdx ? styles.mdx : tocCollapsed && styles.tocCollapsed)}>
@@ -46,7 +47,7 @@ export default function DocItemLayout({children}: Props): ReactNode {
             aria-expanded={!tocCollapsed}
             aria-label={tocCollapsed ? diaryDate ? '展开回顾' : '展开目录' : diaryDate ? '收起回顾' : '收起目录'}
             title={tocCollapsed ? diaryDate ? '展开回顾' : '展开目录' : diaryDate ? '收起回顾' : '收起目录'}
-            onClick={() => setTocCollapsed((collapsed) => !collapsed)}>
+            onClick={toggleTOC}>
             <SidebarIcon icon="arrow-big-left-dash-icon" disableHover />
           </button>
         </aside>

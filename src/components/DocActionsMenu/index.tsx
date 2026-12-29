@@ -1,5 +1,6 @@
 import React, {useState, type ReactNode} from 'react';
 import {Menu, Portal} from '@chakra-ui/react';
+import {useWindowSize} from '@docusaurus/theme-common';
 import {useDoc} from '@docusaurus/plugin-content-docs/client';
 import {usePluginData} from '@docusaurus/useGlobalData';
 import useDocusaurusContext from '@docusaurus/useDocusaurusContext';
@@ -95,6 +96,7 @@ export default function DocActionsMenu(): ReactNode {
   const [open, setOpen] = useState(false);
   const [copyState, setCopyState] = useState<CopyState>('idle');
   const metadataMap = usePluginData('doc-mtime-plugin') as DocMetadataMap | undefined;
+  const mobile = useWindowSize() === 'mobile';
   const canCopyMarkdown = metadata.source.endsWith('.md');
   const docMetadata = normalizeDocMetadata(metadata.source ? metadataMap?.[metadata.source] : undefined);
   const fileName = fileNameFromSource(metadata.source);
@@ -138,7 +140,7 @@ export default function DocActionsMenu(): ReactNode {
     <Menu.Root open={open} onOpenChange={(details) => setOpen(details.open)}
       positioning={{placement: 'bottom-end', gutter: 6}}>
       <div className={styles.wrapper} data-open={open ? 'true' : undefined}>
-      {/* Split-pill: left clicks copy directly, right clicks open dropdown */}
+      {copyState !== 'idle' && <span role="status" className={styles.copyStatus}>{triggerLabel}</span>}
       <div className={styles.trigger} data-state={copyState}>
         {canCopyMarkdown && (
           <>
@@ -168,6 +170,13 @@ export default function DocActionsMenu(): ReactNode {
       </div>
 
       <Portal><Menu.Positioner><Menu.Content className={styles.menu}>
+          {mobile && canCopyMarkdown && (
+            <Menu.Item value="copy" className={`${styles.item} ${styles.mobileCopy}`}
+              disabled={copyState === 'copying'} onSelect={handleCopy}>
+              <span className={styles.itemIconWrap}>{TriggerIcon && <TriggerIcon size={ICON_SIZE} disableHover />}</span>
+              <span className={styles.itemTitle}>{triggerLabel}</span>
+            </Menu.Item>
+          )}
           {metadata.editUrl && (
             <Menu.Item value="edit" asChild><a
               className={styles.item}

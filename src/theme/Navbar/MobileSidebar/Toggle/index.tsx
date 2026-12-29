@@ -1,4 +1,4 @@
-import React, {type ReactNode} from 'react';
+import React, {type ReactNode, useEffect, useRef} from 'react';
 import {useNavbarMobileSidebar} from '@docusaurus/theme-common/internal';
 import {translate} from '@docusaurus/Translate';
 import {MenuIcon} from '@site/src/components/ItsHoverIcon';
@@ -7,8 +7,26 @@ import useControlledIconAnimation from '@site/src/components/ItsHoverIcon/useCon
 export default function MobileSidebarToggle(): ReactNode {
   const {toggle, shown} = useNavbarMobileSidebar();
   const iconAnimation = useControlledIconAnimation(true);
+  const button = useRef<HTMLButtonElement>(null);
+  const wasOpen = useRef(false);
+  useEffect(() => {
+    if (!shown) {
+      if (wasOpen.current) button.current?.focus({preventScroll: true});
+      wasOpen.current = false;
+      return;
+    }
+    wasOpen.current = true;
+    const close = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.defaultPrevented) return;
+      event.preventDefault();
+      toggle();
+    };
+    document.addEventListener('keydown', close);
+    return () => document.removeEventListener('keydown', close);
+  }, [shown, toggle]);
+
   return (
-    <button
+    <button ref={button}
       onClick={toggle}
       aria-label={translate({
         id: 'theme.docs.sidebar.toggleSidebarButtonAriaLabel',

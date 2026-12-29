@@ -9,5 +9,6 @@ export default function NavbarSearch(props: Props): ReactNode {
   return <>
     <OriginalNavbarSearch {...props} className={clsx(props.className, styles.search)} />
     <MusicButton />
+    <span data-mobile-toc-slot className={styles.tocSlot} />
   </>;
 }

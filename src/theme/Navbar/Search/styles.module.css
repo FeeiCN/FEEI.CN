@@ -1,6 +1,25 @@
+.tocSlot { display: none; }
+
+@media (max-width: 1279px) {
+  :global(html:has([data-doc-toc-anchor])) .tocSlot {
+    display: inline-flex;
+    flex: 0 0 32px;
+    height: 32px;
+  }
+}
+
 @media (max-width: 996px) {
   .search.search {
     position: static;
     isolation: isolate;
+  }
+
+  :global(html:has([data-doc-toc-anchor])) .tocSlot {
+    flex-basis: 44px;
+    height: 44px;
+  }
+
+  :global(.navbar__inner:has(.navbar__search-input:focus)) .tocSlot.tocSlot {
+    display: none;
   }
 }

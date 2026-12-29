@@ -567,3 +567,28 @@
     animation: none !important;
   }
 }
+
+.introLinks {
+  display: flex;
+  justify-content: center;
+  gap: 1.5rem;
+  margin-top: 0.75rem;
+}
+.introLinks > :is(button, a) {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--home-secondary);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.introLinks > :is(button, a):hover {
+  color: var(--home-ink);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}

@@ -235,10 +235,12 @@ export default function DocBreadcrumbs(): ReactNode {
             </ul>
           </nav>
         )}
-        {(showActions || (!frontMatter.hide_table_of_contents && toc.length > 0)) && (
+        {!frontMatter.hide_table_of_contents && toc.length > 0 && (
+          <span hidden data-doc-toc-anchor><DocTOCMenu key={metadata.permalink} /></span>
+        )}
+        {showActions && (
           <div className={styles.actions} aria-label="文章操作">
-            {!frontMatter.hide_table_of_contents && toc.length > 0 && <DocTOCMenu key={metadata.permalink} />}
-            {showActions && <DocActionsMenu />}
+            <DocActionsMenu />
           </div>
         )}
       </div>

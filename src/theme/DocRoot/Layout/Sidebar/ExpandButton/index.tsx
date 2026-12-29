@@ -1,4 +1,4 @@
-import React, {type ReactNode, useEffect, useRef} from 'react';
+import React, {type ReactNode} from 'react';
 import {translate} from '@docusaurus/Translate';
 import type {Props} from '@theme/DocRoot/Layout/Sidebar/ExpandButton';
 import SidebarIcon from '@site/src/components/SidebarIcon';
@@ -8,8 +8,6 @@ import styles from './styles.module.css';
 export default function DocRootLayoutSidebarExpandButton({
   toggleSidebar,
 }: Props): ReactNode {
-  const buttonRef = useRef<HTMLButtonElement>(null);
-  useEffect(() => buttonRef.current?.focus({preventScroll: true}), []);
   const title = translate({
     id: 'theme.docs.sidebar.expandButtonTitle',
     message: 'Expand sidebar',
@@ -18,7 +16,6 @@ export default function DocRootLayoutSidebarExpandButton({
 
   return (
     <button
-      ref={buttonRef}
       type="button"
       className={`docRailToggle ${styles.expandButton}`}
       title={title}

@@ -4,10 +4,11 @@ import os from 'node:os';
 import path from 'node:path';
 import {createRequire} from 'node:module';
 import test from 'node:test';
+import {runInNewContext} from 'node:vm';
 import {gunzipSync} from 'node:zlib';
 import lunr from 'lunr';
 import {compactIndex, writeSearchIndex} from './search_index_storage.mjs';
-import {loadSearchIndex, preloadSearchIndex} from '../src/utils/loadSearchIndex.mjs';
+import {bodyReader, loadSearchIndex, preloadSearchIndex} from '../src/utils/loadSearchIndex.mjs';
 
 const require = createRequire(import.meta.url);
 const index = lunr(function () {
@@ -57,6 +58,19 @@ test('compressed shards round-trip and loader handles HTTP decoding and legacy f
     assert.equal(requests.length, 1, 'preload must fetch only manifest');
     assert.deepEqual(await loadSearchIndex('https://example.com/first/search-index.json'), compacted);
     assert.equal(requests.filter((url) => url.endsWith('/search-index.json')).length, 0);
+    const url = 'https://example.com/first/search-index.json';
+    const partial = await loadSearchIndex(url, true);
+    const reader = bodyReader(lunr, url, partial[4]);
+    for (const [value, wildcard, editDistance] of [['ssrf', 0], ['atta', 2], ['atack', 0, 1], ['absent', 0]]) {
+      const options = {wildcard, presence: lunr.Query.presence.REQUIRED, ...(editDistance ? {editDistance} : {})};
+      const result = await reader.indexes([{term: [{value, ...options}]}]);
+      const query = q => q.term(value, options);
+      const hits = result.index.query(query);
+      assert.deepEqual(hits, lunr.Index.load(compacted[4].index).query(query));
+      const rows = hits.map(hit => ({type: 4, document: {i: Number(hit.ref)}}));
+      await reader.hydrate(rows, []);
+      assert.deepEqual(rows.map(hit => hit.document), hits.map(hit => groups[4].documents.find(doc => String(doc.i) === hit.ref)));
+    }
     autoDecoded = true;
     assert.deepEqual(await loadSearchIndex('https://example.com/decoded/search-index.json'), compacted);
     legacy = true;
@@ -78,9 +92,41 @@ test('worker adapter matches installed plugin and preserves contextual URL', asy
   const entry = require.resolve('@easyops-cn/docusaurus-search-local');
   const worker = path.resolve(path.dirname(entry), '../../client/client/theme/worker.js');
   const adapted = adapter(await fs.readFile(worker, 'utf8'));
-  assert.match(adapted, /const json = await loadSearchIndex\(url\)/);
+  assert.match(adapted, /const json = await loadSearchIndex\(url, true\)/);
   assert.match(adapted, /await preloadSearchIndex/);
   assert.match(adapted, /searchContext\.replace/);
+  const source = adapted.slice(adapted.indexOf('export class SearchWorker'), adapted.indexOf('async function legacyFetchIndexes'));
+  const Worker = runInNewContext(source.replace('export class', 'class') + '\nSearchWorker', {
+    language: ['en'], tokenize: input => [input], SearchDocumentType: {Title: 0},
+    smartQueries: tokens => [{tokens, term: [{value: tokens[0], presence: 2, wildcard: 0}]}],
+    sortSearchResults() {}, processTreeStatusOfSearchResults() {},
+  });
+  const instance = new Worker();
+  const page = {i: 1, t: 'Page'};
+  const heading = {i: 2, p: 1, t: 'Heading'};
+  const result = (id) => ({ref: String(id), matchData: {metadata: {}}, score: 1});
+  let bodyQueries = 0;
+  instance.lowLevelFetchIndexes = async () => ({
+    wrappedIndexes: [
+      {type: 0, documents: [page], index: {query: () => []}},
+      {type: 1, documents: [heading], index: {query: () => [result(2)]}},
+    ],
+    body: {
+      indexes: async () => {
+        bodyQueries++;
+        return {type: 4, documents: [{i: 3}], index: {query: () => [result(3)]}};
+      },
+      hydrate(hits, pages) {
+        for (const hit of hits) if (hit.type === 4) hit.page = pages[0];
+      },
+    },
+  });
+  const short = await instance.search('/', '', 'heading', 1);
+  assert.equal(short[0].page, page);
+  assert.equal(bodyQueries, 0);
+  const all = await instance.search('/', '', 'heading', 2);
+  assert.equal(all[1].page, page);
+  assert.equal(bodyQueries, 1);
   assert.throws(() => adapter('upstream changed'), /接口已变化/);
 });
 

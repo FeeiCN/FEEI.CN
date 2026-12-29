@@ -135,6 +135,7 @@ try {
 
   assert.equal(await page.locator('select[aria-label="选择歌单"] optgroup[label="歌手"]').count(), 0);
   assert.ok(await page.locator('select[aria-label="选择歌单"] option').count() < 15);
+  await page.locator('select[aria-label="选择歌单"]').selectOption('jay');
   await page.getByRole('button', {name: '筛选歌手', exact: true}).click();
   await page.getByRole('searchbox', {name: '搜索歌手', exact: true}).fill('周杰伦');
   await page.getByRole('button', {name: /^周杰伦\s+\d+ 首$/}).click();
@@ -204,8 +205,8 @@ try {
   });
   await page.waitForFunction(() => window.__playingAudio.currentTime >= 7, null, {timeout: 3000});
   console.log('Before navigation:', await playbackDiagnostic());
-  await page.locator('a[href="/my-journey-in-cybersecurity"]:visible').first().click();
-  await page.waitForURL('**/my-journey-in-cybersecurity*');
+  await page.locator('a[href="/security-engineering"]:visible').first().click();
+  await page.waitForURL('**/security-engineering*');
   console.log('After navigation:', await playbackDiagnostic());
   assert.equal(await page.evaluate(() => Boolean(window.__playingAudio) && !window.__playingAudio.paused && window.__playingAudio.currentTime >= 7), true);
   assert.equal(await page.locator('.aplayer').count(), 1);
@@ -355,6 +356,7 @@ try {
   assert.equal(new URL(page.url()).searchParams.has('music'), false);
   passed('任意页面打开面板时保留阅读位置及其他查询参数');
 
+  await page.locator('select[aria-label="选择歌单"]').selectOption('jay');
   await page.getByRole('button', {name: '筛选歌手', exact: true}).click();
   await page.getByRole('searchbox', {name: '搜索歌手', exact: true}).fill('周杰伦');
   await page.getByRole('button', {name: /^周杰伦\s+\d+ 首$/}).click();

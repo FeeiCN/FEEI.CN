@@ -5,5 +5,5 @@ export const searchOptions = {
   hashed: true,
   language: ['en', 'zh'],
   zhUserDictPath: './config/search-zh-dict.txt',
-  searchResultLimits: 500,
+  searchResultLimits: 12,
 };

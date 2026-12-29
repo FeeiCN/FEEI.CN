@@ -47,6 +47,7 @@ function ReadingMode(): ReactNode {
 export default function DocItemContent({children}: Props): ReactNode {
   const syntheticTitle = useSyntheticTitle();
   const {frontMatter} = useDoc();
+  const diary = typeof frontMatter.slug === 'string' && /^\/\d{4}-\d{2}-\d{2}\/?$/.test(frontMatter.slug);
   const icon = getDocIcon(frontMatter as Record<string, unknown>);
 
   return (
@@ -58,10 +59,10 @@ export default function DocItemContent({children}: Props): ReactNode {
           </Heading>
         </DocArticleHeader>
       )}
-      <DailyRecordMeta />
+      {diary && <DailyRecordMeta />}
       <ReadingMode />
       <MDXContent>{children}</MDXContent>
-      <DailyRecordPhotos />
+      {diary && <DailyRecordPhotos />}
     </div>
   );
 }

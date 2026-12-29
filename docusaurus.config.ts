@@ -1,3 +1,4 @@
+import pagePerformancePlugin from './plugins/pagePerformancePlugin';
 import {themes as prismThemes} from 'prism-react-renderer';
 import type {Config} from '@docusaurus/types';
 import type * as Preset from '@docusaurus/preset-classic';
@@ -35,7 +36,7 @@ const config: Config = {
   ],
   presets: [['classic', {docs: {routeBasePath: '/', sidebarPath: './sidebars.ts', beforeDefaultRemarkPlugins: [remarkStaticMedia], remarkPlugins: [remarkMath], rehypePlugins: [rehypeKatex, rehypeComplianceReferences], async sidebarItemsGenerator(args) { const items = await args.defaultSidebarItemsGenerator(args); return attachDocFrontMatterToSidebar(items, args.docs); }, editUrl: 'https://github.com/FeeiCN/FEEI.CN/tree/main/'}, blog: false, theme: {customCss: ['./src/css/custom.css', './src/css/neutral.css', './src/css/sliding-indicator.css', './src/css/friend-links.css', './src/css/year-records.css', './src/css/contact.css']}} satisfies Preset.Options]],
   themes: ['@docusaurus/theme-mermaid'],
-  plugins: [docMtimePlugin, copyMarkdownPlugin, homeRecordsPlugin, complianceOntologyPlugin, [fastSearchPlugin, searchOptions], developmentMemoryPlugin, siteShareImagePlugin], clientModules: ['./src/clientModules/slidingIndicator.ts'],
+  plugins: [pagePerformancePlugin, docMtimePlugin, copyMarkdownPlugin, homeRecordsPlugin, complianceOntologyPlugin, [fastSearchPlugin, searchOptions], developmentMemoryPlugin, siteShareImagePlugin], clientModules: ['./src/clientModules/slidingIndicator.ts', './src/clientModules/linkIntent.ts'],
   themeConfig: {
     docs: {sidebar: {hideable: true, autoCollapseCategories: true}}, image: staticAssetUrl(siteShareImagePath), colorMode: {defaultMode: 'light', disableSwitch: false, respectPrefersColorScheme: true},
     navbar: {hideOnScroll: false, logo: {alt: 'FEEI', src: staticAssetUrl('/img/feei-icon.svg')}, items: [

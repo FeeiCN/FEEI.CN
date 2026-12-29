@@ -1,7 +1,7 @@
-import React, {useState, useRef, useEffect, type ReactNode} from 'react';
+import React, {useState, useRef, type ReactNode} from 'react';
 import {Menu, Portal} from '@chakra-ui/react';
 import clsx from 'clsx';
-import {useLocalPathname} from '@docusaurus/theme-common/internal';
+import {useActiveDocContext} from '@docusaurus/plugin-content-docs/client';
 import NavbarItem from '@theme/NavbarItem';
 import SidebarIcon from '@site/src/components/SidebarIcon';
 import useControlledIconAnimation from '@site/src/components/ItsHoverIcon/useControlledIconAnimation';
@@ -18,44 +18,21 @@ export default function DropdownNavbarItemDesktop({
   const dropdownRef = useRef<HTMLDivElement>(null);
   const openedByHover = useRef(false);
   const [menuContent, setMenuContent] = useState<HTMLUListElement | null>(null);
-  const [hasActiveChild, setHasActiveChild] = useState(false);
-  const localPathname = useLocalPathname();
+  const {activeDoc, activeVersion} = useActiveDocContext(undefined);
+  const hasActiveChild = activeDoc && items.some(item => {
+    if (item.type === 'docSidebar') return activeDoc.sidebar === item.sidebarId;
+    if (item.type !== 'doc') return false;
+    const doc = activeVersion?.docs.find(entry => entry.id === item.docId);
+    return activeDoc.path === doc?.path || Boolean(activeDoc.sidebar && activeDoc.sidebar === doc?.sidebar);
+  });
   const icon = (props as typeof props & {icon?: string}).icon;
   const iconAnimation = useControlledIconAnimation(Boolean(icon));
-
-  useEffect(() => {
-    const root = menuContent;
-    if (!root) {
-      setHasActiveChild(false);
-      return;
-    }
-    const syncActiveState = () => {
-      const active = Boolean(root.querySelector('.dropdown__link--active'));
-      setHasActiveChild(active);
-    };
-
-    syncActiveState();
-
-    const observer = new MutationObserver(() => {
-      syncActiveState();
-    });
-    observer.observe(root, {
-      subtree: true,
-      childList: true,
-      attributes: true,
-      attributeFilter: ['class', 'aria-current'],
-    });
-
-    return () => {
-      observer.disconnect();
-    };
-  }, [localPathname, menuContent]);
 
   return (
     <Menu.Root
       onOpenChange={({open}) => {if (!open) openedByHover.current = false;}}
       positioning={{placement: position === 'right' ? 'bottom-end' : 'bottom-start', gutter: 0}}
-      loopFocus lazyMount={false} unmountOnExit={false}>
+      loopFocus lazyMount unmountOnExit={false}>
       <Menu.Context>{(menu) => <div ref={dropdownRef} className={clsx('navbar__item', styles.root)}
         onPointerLeave={(event) => {
           if (event.pointerType !== 'mouse' || !openedByHover.current) return;

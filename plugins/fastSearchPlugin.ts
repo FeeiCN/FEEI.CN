@@ -1,3 +1,5 @@
+import {readFileSync} from 'node:fs';
+import {createHash} from 'node:crypto';
 import type {LoadContext, OptionValidationContext, Plugin} from '@docusaurus/types';
 import path from 'node:path';
 
@@ -24,6 +26,8 @@ export default function fastSearchPlugin(context: LoadContext, options: unknown)
     name: 'fast-local-search',
     postBuild: undefined,
     configureWebpack(config, isServer, utils, content) {
+      const loader = path.join(context.siteDir, 'scripts/search_worker_loader.cjs');
+      const version = createHash('sha256').update(readFileSync(loader)).digest('hex').slice(0, 12);
       const upstream = plugin.configureWebpack?.(config, isServer, utils, content) ?? {};
       return {
         ...upstream,
@@ -31,7 +35,7 @@ export default function fastSearchPlugin(context: LoadContext, options: unknown)
           ...upstream.module,
           rules: [...(upstream.module?.rules ?? []), {
             test: /[\\/]docusaurus-search-local[\\/]dist[\\/]client[\\/]client[\\/]theme[\\/]worker\.js$/,
-            use: [path.join(context.siteDir, 'scripts/search_worker_loader.cjs')],
+            use: [`${loader}?${version}`],
           }],
         },
       };

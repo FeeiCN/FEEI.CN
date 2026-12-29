@@ -139,8 +139,5 @@ export default function docMtimePlugin(context: LoadContext): Plugin {
       return metadata;
     },
 
-    contentLoaded({content, actions}) {
-      actions.setGlobalData(content as DocMetadataMap);
-    },
   };
 }

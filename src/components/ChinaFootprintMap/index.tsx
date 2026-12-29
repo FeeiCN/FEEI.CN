@@ -2,7 +2,6 @@ import {useEffect, useMemo, useState} from 'react';
 import BrowserOnly from '@docusaurus/BrowserOnly';
 import {useColorMode} from '@docusaurus/theme-common';
 import Link from '@docusaurus/Link';
-import {usePluginData} from '@docusaurus/useGlobalData';
 import type {HomeRecord} from '../../../plugins/homeRecordsPlugin';
 import ReactECharts from 'echarts-for-react';
 import * as echarts from 'echarts';
@@ -705,7 +704,7 @@ function buildChinaOption(data: ProvinceVisit[], isDark: boolean, isMobile: bool
 }
 
 function ChinaFootprintMapInner() {
-  const {dailyRecords} = usePluginData('home-records-plugin') as {dailyRecords: HomeRecord[]};
+  const {dailyRecords} = require('@generated/home-records-plugin/default/diary.json') as {dailyRecords: HomeRecord[]};
   const {colorMode} = useColorMode();
   const isDark = colorMode === 'dark';
   const [ready, setReady] = useState(false);

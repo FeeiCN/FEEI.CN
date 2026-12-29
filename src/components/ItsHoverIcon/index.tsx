@@ -42,14 +42,7 @@ export type ControlledIconComponent = ForwardRefExoticComponent<
 >;
 
 const iconModuleContext = require.context('./icons', false, /\.tsx$/);
-const rawIconRegistry = new Map<string, RawIconComponent>();
-
-for (const key of iconModuleContext.keys()) {
-  const slug = key.replace(/^\.\//, '').replace(/\.tsx$/, '');
-  const mod = iconModuleContext(key) as RawIconModule;
-  rawIconRegistry.set(slug, mod.default);
-}
-
+const iconKeys = new Set(iconModuleContext.keys());
 const controlledIconRegistry = new Map<string, ControlledIconComponent>();
 
 function createControlledIcon(RawIcon: RawIconComponent): ControlledIconComponent {
@@ -119,12 +112,12 @@ function getControlledIcon(slug: string): ControlledIconComponent | undefined {
     return cached;
   }
 
-  const raw = rawIconRegistry.get(slug);
-  if (!raw) {
+  const key = `./${slug}.tsx`;
+  if (!iconKeys.has(key)) {
     return undefined;
   }
 
-  const icon = createControlledIcon(raw);
+  const icon = createControlledIcon(iconModuleContext(key).default);
   controlledIconRegistry.set(slug, icon);
   return icon;
 }

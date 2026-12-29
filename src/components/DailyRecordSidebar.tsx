@@ -29,10 +29,10 @@ function useToday() {
 }
 
 export default function DailyRecordSidebar({date}: {date: string}) {
-  const {dailyRecords, annualReviews, updatedAtByPermalink} = usePluginData('home-records-plugin') as {
+  const {annualReviews} = usePluginData('home-records-plugin') as {annualReviews: HomeAnnualReview[]};
+  const {dailyRecords, annualLinks} = require('@generated/home-records-plugin/default/diary.json') as {
     dailyRecords: HomeRecord[];
-    annualReviews: HomeAnnualReview[];
-    updatedAtByPermalink: Record<string, number>;
+    annualLinks: string[];
   };
   const [mobile] = useMediaQuery(['(max-width: 1279px)'], {fallback: [false]});
   const id = useId();
@@ -51,7 +51,7 @@ export default function DailyRecordSidebar({date}: {date: string}) {
   const viewedYear = today ? calendarYearPosition(year, today) : null;
   function annualLink(value: string) {
     const url = `/annual-review/${value}`;
-    return url in updatedAtByPermalink ? url : annualReviews.find(review => review.year === value)?.to;
+    return annualLinks.includes(url) ? url : annualReviews.find(review => review.year === value)?.to;
   }
   const yearLink = annualLink(String(year));
   const firstYear = Math.min(position.year, Number(recordMonths[0]?.slice(0, 4) ?? position.year));

@@ -3,7 +3,7 @@ import type {CSSProperties, ReactNode} from 'react';
 import {createPortal} from 'react-dom';
 import {Collapsible, Dialog, Popover, Portal, useMediaQuery} from '@chakra-ui/react';
 import {staticAssetUrl} from '@site/src/utils/staticAssets';
-import {useHistory, useLocation} from '@docusaurus/router';
+import {useLocation} from '@docusaurus/router';
 import {MusicIcon, getItsHoverIcon, type AnimatedIconHandle} from '@site/src/components/ItsHoverIcon';
 import ListIcon from '@site/src/components/ItsHoverIcon/icons/unordered-list-icon';
 import VolumeIcon from '@site/src/components/ItsHoverIcon/icons/volume-2-icon';
@@ -79,7 +79,6 @@ export default function Controls() {
   const hideTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const scrollTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const location = useLocation();
-  const history = useHistory();
   useEffect(() => {
     if (!expanded || lyricsOpen || !detailsExpanded) setVolumeOpen(false);
   }, [expanded, lyricsOpen, detailsExpanded]);
@@ -171,17 +170,6 @@ export default function Controls() {
     expandedRef.current = expanded;
     window.dispatchEvent(new CustomEvent(musicPlayerPanelStateEventName, {detail: expanded}));
   }, [expanded]);
-
-  useEffect(() => {
-    const params = new URLSearchParams(location.search);
-    if (params.get('music') !== 'open') return;
-    params.delete('music');
-    const frame = window.requestAnimationFrame(() => {
-      dispatchMusicPlayerOpen({view: 'library'});
-      history.replace({...location, search: params.toString() ? `?${params}` : ''});
-    });
-    return () => window.cancelAnimationFrame(frame);
-  }, [location.search, history]);
 
   useEffect(() => {
     document.body.classList.remove('global-music-player-visible', 'global-music-player-collapsed');

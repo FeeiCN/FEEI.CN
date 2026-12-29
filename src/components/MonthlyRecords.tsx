@@ -1,5 +1,4 @@
 import Link from '@docusaurus/Link';
-import {usePluginData} from '@docusaurus/useGlobalData';
 import type {HomeRecord} from '../../plugins/homeRecordsPlugin';
 
 type Props = {year: number; month: number};
@@ -12,7 +11,7 @@ function weekdayIndex(date: string): number {
 }
 
 export default function MonthlyRecords({year, month}: Props) {
-  const {dailyRecords} = usePluginData('home-records-plugin') as {dailyRecords: HomeRecord[]};
+  const {dailyRecords} = require('@generated/home-records-plugin/default/diary.json') as {dailyRecords: HomeRecord[]};
   const prefix = `${year}-${String(month).padStart(2, '0')}-`;
   const records = dailyRecords.filter((record) => record.date.startsWith(prefix));
 

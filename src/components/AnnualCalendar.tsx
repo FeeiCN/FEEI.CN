@@ -1,7 +1,6 @@
 import {useEffect, useState} from 'react';
 import {intensityLevel, measureMedia, type RecordMetrics} from './annualCalendarMetrics';
 import AnnualDayPreview from './AnnualDayPreview';
-import {usePluginData} from '@docusaurus/useGlobalData';
 import type {HomeRecord} from '../../plugins/homeRecordsPlugin';
 
 type Props = {year: number};
@@ -23,7 +22,7 @@ function mondayFirstWeekday(year: number, month: number): number {
 }
 
 export default function AnnualCalendar({year}: Props) {
-  const {dailyRecords} = usePluginData('home-records-plugin') as {dailyRecords: HomeRecord[]};
+  const {dailyRecords} = require('@generated/home-records-plugin/default/diary.json') as {dailyRecords: HomeRecord[]};
   const yearRecords = dailyRecords.filter((record) => record.date.startsWith(`${year}-`));
   const recordMap = new Map(yearRecords.map((record) => [record.date, record]));
   const [mediaMonths, setMediaMonths] = useState<Record<string, Record<string, unknown> | null>>({});

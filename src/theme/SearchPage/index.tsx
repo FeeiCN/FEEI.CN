@@ -1,6 +1,6 @@
 import React, {useEffect, useMemo, useRef, useState} from 'react';
 import {useHistory, useLocation} from '@docusaurus/router';
-import {usePluginData} from '@docusaurus/useGlobalData';
+import {revisions} from '@site/src/utils/docRevisions';
 import useIsBrowser from '@docusaurus/useIsBrowser';
 import Link from '@docusaurus/Link';
 import Layout from '@theme/Layout';
@@ -9,7 +9,9 @@ import {searchByWorker} from '@easyops-cn/docusaurus-search-local/dist/client/cl
 import {groupResults, type Hit} from './results';
 import styles from './styles.module.css';
 
+const updatedAtByPermalink = Object.fromEntries(Object.entries(revisions).map(([url, entry]) => [url, entry.updatedAt]));
 const limit = 100;
+const titles: Hit['document'][] = require('@generated/home-records-plugin/default/titles.json');
 const positions = new Map<string, {top: number; expanded: string[]}>();
 
 function highlight(text: string, query: string, excerpt = false) {
@@ -40,9 +42,15 @@ export default function SearchPage() {
   const query = input.trim();
   const sort = ['newest', 'oldest'].includes(params.get('sort') ?? '') ? params.get('sort')! : 'relevance';
   const key = location.key ?? location.search;
-  const {updatedAtByPermalink} = usePluginData('home-records-plugin') as {updatedAtByPermalink: Record<string, number>};
   const [response, setResponse] = useState<{query: string; hits?: Hit[]}>();
-  const hits = response?.query === query ? response.hits : undefined;
+  const preview = response?.query !== query;
+  const hits = useMemo(() => {
+    if (!preview) return response?.hits;
+    if (!query || positions.has(key)) return;
+    const tokens = query.toLowerCase().split(/\s+/);
+    const matches = titles.filter(doc => tokens.every(token => doc.t.toLowerCase().includes(token)));
+    if (matches.length) return matches.slice(0, limit).map(document => ({document, type: 0, tokens}));
+  }, [preview, query, response, key]);
   const groups = useMemo(() => groupResults(hits ?? [], updatedAtByPermalink, sort), [hits, updatedAtByPermalink, sort]);
   const section = useRef<HTMLElement>(null);
 
@@ -68,7 +76,7 @@ export default function SearchPage() {
 
   useEffect(() => {
     const saved = positions.get(key);
-    if (!saved || !hits || !section.current) return;
+    if (preview || !saved || !hits || !section.current) return;
     section.current.querySelectorAll('details').forEach(item => {
       item.open = saved.expanded.includes(item.dataset.url ?? '');
     });
@@ -77,7 +85,7 @@ export default function SearchPage() {
       positions.delete(key);
     });
     return () => cancelAnimationFrame(frame);
-  }, [hits, key]);
+  }, [hits, key, preview]);
 
   function remember(event: React.MouseEvent) {
     if (!(event.target instanceof Element) || !event.target.closest('a') || event.metaKey || event.ctrlKey) return;
@@ -94,12 +102,12 @@ export default function SearchPage() {
         <input className={styles.input} type="search" name="q" aria-label="搜索文档" placeholder="输入关键词"
           value={input} onChange={event => update('q', event.target.value)} />
         {query && (process.env.NODE_ENV !== 'production' ? <p>请在生产构建中生成搜索索引后查看结果。</p>
-          : response?.query !== query ? <Loading />
+          : preview && !hits ? <Loading />
           : !hits ? <p role="alert">搜索暂时不可用。<button onClick={() => window.location.reload()}>重新加载并重试</button></p>
           : !hits.length ? <p role="status">没有找到匹配的文章，试试更短的关键词。</p>
           : <>
             <div className={styles.toolbar}>
-              <span role="status">{groups.length} 篇文章 · {hits.length === limit ? '前 ' : ''}{hits.length} 处匹配</span>
+              <span role="status">{groups.length} 篇文章 · {hits.length === limit ? '前 ' : ''}{hits.length} 处匹配{preview && ' · 正在搜索全文…'}</span>
               <label data-search-sort>排序
                 <select aria-label="搜索结果排序" value={sort} onChange={event => update('sort', event.target.value === 'relevance' ? '' : event.target.value)}>
                   <option value="relevance">相关性</option><option value="newest">最新</option><option value="oldest">最早</option>

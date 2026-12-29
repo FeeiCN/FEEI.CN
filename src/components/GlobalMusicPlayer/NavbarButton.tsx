@@ -37,7 +37,7 @@ export default function MusicButton() {
   const playing = playback?.paused === false;
   const description = playback?.title ? `${status.label} · ${playback.title}${playback.artist ? ` — ${playback.artist}` : ''}` : '音乐';
 
-  return <Tooltip.Root openDelay={250} positioning={{placement: 'bottom'}}>
+  return <Tooltip.Root lazyMount openDelay={250} positioning={{placement: 'bottom'}}>
     <Tooltip.Trigger asChild>
       <button type="button" className={styles.button} aria-label="音乐" aria-haspopup="dialog"
         aria-expanded={expanded} aria-controls={expanded ? 'music-player-panel' : undefined}

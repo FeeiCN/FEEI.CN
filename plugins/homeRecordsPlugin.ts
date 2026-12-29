@@ -25,7 +25,7 @@ export default function homeRecordsPlugin(context: LoadContext): Plugin {
   let feedXml = '';
   return {
     name: 'home-records-plugin',
-    allContentLoaded({allContent, actions}) {
+    async allContentLoaded({allContent, actions}) {
       const content = allContent['docusaurus-plugin-content-docs']?.default as LoadedContent | undefined;
       const docMetadata = allContent['doc-mtime-plugin']?.default as DocMetadataMap | undefined;
       const docs = (content?.loadedVersions.find((version) => version.isLast)?.docs ?? [])
@@ -41,10 +41,6 @@ export default function homeRecordsPlugin(context: LoadContext): Plugin {
           location: typeof doc.frontMatter.location === 'string' ? doc.frontMatter.location : undefined,
         }))
         .sort((first, second) => second.date.localeCompare(first.date));
-      const records = dailyRecords.slice(0, 3);
-      const recordsMonth = records[0]?.date.slice(0, 7);
-      const recordsHref = docs.find((doc) => doc.slug.replace(/\/$/, '') === `/${recordsMonth}`)?.permalink
-        ?? records[0]?.to;
       const currentYear = new Date(Date.now() + 8 * 60 * 60 * 1000).getUTCFullYear();
       const annualReviews: HomeAnnualReview[] = docs
         .filter((doc) => doc.source.startsWith('@site/docs/05-吴飞飞/02-年度总结/'))
@@ -55,16 +51,15 @@ export default function homeRecordsPlugin(context: LoadContext): Plugin {
         })
         .sort((first, second) => second.year.localeCompare(first.year))
         .slice(0, 3);
-      const updates: HomeRecord[] = docs
-        .filter((doc) => doc.source.startsWith('@site/docs/01-网络安全/') && !doc.frontMatter.sidebar_badge
-          && doc.slug.replace(/\/$/, '') !== '/ai-agent-tool-security')
-        .map((doc) => ({updatedAt: docMetadata?.[doc.source]?.updatedAt ?? 0, title: doc.title, to: doc.permalink}))
-        .filter((doc) => Number.isFinite(doc.updatedAt) && doc.updatedAt > 0 && doc.updatedAt <= Date.now())
-        .sort((first, second) => second.updatedAt - first.updatedAt || first.to.localeCompare(second.to))
-        .slice(0, 3)
-        .map((doc) => ({date: new Date(doc.updatedAt + 8 * 60 * 60 * 1000).toISOString().slice(0, 10), title: doc.title, to: doc.to}));
-      const updatedAtByPermalink = Object.fromEntries(docs.map((doc) => [doc.permalink, docMetadata?.[doc.source]?.updatedAt ?? 0]));
-      actions.setGlobalData({records, recordsHref, dailyRecords, annualReviews, updates, updatedAtByPermalink});
+      const revisions = Object.fromEntries((content?.loadedVersions.find(version => version.isLast)?.docs ?? [])
+        .map(doc => [doc.permalink, docMetadata?.[doc.source]]));
+      const annualLinks = docs.map(doc => doc.permalink).filter(url => url.startsWith('/annual-review/'));
+      await Promise.all([
+        actions.createData('revisions.json', revisions),
+        actions.createData('titles.json', docs.map(doc => ({t: doc.title, u: doc.permalink}))),
+        actions.createData('diary.json', {dailyRecords, annualLinks}),
+      ]);
+      actions.setGlobalData({annualReviews});
 
       const siteUrl = context.siteConfig.url;
       const feedUrl = new URL(`${context.siteConfig.baseUrl}rss.xml`, siteUrl).href;

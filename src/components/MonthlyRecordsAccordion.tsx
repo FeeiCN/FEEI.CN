@@ -1,6 +1,5 @@
 import {Accordion} from '@chakra-ui/react';
 import Link from '@docusaurus/Link';
-import {usePluginData} from '@docusaurus/useGlobalData';
 import type {HomeRecord} from '../../plugins/homeRecordsPlugin';
 import MonthlyRecords from './MonthlyRecords';
 
@@ -8,7 +7,7 @@ type Month = {month: number; label: string; review?: string};
 type Props = {year: number; months: Month[]};
 
 export default function MonthlyRecordsAccordion({year, months}: Props) {
-  const {dailyRecords} = usePluginData('home-records-plugin') as {dailyRecords: HomeRecord[]};
+  const {dailyRecords} = require('@generated/home-records-plugin/default/diary.json') as {dailyRecords: HomeRecord[]};
   return (
     <Accordion.Root multiple collapsible className="year-month-accordion">
       {months.map(({month, label, review}) => {

@@ -1,8 +1,10 @@
 import React, {useEffect, useRef, useState} from 'react';
 import {useColorMode} from '@docusaurus/theme-common';
-import ReactECharts from 'echarts-for-react';
+import type ReactECharts from 'echarts-for-react';
 import {type EChartsOption} from 'echarts';
 import styles from './HealthChart.module.css';
+
+const Chart = React.lazy(() => import('echarts-for-react'));
 
 export function useHealthChartColors(scope?: React.RefObject<HTMLElement | null>) {
   const {colorMode} = useColorMode();
@@ -24,6 +26,21 @@ export default function HealthChart({option, height, label, className, onEvents,
 }) {
   const root = useRef<HTMLDivElement>(null);
   const chart = useRef<ReactECharts>(null);
+  const [near, setNear] = useState(false);
+  useEffect(() => {
+    if (!root.current || !window.IntersectionObserver) {
+      setNear(true);
+      return;
+    }
+    const observer = new IntersectionObserver(entries => {
+      if (entries.some(entry => entry.isIntersecting)) {
+        observer.disconnect();
+        setNear(true);
+      }
+    }, {rootMargin: '320px'});
+    observer.observe(root.current);
+    return () => observer.disconnect();
+  }, []);
   const [width, setWidth] = useState(0);
   useEffect(() => {
     if (!root.current) return;
@@ -40,7 +57,7 @@ export default function HealthChart({option, height, label, className, onEvents,
     return () => {observer.disconnect(); cancelAnimationFrame(frame);};
   }, []);
   return <div ref={root} className={className} role="img" aria-label={label} style={{height, minWidth: 0, width: '100%', pointerEvents: passive ? 'none' : undefined}}>
-    {width > 0 && <ReactECharts ref={chart} option={option} notMerge autoResize={false} opts={{renderer: 'svg'}} style={{height}} onEvents={onEvents} onChartReady={(instance) => onReady?.(instance)} />}
+    {near && width > 0 && <React.Suspense fallback={null}><Chart ref={chart} option={option} notMerge autoResize={false} opts={{renderer: 'svg'}} style={{height}} onEvents={onEvents} onChartReady={(instance) => onReady?.(instance)} /></React.Suspense>}
   </div>;
 }
 

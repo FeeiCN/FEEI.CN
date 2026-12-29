@@ -22,8 +22,13 @@ import {
   stateOfMindTerm,
 } from '@site/src/utils/stateOfMind';
 import styles from './DailyRecordMeta.module.css';
-import SleepStageChart from './SleepStageChart';
 import {DiaryCalendarTrigger} from './DiaryMobileCalendar';
+
+const SleepChart = React.lazy(() => import('./SleepStageChart'));
+
+function SleepStageChart(props: React.ComponentProps<typeof SleepChart>) {
+  return <React.Suspense fallback={<span>正在加载睡眠图表…</span>}><SleepChart {...props} /></React.Suspense>;
+}
 
 type WeatherResponse = {
   daily?: {

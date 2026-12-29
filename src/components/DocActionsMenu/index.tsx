@@ -2,16 +2,10 @@ import React, {useState, type ReactNode} from 'react';
 import {Menu, Portal} from '@chakra-ui/react';
 import {useWindowSize} from '@docusaurus/theme-common';
 import {useDoc} from '@docusaurus/plugin-content-docs/client';
-import {usePluginData} from '@docusaurus/useGlobalData';
 import useDocusaurusContext from '@docusaurus/useDocusaurusContext';
 import {getItsHoverIcon} from '@site/src/components/ItsHoverIcon';
 import styles from './styles.module.css';
 
-type DocMetadata = {
-  updatedAt: number;
-  revisionCount?: number;
-};
-type DocMetadataMap = Record<string, number | DocMetadata>;
 type CopyState = 'idle' | 'copying' | 'copied' | 'error';
 
 const ICON_SIZE = '16px';
@@ -72,14 +66,6 @@ function markdownUrlFromSource(source: string, baseUrl: string): string {
   return `${normalizedBaseUrl}markdown/${encodedPath}`;
 }
 
-function normalizeDocMetadata(value: number | DocMetadata | undefined): DocMetadata | undefined {
-  if (typeof value === 'number') {
-    return {updatedAt: value};
-  }
-
-  return value;
-}
-
 function issueUrl(title: string, pageUrl: string, selectedText = ''): string {
   const url = new URL('https://github.com/FeeiCN/FEEI.CN/issues/new');
   const quote = selectedText
@@ -95,10 +81,15 @@ export default function DocActionsMenu(): ReactNode {
   const {siteConfig} = useDocusaurusContext();
   const [open, setOpen] = useState(false);
   const [copyState, setCopyState] = useState<CopyState>('idle');
-  const metadataMap = usePluginData('doc-mtime-plugin') as DocMetadataMap | undefined;
+  const [metadataMap, setMetadataMap] = useState<typeof import('../../utils/docRevisions').revisions>();
+  React.useEffect(() => {
+    if (open && !metadataMap) {
+      void import('../../utils/docRevisions').then(data => setMetadataMap(data.revisions)).catch(() => {});
+    }
+  }, [open, metadataMap]);
   const mobile = useWindowSize() === 'mobile';
   const canCopyMarkdown = metadata.source.endsWith('.md');
-  const docMetadata = normalizeDocMetadata(metadata.source ? metadataMap?.[metadata.source] : undefined);
+  const docMetadata = metadataMap?.[metadata.permalink];
   const fileName = fileNameFromSource(metadata.source);
 
   const pageUrl = `${siteConfig.url}${metadata.permalink}`;
@@ -137,7 +128,7 @@ export default function DocActionsMenu(): ReactNode {
   const triggerLabel = copyState === 'copying' ? '正在复制' : copyState === 'copied' ? '已复制' : copyState === 'error' ? '复制失败' : '复制 Markdown';
 
   return (
-    <Menu.Root open={open} onOpenChange={(details) => setOpen(details.open)}
+    <Menu.Root lazyMount open={open} onOpenChange={(details) => setOpen(details.open)}
       positioning={{placement: 'bottom-end', gutter: 6}}>
       <div className={styles.wrapper} data-open={open ? 'true' : undefined}>
       {copyState !== 'idle' && <span role="status" className={styles.copyStatus}>{triggerLabel}</span>}

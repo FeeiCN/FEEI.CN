@@ -100,7 +100,7 @@ AI 帮我核对公开信息与 GitHub 活动、整理已有叙述、安排轻重
 
 **选择这套架构的核心原因是 AI 友好。** 内容是纯文本 Markdown，AI 可以直接读取、撰写和重构，无需穿过编辑器、数据库或后台接口；各类信息都能以统一的 Markdown 沉淀下来，让 AI 参与整理与持续完善的成本极低。Git 与 Pull Request 的流程又让每次由 AI 产生的改动都可审阅、可回滚。
 
-- 内容流程：编辑 Markdown / 源码 → 提交或合并 Pull Request → GitHub Actions 检查并构建 → 产出静态文件
+- 内容流程：编辑文章或源码 → 提交到 main 或合并 Pull Request → GitHub Actions 检查 → 服务器拉取 main，构建并切换到新版本
 - 照片流程：人工选择公开照片 → 上传 → 转换与建立索引 → 日记按日期读取
 - 访问链路：用户 → HTTPS → Nginx → 静态文件
 - 源码仓库：https://github.com/FeeiCN/FEEI.CN

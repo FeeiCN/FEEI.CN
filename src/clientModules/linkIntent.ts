@@ -38,7 +38,7 @@ export function onRouteDidUpdate() {
   const path = location.pathname;
   window.requestIdleCallback(() => {
     if (path !== location.pathname) return;
-    const next = document.querySelector<HTMLAnchorElement>('a.pagination-nav__link--next');
+    const next = document.querySelector<HTMLAnchorElement>('nav a[rel="next"]');
     if (next) load(next, true);
   });
 }

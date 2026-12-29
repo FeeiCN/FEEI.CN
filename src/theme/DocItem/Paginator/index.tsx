@@ -11,7 +11,7 @@ type PaginatorItem = {
 
 function Item({item, direction}: {item: PaginatorItem; direction: 'previous' | 'next'}): ReactNode {
   return (
-    <Link className={`${styles.item} ${direction === 'next' ? styles.next : ''}`} to={item.permalink}>
+    <Link rel={direction === 'next' ? 'next' : 'prev'} className={`${styles.item} ${direction === 'next' ? styles.next : ''}`} to={item.permalink}>
       <span className={styles.direction}>{direction === 'previous' ? '上一篇' : '下一篇'}</span>
       <span className={styles.title}>{item.title}</span>
     </Link>

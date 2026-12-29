@@ -321,11 +321,13 @@ jobs:
             echo "[build-cache] largest top-level entries (KiB):"
             du -sk node_modules/.cache/* 2>/dev/null | sort -rn | head -n 12 || true
           fi
+          export FEEI_SSG_STATE="$build_cache/ssg-state.json"
+          export FEEI_SSG_PREVIOUS="$previous_release"
           build_timeout_seconds=900
           run_build() {
             local build_status
             setsid timeout --signal=TERM --kill-after=30s "$build_timeout_seconds" \
-              env CI_STRICT=true COMPLIANCE_ONTOLOGY_DATA_DIR="$hidden_data_dir/compliance" DOCUSAURUS_PERF_LOGGER=true /usr/bin/time -v npm run build -- --out-dir "$staging_dir" &
+              env CI_STRICT=true COMPLIANCE_ONTOLOGY_DATA_DIR="$hidden_data_dir/compliance" DOCUSAURUS_PERF_LOGGER=true NODE_OPTIONS="--require=./scripts/incremental_ssg.cjs" /usr/bin/time -v npm run build -- --out-dir "$staging_dir" &
             active_build_pid=$!
             if wait "$active_build_pid"; then build_status=0; else build_status=$?; fi
             active_build_pid=""

@@ -93,7 +93,7 @@ jobs:
       - name: Verify shared workflow status
         run: node --test scripts/test_workflow_status.mjs
       - name: Verify server deployment rules
-        run: node --test scripts/test_deploy_change_detection.mjs scripts/test_build_dependencies.mjs
+        run: node --test scripts/test_deploy_change_detection.mjs scripts/test_build_dependencies.mjs scripts/test_incremental_ssg.mjs
       - name: 更新阶段：验证结果
         uses: ./.github/actions/workflow-status
         continue-on-error: true

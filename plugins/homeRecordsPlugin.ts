@@ -1,3 +1,4 @@
+import {collectReferencePages} from './rehypeComplianceReferences';
 import {readFileSync} from 'node:fs';
 import path from 'node:path';
 import {measureRecord, type RecordMetrics} from '../src/components/annualCalendarMetrics';
@@ -55,6 +56,7 @@ export default function homeRecordsPlugin(context: LoadContext): Plugin {
         .map(doc => [doc.permalink, docMetadata?.[doc.source]]));
       const annualLinks = docs.map(doc => doc.permalink).filter(url => url.startsWith('/annual-review/'));
       await Promise.all([
+        process.env.FEEI_SSG_STATE && actions.createData('references.json', collectReferencePages()),
         actions.createData('revisions.json', revisions),
         actions.createData('titles.json', docs.map(doc => ({t: doc.title, u: doc.permalink}))),
         actions.createData('diary.json', {dailyRecords, annualLinks}),

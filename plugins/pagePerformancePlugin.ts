@@ -1,3 +1,4 @@
+import {collectReferencePages} from './rehypeComplianceReferences';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import path from 'node:path';
@@ -12,9 +13,10 @@ export default function pagePerformancePlugin(): Plugin {
       const cache = config.experiments?.cache as {version?: string} | undefined;
       if (cache?.version) {
         const hash = createHash('sha256');
-        for (const file of ['link_intent_loader.cjs', 'search_worker_loader.cjs']) {
+        for (const file of ['link_intent_loader.cjs', 'search_worker_loader.cjs', 'markdown_dependencies_loader.cjs']) {
           hash.update(readFileSync(path.resolve(__dirname, '../scripts', file)));
         }
+        hash.update(JSON.stringify(collectReferencePages()));
         cache.version += '-' + hash.digest('hex').slice(0, 12);
       }
       // Keep KaTeX font variants out of the render-blocking stylesheet.
@@ -26,10 +28,16 @@ export default function pagePerformancePlugin(): Plugin {
               typeof loader.options === 'object') loader.options.limit = 0;
         }
       }
-      if (isServer) return;
+      const markdownRule = {
+        test: /\.mdx?$/,
+        include: path.resolve(__dirname, '../docs'),
+        enforce: 'pre' as const,
+        use: [path.resolve(__dirname, '../scripts/markdown_dependencies_loader.cjs')],
+      };
+      if (isServer) return {module: {rules: [markdownRule]}};
       return {
         module: {
-          rules: [{
+          rules: [markdownRule, {
             test: /[\\/]@docusaurus[\\/]core[\\/]lib[\\/]client[\\/]exports[\\/]Link\.js$/,
             enforce: 'pre',
             use: [path.resolve(__dirname, '../scripts/link_intent_loader.cjs')],

@@ -17,7 +17,7 @@ test('index generation changes rebuild only search; client loaders rebuild pages
   for (const file of ['scripts/build_search_index.mjs', 'scripts/search_index_storage.mjs', 'config/search-zh-dict.txt']) {
     assert.deepEqual(deploymentScope([file]), {pages: false, search: true, data: false});
   }
-  for (const file of ['docs/测试.md', 'src/theme/TOC/index.tsx', 'static/data-backup/day.json', 'scripts/search_worker_loader.cjs', 'plugins/fastSearchPlugin.ts', 'package-lock.json']) {
+  for (const file of ['docs/测试.md', 'src/theme/TOC/index.tsx', 'static/data-backup/day.json', 'scripts/search_worker_loader.cjs', 'scripts/incremental_ssg.cjs', 'scripts/markdown_dependencies_loader.cjs', 'plugins/fastSearchPlugin.ts', 'package-lock.json']) {
     assert.equal(deploymentScope([file]).pages, true, file);
   }
 });

@@ -1,3 +1,5 @@
+import {readFileSync} from 'node:fs';
+import {createHash} from 'node:crypto';
 import path from 'node:path';
 import type {Plugin} from '@docusaurus/types';
 
@@ -6,6 +8,15 @@ export default function pagePerformancePlugin(): Plugin {
     name: 'page-performance',
     configureWebpack(config, isServer) {
       if (process.env.NODE_ENV !== 'production') return;
+      // Rspack can reuse transformed dependency modules even when a local loader changes.
+      const cache = config.experiments?.cache as {version?: string} | undefined;
+      if (cache?.version) {
+        const hash = createHash('sha256');
+        for (const file of ['link_intent_loader.cjs', 'search_worker_loader.cjs']) {
+          hash.update(readFileSync(path.resolve(__dirname, '../scripts', file)));
+        }
+        cache.version += '-' + hash.digest('hex').slice(0, 12);
+      }
       // Keep KaTeX font variants out of the render-blocking stylesheet.
       for (const rule of config.module?.rules ?? []) {
         if (!rule || typeof rule !== 'object' || !(rule.test instanceof RegExp) ||

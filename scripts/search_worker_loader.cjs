@@ -1,6 +1,13 @@
 const path = require('node:path');
 
 module.exports = function searchWorkerLoader(source) {
+  if (this?.resourcePath?.endsWith('SearchBar.jsx')) {
+    // The navbar deliberately hides suggestions. Keep the plugin's input
+    // and shortcuts, without starting autocomplete on hover, focus or mount.
+    const call = 'loadIndex();';
+    if (source.split(call).length !== 4) throw new Error('搜索框初始化接口已变化');
+    return source.replaceAll(call, '');
+  }
   const reader = path.resolve(__dirname, '../src/utils/loadSearchIndex.mjs');
   const replacements = [
     ['        await this.lowLevelFetchIndexes(baseUrl, searchContext);',

@@ -91,6 +91,10 @@ test('worker adapter matches installed plugin and preserves contextual URL', asy
   const adapter = require('./search_worker_loader.cjs');
   const entry = require.resolve('@easyops-cn/docusaurus-search-local');
   const worker = path.resolve(path.dirname(entry), '../../client/client/theme/worker.js');
+  const resourcePath = path.join(path.dirname(worker), 'SearchBar/SearchBar.jsx');
+  const searchBar = adapter.call({resourcePath}, await fs.readFile(resourcePath, 'utf8'));
+  assert.doesNotMatch(searchBar, /loadIndex\(\);/);
+  assert.match(searchBar, /onFocus=\{onInputFocus\}/);
   const adapted = adapter(await fs.readFile(worker, 'utf8'));
   assert.match(adapted, /const json = await loadSearchIndex\(url, true\)/);
   assert.match(adapted, /await preloadSearchIndex/);

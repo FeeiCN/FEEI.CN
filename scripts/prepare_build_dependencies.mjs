@@ -54,7 +54,7 @@ function linkBuildCache(repoRoot, cacheRoot) {
   fs.symlinkSync(cacheRoot, localCache, 'dir');
 }
 
-export function prepareBuildDependencies({repoRoot, cacheRoot, install = () => execFileSync('npm', ['ci', '--no-audit', '--no-fund'], {cwd: repoRoot, stdio: 'inherit'})}) {
+export function prepareBuildDependencies({repoRoot, cacheRoot, install = () => execFileSync('npm', ['ci', '--prefer-offline', '--no-audit', '--no-fund'], {cwd: repoRoot, stdio: 'inherit'})}) {
   repoRoot = path.resolve(repoRoot);
   cacheRoot = path.resolve(cacheRoot);
   const modules = path.join(repoRoot, 'node_modules');
@@ -67,7 +67,9 @@ export function prepareBuildDependencies({repoRoot, cacheRoot, install = () => e
   const stamp = path.join(modules, '.feei-build-dependencies');
   const installed = fs.existsSync(stamp) ? fs.readFileSync(stamp, 'utf8').trim() : null;
   linkBuildCache(repoRoot, cacheRoot);
-  if (installed === fingerprint && fs.existsSync(path.join(modules, '.package-lock.json'))) {
+  const required = Object.keys({...manifest.dependencies, ...manifest.devDependencies});
+  if (installed === fingerprint && fs.existsSync(path.join(modules, '.package-lock.json')) &&
+      required.every(name => fs.existsSync(path.join(modules, name, 'package.json')))) {
     console.log('Dependencies unchanged. Skipping npm ci.');
     return false;
   }

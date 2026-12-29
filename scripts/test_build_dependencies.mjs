@@ -82,3 +82,18 @@ test('an evicted cache is recreated through its existing symlink', (t) => {
   assert.equal(prepareBuildDependencies(state), false);
   assert.equal(fs.realpathSync(path.join(state.modules, '.cache')), fs.realpathSync(state.cacheRoot));
 });
+
+test('a missing direct package invalidates a matching installation stamp', t => {
+  const state = fixture(t);
+  fs.writeFileSync(path.join(state.repoRoot, 'package.json'), JSON.stringify({devDependencies: {example: '1.0.0'}}));
+  const pkg = path.join(state.modules, 'example');
+  const prepare = () => prepareBuildDependencies({...state, install() {
+    state.install();
+    fs.mkdirSync(pkg);
+    fs.writeFileSync(path.join(pkg, 'package.json'), '{}');
+  }});
+  assert.equal(prepare(), true);
+  assert.equal(prepare(), false);
+  fs.rmSync(pkg, {recursive: true});
+  assert.equal(prepare(), true);
+});

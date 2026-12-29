@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import {createRequire} from 'node:module';
 import test from 'node:test';
+import {pruneBuildCache} from './prune_build_cache.mjs';
 import {deploymentScope} from './deployment_scope.mjs';
 
 test('data and workflow changes do not rebuild pages', () => {
@@ -78,7 +79,15 @@ test('new page releases inherit the last nightly index and its status without re
     const result = spawnSync('bash', ['-euo', 'pipefail', '-c', 'previous_release="$1"; staging_dir="$2";\n' + inheritance,
       'inheritance-test', previous, staging], {encoding: 'utf8'});
     assert.equal(result.status, 0, result.stderr);
-    for (const file of files) assert.equal(fs.readFileSync(path.join(staging, file), 'utf8'), `last-night:${file}`);
+    for (const file of files) {
+      const old = path.join(previous, file);
+      const current = path.join(staging, file);
+      assert.equal(fs.statSync(current).ino, fs.statSync(old).ino);
+      fs.writeFileSync(current + '.tmp', 'refreshed');
+      fs.renameSync(current + '.tmp', current);
+      assert.equal(fs.readFileSync(old, 'utf8'), `last-night:${file}`);
+      assert.equal(fs.readFileSync(current, 'utf8'), 'refreshed');
+    }
   } finally {
     fs.rmSync(root, {recursive: true, force: true});
   }
@@ -110,5 +119,63 @@ test('manual recovery clears only Rspack cache under the deployment lock and for
     } finally {
       fs.rmSync(root, {recursive: true, force: true});
     }
+  }
+});
+
+test('cache pressure evicts only stale Rspack generations and retains the latest pair', t => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'deploy-cache-'));
+  t.after(() => fs.rmSync(root, {recursive: true, force: true}));
+  const dirs = ['mdx', 'rspack/unrecognized', ...[1, 2, 3, 4].map(n => 'rspack/' + String(n).repeat(16))];
+  for (const [i, dir] of dirs.entries()) {
+    const file = path.join(root, dir, 'storage_meta');
+    fs.mkdirSync(path.dirname(file), {recursive: true});
+    fs.writeFileSync(file, 'cache');
+    const age = new Date(Date.now() - (20 - i) * 86400000);
+    fs.utimesSync(file, age, age);
+  }
+  pruneBuildCache(root);
+  assert.ok(fs.existsSync(path.join(root, dirs[2])));
+  pruneBuildCache(root, 0);
+  for (const [i, dir] of dirs.entries()) assert.equal(fs.existsSync(path.join(root, dir)), i !== 2 && i !== 3);
+  fs.mkdirSync(path.join(root, dirs[2]));
+  pruneBuildCache(root, 0);
+  assert.ok(fs.existsSync(path.join(root, dirs[2])));
+});
+
+test('data is staged outside static and restored after interrupted deployments', t => {
+  const workflow = fs.readFileSync(new URL('../.github/workflows/deploy.yml', import.meta.url), 'utf8');
+  const setup = workflow.match(/hidden_data_dir="[^"]+"/)[0];
+  const restore = workflow.match(/restore_data_source\(\) \{[\s\S]*?\n          \}/)[0];
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'deploy-data-'));
+  t.after(() => fs.rmSync(root, {recursive: true, force: true}));
+  fs.mkdirSync(path.join(root, 'static/data'), {recursive: true});
+  fs.writeFileSync(path.join(root, 'static/data/check'), 'saved');
+  const result = spawnSync('bash', ['-euo', 'pipefail', '-c', `
+    repo_dir="$PWD"
+    ${setup}
+    ${restore}
+    mv static/data "$hidden_data_dir"
+    test -z "$(ls -A static)"
+    restore_data_source
+    mv static/data static/.data.deploy-hidden
+    restore_data_source
+  `], {cwd: root, encoding: 'utf8'});
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(fs.readFileSync(path.join(root, 'static/data/check'), 'utf8'), 'saved');
+});
+
+test('parallelism respects CPU count and the available memory before the build', () => {
+  const workflow = fs.readFileSync(new URL('../.github/workflows/deploy.yml', import.meta.url), 'utf8');
+  const configure = workflow.match(/          # Serializing the two Rspack graphs[\s\S]*?export DOCUSAURUS_SSG_WORKER_THREAD_COUNT=.*\n/)[0];
+  for (const [cpus, memory, expected] of [[8, 6500000, '6 4 true'], [8, 5000000, '4 2 true'], [1, 9000000, '1 1 false']]) {
+    const result = spawnSync('bash', ['-euo', 'pipefail', '-c', `
+      unset DOCUSAURUS_NO_PERSISTENT_CACHE
+      cpus=${cpus}
+      available_kib=${memory}
+      ${configure}
+      echo "$RAYON_NUM_THREADS $DOCUSAURUS_SSG_WORKER_THREAD_COUNT \${DOCUSAURUS_NO_PERSISTENT_CACHE:-false}"
+    `], {encoding: 'utf8'});
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(result.stdout.trim(), expected);
   }
 });

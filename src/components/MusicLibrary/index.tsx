@@ -9,15 +9,13 @@ import PlayerIcon from '@site/src/components/ItsHoverIcon/icons/player-icon';
 import XIcon from '@site/src/components/ItsHoverIcon/icons/x-icon';
 import {
   buildArtistGroups,
-  babyMusicManifestUrl,
+  loadExtensionGroups,
   buildFilterGroups,
-  playlistGroupFromManifest,
   primaryArtistOf,
   siteMusicGroups,
 } from '@site/src/components/GlobalMusicPlayer/playlist';
 import type {
   PlaylistGroup,
-  PlaylistManifestGroup,
 } from '@site/src/components/GlobalMusicPlayer/playlist';
 import {
   dispatchMusicPlayerPlay,
@@ -72,11 +70,8 @@ function MusicLibraryClient({compact = false}: MusicLibraryProps) {
 
     async function loadManifest() {
       try {
-        const response = await fetch(babyMusicManifestUrl);
-        if (!response.ok) return;
-        const manifest = (await response.json()) as PlaylistManifestGroup[];
-        if (disposed || manifest.length === 0) return;
-        setExtensionGroups(manifest.map(playlistGroupFromManifest));
+        const extension = await loadExtensionGroups();
+        if (!disposed) setExtensionGroups(extension);
       } catch {} finally { if (!disposed) setManifestLoaded(true); }
     }
 

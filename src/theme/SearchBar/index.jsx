@@ -1,10 +1,10 @@
+import {useLocation} from '@docusaurus/router';
 import React, {useEffect} from 'react';
 import OriginalSearchBar from '@easyops-cn/docusaurus-search-local/dist/client/client/theme/SearchBar';
 import {usePluginData} from '@docusaurus/useGlobalData';
 import styles from './styles.module.css';
 
 const INPUT_SELECTOR = '.navbar__search-input';
-const SEARCH_ROUTE_PREFIX = '/search';
 const SORT_CONTROL_SELECTOR = '[data-search-sort]';
 
 function getResultArticles(section) {
@@ -73,23 +73,21 @@ function createSortControl(onChange) {
 }
 
 function useSearchSorting() {
+  const {pathname} = useLocation();
   const {updatedAtByPermalink = {}} = usePluginData('home-records-plugin') || {};
 
   useEffect(() => {
-    if (typeof window === 'undefined') return undefined;
+    if (pathname.replace(/\/$/, '') !== '/search') return;
+    const wrapper = document.querySelector('.main-wrapper');
+    if (!wrapper) return;
 
     let sectionRef = null;
     let originalOrder = [];
     let mode = 'relevance';
+    let control;
 
     const install = () => {
-      if (!window.location.pathname.startsWith(SEARCH_ROUTE_PREFIX)) {
-        sectionRef = null;
-        originalOrder = [];
-        return;
-      }
-
-      const section = document.querySelector('.main-wrapper section');
+      const section = wrapper.querySelector('section');
       if (!section) return;
 
       const articles = getResultArticles(section);
@@ -104,11 +102,11 @@ function useSearchSorting() {
         originalOrder = [...articles];
       }
 
-      let control = section.parentElement?.querySelector(SORT_CONTROL_SELECTOR);
+      control = section.parentElement?.querySelector(SORT_CONTROL_SELECTOR);
       if (!control) {
         control = createSortControl((nextMode) => {
           mode = nextMode;
-          sortArticles(section, originalOrder, mode, updatedAtByPermalink);
+          sortArticles(sectionRef, originalOrder, mode, updatedAtByPermalink);
         });
         section.parentElement?.insertBefore(control, section);
       }
@@ -117,11 +115,14 @@ function useSearchSorting() {
     };
 
     const observer = new MutationObserver(install);
-    observer.observe(document.body, {childList: true, subtree: true});
+    observer.observe(wrapper, {childList: true, subtree: true});
     install();
 
-    return () => observer.disconnect();
-  }, []);
+    return () => {
+      observer.disconnect();
+      control?.remove();
+    };
+  }, [pathname, updatedAtByPermalink]);
 }
 
 export default function SearchBarWrapper(props) {

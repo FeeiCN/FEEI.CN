@@ -1,9 +1,9 @@
-import {useEffect, useRef, useState} from 'react';
+import {useEffect} from 'react';
 import type APlayerInstance from 'aplayer';
 import type {Audio, Options} from 'aplayer';
 import {siteShareImagePath, staticAssetUrl} from '@site/src/utils/staticAssets';
-import {babyMusicManifestUrl, buildAllDerivedGroups, playlistGroupFromManifest, siteMusicGroups} from './playlist';
-import type {PlaylistGroup, PlaylistManifestGroup} from './playlist';
+import {buildAllDerivedGroups, loadExtensionGroups, siteMusicGroups} from './playlist';
+import type {PlaylistGroup} from './playlist';
 import Controls from './Controls';
 import styles from './styles.module.css';
 import {
@@ -200,52 +200,43 @@ async function prepare(group: PlaylistGroup, requestedIndex?: number, autoplay =
 }
 
 export default function GlobalMusicPlayerClient() {
-  const [groups, setGroups] = useState(initialGroups);
-  const [resolved, setResolved] = useState(false);
-  const pendingPlay = useRef<MusicPlayerPlayDetail | null>(null);
-  const pendingOpen = useRef(false);
-  const manifestLoad = useRef<Promise<void> | null>(null);
-
-  const loadManifest = () => {
-    if (manifestLoad.current) return manifestLoad.current;
-    manifestLoad.current = fetch(babyMusicManifestUrl)
-      .then(async (response) => {
-        if (!response.ok) return;
-        const manifest = await response.json() as PlaylistManifestGroup[];
-        if (!Array.isArray(manifest)) return;
-        const base = [...siteMusicGroups, ...manifest.map(playlistGroupFromManifest)];
-        setGroups([...base, ...buildAllDerivedGroups(base)]);
-      })
-      .catch(() => {})
-      .finally(() => setResolved(true));
-    return manifestLoad.current;
-  };
-
   useEffect(() => {
-    const onPlay = (event: Event) => {
-      const detail = (event as CustomEvent<MusicPlayerPlayDetail>).detail;
-      if (!resolved) {
-        pendingPlay.current = detail;
-        void loadManifest();
-        return;
+    let groups: PlaylistGroup[] | undefined;
+    async function resolveGroups() {
+      if (groups) return groups;
+      try {
+        const extension = await loadExtensionGroups();
+        const base = [...siteMusicGroups, ...extension];
+        groups = [...base, ...buildAllDerivedGroups(base)];
+        return groups;
+      } catch {
+        return initialGroups;
       }
-      const group = groups.find((item) => item.id === detail?.groupId);
+    }
+
+    const onPlay = async (event: Event) => {
+      const detail = (event as CustomEvent<MusicPlayerPlayDetail>).detail;
+      const request = ++generation;
+      const available = await resolveGroups();
+      if (request !== generation) return;
+      const group = available.find(item => item.id === detail?.groupId);
       if (!group) { reportError('未找到这个歌单，请重试。'); return; }
       void prepare(group, detail.trackIndex ?? 0, true).catch(() => reportError('播放器加载失败，请重试。'));
     };
-    const onOpen = () => {
-      if (engine) { reportState(); return; }
-      if (!resolved) {
-        pendingOpen.current = true;
-        void loadManifest();
+    const onOpen = async () => {
+      if (engine) {
+        reportState();
+        if (!groups) void resolveGroups();
         return;
       }
+      const request = generation;
+      const available = await resolveGroups();
+      if (request !== generation || engine) return;
       const savedId = readStoredState().activeGroupId;
-      const savedGroup = groups.find((item) => item.id === savedId);
-      const group = savedGroup ?? groups[0];
+      const group = available.find(item => item.id === savedId) ?? available[0];
       if (group) void prepare(group).catch(() => reportError('播放器加载失败，请重试。'));
     };
-    const onClose = () => { generation++; pendingPlay.current = null; pendingOpen.current = false; engine?.pause(); persist(); reportState(); };
+    const onClose = () => { generation++; engine?.pause(); persist(); reportState(); };
     const onCommand = (event: Event) => {
       if (!engine) return;
       const command = (event as CustomEvent<MusicPlayerCommand>).detail;
@@ -272,11 +263,6 @@ export default function GlobalMusicPlayerClient() {
     window.addEventListener(musicPlayerCommandEventName, onCommand);
     window.addEventListener(musicPlayerStateRequestEventName, reportState);
     window.addEventListener('pagehide', persist);
-    if (resolved && pendingPlay.current) {
-      const detail = pendingPlay.current;
-      pendingPlay.current = null; pendingOpen.current = false;
-      onPlay(new CustomEvent(musicPlayerPlayEventName, {detail}));
-    } else if (resolved && pendingOpen.current) { pendingOpen.current = false; onOpen(); }
     reportState();
     return () => {
       window.removeEventListener(musicPlayerPlayEventName, onPlay);
@@ -286,6 +272,6 @@ export default function GlobalMusicPlayerClient() {
       window.removeEventListener(musicPlayerStateRequestEventName, reportState);
       window.removeEventListener('pagehide', persist);
     };
-  }, [groups, resolved]);
+  }, []);
   return <Controls />;
 }

@@ -1,3 +1,4 @@
+import {useLocation} from '@docusaurus/router';
 import {useCallback, useEffect, useRef, useState} from 'react';
 import type {TouchEvent} from 'react';
 import type PhotoSwipeLightbox from 'photoswipe/lightbox';
@@ -223,6 +224,7 @@ function refreshJustifiedParagraph(paragraph: HTMLElement) {
 }
 
 export default function ImageLightbox() {
+  const {pathname} = useLocation();
   const [images, setImages] = useState<LightboxImage[]>([]);
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
   const [isZoomed, setIsZoomed] = useState(false);
@@ -400,27 +402,8 @@ export default function ImageLightbox() {
       }
     }
 
-    function enhanceMarkdownImages() {
-      document.querySelectorAll<HTMLImageElement>('.markdown img').forEach(enhanceImage);
-      document.querySelectorAll<HTMLElement>('.markdown p').forEach((paragraph) => {
-        // Skip already-justified paragraphs — avoid infinite loop with MutationObserver
-        if (paragraph.dataset.justified) return;
-
-        const images = Array.from(paragraph.querySelectorAll<HTMLImageElement>(':scope > img, :scope > .markdownImageFrame > img'));
-        if (images.length > 1) {
-          paragraph.dataset.imageCount = String(images.length);
-          justifiedImages.set(paragraph, images);
-          applyJustifiedLayout(paragraph, images);
-          updateImageGroupType(paragraph);
-        }
-      });
-    }
-
-    enhanceMarkdownImages();
-
-    const observer = new MutationObserver(enhanceMarkdownImages);
-    observer.observe(document.body, {childList: true, subtree: true});
-
+    const pending = new Set<HTMLImageElement>();
+    let frameId: number | undefined;
     let resizeTimer: ReturnType<typeof setTimeout>;
     const resizeObserver = new ResizeObserver(() => {
       clearTimeout(resizeTimer);
@@ -428,8 +411,61 @@ export default function ImageLightbox() {
         document.querySelectorAll<HTMLElement>('.markdown p[data-justified]').forEach(refreshJustifiedParagraph);
       }, 150);
     });
-    const markdownEl = document.querySelector('.markdown');
-    if (markdownEl) resizeObserver.observe(markdownEl);
+
+    function flushImages() {
+      frameId = undefined;
+      const paragraphs = new Set<HTMLElement>();
+      for (const image of pending) {
+        const root = image.closest('.markdown');
+        if (!root || !image.isConnected) continue;
+        resizeObserver.observe(root);
+        enhanceImage(image);
+        const paragraph = image.closest('p');
+        if (paragraph && !paragraph.dataset.justified) paragraphs.add(paragraph);
+      }
+      pending.clear();
+      for (const paragraph of paragraphs) {
+        const images = Array.from(paragraph.querySelectorAll<HTMLImageElement>(':scope > img, :scope > .markdownImageFrame > img'));
+        if (images.length > 1) {
+          paragraph.dataset.imageCount = String(images.length);
+          justifiedImages.set(paragraph, images);
+          applyJustifiedLayout(paragraph, images);
+          updateImageGroupType(paragraph);
+        }
+      }
+    }
+
+    function queueImage(image: HTMLImageElement) {
+      if (!image.dataset.lightboxEnhanced && image.closest('.markdown')) pending.add(image);
+    }
+
+    const observer = new MutationObserver(records => {
+      for (const record of records) {
+        record.addedNodes.forEach(node => {
+          if (node instanceof HTMLImageElement) queueImage(node);
+          else if (node instanceof Element) node.querySelectorAll('img').forEach(queueImage);
+        });
+      }
+      if (pending.size && frameId === undefined) frameId = requestAnimationFrame(flushImages);
+    });
+    let wrapper: Element | null = null;
+    function bindContent() {
+      const next = document.querySelector('.main-wrapper');
+      if (wrapper === next) return;
+      observer.disconnect();
+      resizeObserver.disconnect();
+      pending.clear();
+      wrapper = next;
+      if (!wrapper) return;
+      wrapper.querySelectorAll<HTMLImageElement>('.markdown img').forEach(image => pending.add(image));
+      flushImages();
+      observer.observe(wrapper, {childList: true, subtree: true});
+    }
+
+    const layoutObserver = new MutationObserver(bindContent);
+    const site = document.getElementById('__docusaurus');
+    if (site) layoutObserver.observe(site, {childList: true});
+    bindContent();
 
     function handleClick(event: MouseEvent) {
       const target = event.target;
@@ -476,13 +512,15 @@ export default function ImageLightbox() {
     document.addEventListener('click', handleClick);
     return () => {
       observer.disconnect();
+      layoutObserver.disconnect();
+      if (frameId !== undefined) cancelAnimationFrame(frameId);
       resizeObserver.disconnect();
       clearTimeout(resizeTimer);
       document.removeEventListener('click', handleClick);
       photoSwipeRef.current?.destroy();
       photoSwipeRef.current = null;
     };
-  }, [openPhotoSwipe]);
+  }, [openPhotoSwipe, pathname]);
 
   useEffect(() => {
     if (!isOpen) {

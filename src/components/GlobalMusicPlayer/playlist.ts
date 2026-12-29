@@ -62,6 +62,23 @@ export const playlistGroupFromManifest = (group: PlaylistManifestGroup): Playlis
   })),
 });
 
+let manifestRequest: Promise<PlaylistGroup[]> | undefined;
+
+export function loadExtensionGroups(): Promise<PlaylistGroup[]> {
+  manifestRequest ??= fetch(babyMusicManifestUrl)
+    .then(async response => {
+      if (!response.ok) throw new Error(`歌单请求失败（${response.status}）`);
+      const manifest: PlaylistManifestGroup[] = await response.json();
+      if (!Array.isArray(manifest) || !manifest.length) throw new Error('歌单数据无效');
+      return manifest.map(playlistGroupFromManifest);
+    })
+    .catch(error => {
+      manifestRequest = undefined;
+      throw error;
+    });
+  return manifestRequest;
+}
+
 const favoriteTracks: Audio[] = [
   // 我喜欢的音乐
   localTrack('我是真的爱上你', '王杰', '我是真的爱上你-王杰.mp3'),

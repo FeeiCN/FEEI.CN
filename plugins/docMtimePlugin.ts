@@ -102,8 +102,9 @@ function getGitMetadata(siteDir: string): Map<string, GitMetadata> {
       }
     }
     flushCommit();
-  } catch {
-    // Missing git history means an unknown update time, not the checkout time.
+  } catch (error) {
+    const {code, status} = error as NodeJS.ErrnoException & {status?: number};
+    console.warn(`[doc-mtime-plugin] git log 读取失败（${code ?? status ?? '未知错误'}），文章更新时间、修订次数和首页近期更新将缺失。`);
   }
 
   return metadata;

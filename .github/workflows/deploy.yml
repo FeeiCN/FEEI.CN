@@ -99,7 +99,7 @@ jobs:
        (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' &&
         github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.head_repository.full_name == github.repository))
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 35
     steps:
       - name: Checkout delivery formatter
         uses: actions/checkout@v6
@@ -299,9 +299,10 @@ jobs:
           group_start "Build Docusaurus"
           cpus="$(nproc)"
           available_kib="$(awk '/^MemAvailable:/ {print $2}' /proc/meminfo)"
-          # Serializing the two Rspack graphs competes with rendering on the 8 GiB host.
-          if [ "${available_kib:-0}" -lt 8388608 ]; then
-            export DOCUSAURUS_NO_PERSISTENT_CACHE=true
+          # Keep the original uncached build for hosts with little free memory.
+          split_build=true
+          if [ "${available_kib:-0}" -lt 5632000 ]; then
+            split_build=false
           fi
           rayon_limit=6
           ssg_limit=4
@@ -311,7 +312,7 @@ jobs:
           fi
           export RAYON_NUM_THREADS=$((cpus < rayon_limit ? cpus : rayon_limit))
           export DOCUSAURUS_SSG_WORKER_THREAD_COUNT=$((cpus < ssg_limit ? cpus : ssg_limit))
-          echo "[build-resources] CPUs=$cpus available_kib=$available_kib no_persistent_cache=${DOCUSAURUS_NO_PERSISTENT_CACHE:-false}"
+          echo "[build-resources] CPUs=$cpus available_kib=$available_kib split_build=$split_build"
           echo "[build-resources] RAYON_NUM_THREADS=$RAYON_NUM_THREADS"
           echo "[build-resources] DOCUSAURUS_SSG_WORKER_THREAD_COUNT=$DOCUSAURUS_SSG_WORKER_THREAD_COUNT"
           free -h || true
@@ -323,20 +324,25 @@ jobs:
           fi
           export FEEI_SSG_STATE="$build_cache/ssg-state.json"
           export FEEI_SSG_PREVIOUS="$previous_release"
-          build_timeout_seconds=900
           run_build() {
             local build_status
-            setsid timeout --signal=TERM --kill-after=30s "$build_timeout_seconds" \
-              env CI_STRICT=true COMPLIANCE_ONTOLOGY_DATA_DIR="$hidden_data_dir/compliance" DOCUSAURUS_PERF_LOGGER=true NODE_OPTIONS="--require=./scripts/incremental_ssg.cjs" /usr/bin/time -v npm run build -- --out-dir "$staging_dir" &
+            setsid timeout --signal=TERM --kill-after=30s 900 \
+              env CI_STRICT=true COMPLIANCE_ONTOLOGY_DATA_DIR="$hidden_data_dir/compliance" DOCUSAURUS_PERF_LOGGER=true /usr/bin/time -v "$@" &
             active_build_pid=$!
             if wait "$active_build_pid"; then build_status=0; else build_status=$?; fi
             active_build_pid=""
             return "$build_status"
           }
-          if ! run_build; then
-            build_resource_snapshot after
-            echo "Build failed"
-            exit 1
+          if [ "$split_build" = true ] && run_build bash scripts/split_build.sh "$staging_dir"; then
+            echo "[split-build] complete"
+          else
+            echo "[split-build] using uncached build"
+            rm -rf -- "$staging_dir"
+            if ! run_build env DOCUSAURUS_NO_PERSISTENT_CACHE=true RESET_RSPACK_CACHE=true NODE_OPTIONS="--require=./scripts/incremental_ssg.cjs" npm run build -- --out-dir "$staging_dir"; then
+              build_resource_snapshot after
+              echo "Build failed"
+              exit 1
+            fi
           fi
           build_resource_snapshot after
           test -s "$staging_dir/index.html"

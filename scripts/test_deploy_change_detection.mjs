@@ -17,7 +17,7 @@ test('index generation changes rebuild only search; client loaders rebuild pages
   for (const file of ['scripts/build_search_index.mjs', 'scripts/search_index_storage.mjs', 'config/search-zh-dict.txt']) {
     assert.deepEqual(deploymentScope([file]), {pages: false, search: true, data: false});
   }
-  for (const file of ['docs/测试.md', 'src/theme/TOC/index.tsx', 'static/data-backup/day.json', 'scripts/search_worker_loader.cjs', 'scripts/incremental_ssg.cjs', 'scripts/markdown_dependencies_loader.cjs', 'plugins/fastSearchPlugin.ts', 'package-lock.json']) {
+  for (const file of ['docs/测试.md', 'src/theme/TOC/index.tsx', 'static/data-backup/day.json', 'scripts/search_worker_loader.cjs', 'scripts/incremental_ssg.cjs', 'scripts/split_build.sh', 'scripts/split_compiler.cjs', 'scripts/markdown_dependencies_loader.cjs', 'plugins/fastSearchPlugin.ts', 'package-lock.json']) {
     assert.equal(deploymentScope([file]).pages, true, file);
   }
 });
@@ -41,7 +41,7 @@ test('Actions checks avoid building or transferring pages; server owns the stric
   assert.equal(deploy.on.push, undefined);
   const publishing = deploy.jobs.deploy.steps.map((step) => step.run || '').join('\n');
   assert.doesNotMatch(publishing, /scp |download-artifact|site_artifact/);
-  assert.match(publishing, /env CI_STRICT=true .*npm run build -- --out-dir/);
+  assert.match(publishing, /env CI_STRICT=true .*DOCUSAURUS_PERF_LOGGER=true/);
   assert.ok(publishing.indexOf('run_build') < publishing.indexOf('group_start "Publish release"'));
   assert.match(publishing, /mv -Tf "\$next_current_link" "\$current_link"/);
 });
@@ -166,16 +166,56 @@ test('data is staged outside static and restored after interrupted deployments',
 
 test('parallelism respects CPU count and the available memory before the build', () => {
   const workflow = fs.readFileSync(new URL('../.github/workflows/deploy.yml', import.meta.url), 'utf8');
-  const configure = workflow.match(/          # Serializing the two Rspack graphs[\s\S]*?export DOCUSAURUS_SSG_WORKER_THREAD_COUNT=.*\n/)[0];
-  for (const [cpus, memory, expected] of [[8, 6500000, '6 4 true'], [8, 5000000, '4 2 true'], [1, 9000000, '1 1 false']]) {
+  const configure = workflow.match(/          split_build=true[\s\S]*?export DOCUSAURUS_SSG_WORKER_THREAD_COUNT=.*\n/)[0];
+  for (const [cpus, memory, expected] of [[8, 6500000, '6 4 true'], [8, 5000000, '4 2 false'], [1, 9000000, '1 1 true']]) {
     const result = spawnSync('bash', ['-euo', 'pipefail', '-c', `
       unset DOCUSAURUS_NO_PERSISTENT_CACHE
       cpus=${cpus}
       available_kib=${memory}
       ${configure}
-      echo "$RAYON_NUM_THREADS $DOCUSAURUS_SSG_WORKER_THREAD_COUNT \${DOCUSAURUS_NO_PERSISTENT_CACHE:-false}"
+      echo "$RAYON_NUM_THREADS $DOCUSAURUS_SSG_WORKER_THREAD_COUNT $split_build"
     `], {encoding: 'utf8'});
     assert.equal(result.status, 0, result.stderr);
     assert.equal(result.stdout.trim(), expected);
+  }
+});
+
+test('split build selects exactly one persistent compiler and rejects unexpected configs', () => {
+  const {selectCompiler} = createRequire(import.meta.url)('./split_compiler.cjs');
+  const configs = ['client', 'server'].map(name => ({name, cache: true, experiments: {cache: {type: 'persistent'}}}));
+  for (const config of configs) assert.equal(selectCompiler(configs, config.name), config);
+  assert.throws(() => selectCompiler(configs.slice(1), 'server'), /compiler list/);
+  configs[0].cache = false;
+  assert.throws(() => selectCompiler(configs, 'client'), /persistent/);
+});
+
+test('failed split builds retry in a clean staging directory and block publication on double failure', t => {
+  const workflow = fs.readFileSync(new URL('../.github/workflows/deploy.yml', import.meta.url), 'utf8');
+  const branch = workflow.match(/          if \[ "\$split_build" = true \] && run_build[\s\S]*?\n          fi\n/)[0];
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'feei-retry-'));
+  t.after(() => fs.rmSync(root, {recursive: true, force: true}));
+  for (const [split, first, second, calls, status] of [
+    [true, 0, 1, 'split', 0], [true, 1, 0, 'split fallback', 0],
+    [true, 1, 1, 'split fallback', 1], [false, 1, 0, 'fallback', 0],
+  ]) {
+    const result = spawnSync('bash', ['-euo', 'pipefail', '-c', `
+      staging_dir="$PWD/test.tmp"
+      split_build=${split}
+      build_resource_snapshot() { :; }
+      run_build() {
+        if [ "$1" = bash ]; then
+          echo split >&2
+          mkdir -p "$staging_dir"
+          return ${first}
+        fi
+        [ ! -e "$staging_dir" ] || exit 12
+        [[ "$*" == *DOCUSAURUS_NO_PERSISTENT_CACHE=true*RESET_RSPACK_CACHE=true* ]] || exit 13
+        echo fallback >&2
+        return ${second}
+      }
+      ${branch}
+    `], {cwd: root, encoding: 'utf8'});
+    assert.equal(result.status, status);
+    assert.equal(result.stderr.trim().split('\n').join(' '), calls);
   }
 });

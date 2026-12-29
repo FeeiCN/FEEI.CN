@@ -16,6 +16,9 @@ export default function pagePerformancePlugin(): Plugin {
         for (const file of ['link_intent_loader.cjs', 'search_worker_loader.cjs', 'markdown_dependencies_loader.cjs']) {
           hash.update(readFileSync(path.resolve(__dirname, '../scripts', file)));
         }
+        if (process.env.FEEI_SPLIT_BUILD === 'true') {
+          hash.update(readFileSync(path.resolve(__dirname, '../scripts/split_compiler.cjs')));
+        }
         hash.update(JSON.stringify(collectReferencePages()));
         cache.version += '-' + hash.digest('hex').slice(0, 12);
       }

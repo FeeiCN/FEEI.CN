@@ -26,22 +26,35 @@
   opacity: 0 !important;
 }
 
-/* Horizontal indicator (navbar): bottom edge, 2px tall */
+/* Keep the active underline close to the label, clear of reading progress. */
 .sliding-line-indicator[data-axis='x'] {
-  bottom: 0;
+  bottom: 0.5rem;
   left: 0;
   height: 2px;
   width: 2rem;
-  background: rgba(17, 24, 39, 0.35);
+  background: transparent;
 }
 
-[data-theme='dark'] .sliding-line-indicator {
+.sliding-line-indicator[data-axis='x']::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 1.5rem;
+  margin-inline: auto;
+  border-radius: inherit;
+  background: var(--ifm-font-color-base);
+}
+
+[data-theme='dark'] .sliding-line-indicator[data-axis='y'] {
   background: #fff;
 }
 
-/* The animated navbar indicator replaces the static underline when ready. */
-.navbar__items:has(> #sliding-line-navbar) .navbar__link--active {
-  box-shadow: none;
+/* Match the sliding marker before hydration. */
+.navbar__items:not(:has(> #sliding-line-navbar)) .navbar__link--active {
+  background-image: linear-gradient(currentColor, currentColor);
+  background-position: center bottom 0.5rem;
+  background-size: 1.5rem 2px;
+  background-repeat: no-repeat;
 }
 
 @media (prefers-reduced-motion: reduce) {

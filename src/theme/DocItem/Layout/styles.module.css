@@ -169,14 +169,13 @@
 
 @supports (animation-timeline: scroll(root)) {
   @media screen and (prefers-reduced-motion: no-preference) {
-    .content:has(:global(.theme-doc-markdown) > h2 ~ h2)::before {
+    body:has(.content :global(.theme-doc-markdown) > h2 ~ h2) :global(.navbar)::after {
       content: '';
-      position: fixed;
-      inset: var(--ifm-navbar-height) 0 auto;
-      height: 2px;
-      z-index: calc(var(--ifm-z-index-fixed) - 1);
+      position: absolute;
+      inset: auto 0 -1px;
+      height: 1px;
       background: var(--ifm-font-color-base);
-      opacity: 0.55;
+      opacity: 0.45;
       pointer-events: none;
       transform: scaleX(0);
       transform-origin: left;

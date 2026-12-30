@@ -11,10 +11,23 @@ on:
         description: 清理 Rspack 构建缓存后重新构建
         type: boolean
         default: false
-  workflow_run:
-    workflows: ['网站严格检查']
-    types: [completed]
-    branches: [main]
+  workflow_call:
+    inputs:
+      checked_sha:
+        type: string
+        required: true
+      checked_base:
+        type: string
+        default: ''
+    secrets:
+      SERVER_HOST:
+        required: true
+      SERVER_PORT:
+        required: true
+      SERVER_USER:
+        required: true
+      SERVER_SSH_KEY:
+        required: true
 
 concurrency:
   group: ${{ inputs.inspect_only && 'deploy-inspection' || 'deploy' }}
@@ -23,7 +36,6 @@ concurrency:
 
 permissions:
   contents: read
-  actions: read
 
 env:
   REPO_DIR: /data/wufeifei.com
@@ -94,16 +106,19 @@ jobs:
 
   deploy:
     if: >-
-      !inputs.inspect_only &&
-      ((github.event_name == 'workflow_dispatch' && github.actor == github.repository_owner && github.ref == 'refs/heads/main') ||
-       (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' &&
-        github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.head_repository.full_name == github.repository))
+      !inputs.inspect_only && github.ref == 'refs/heads/main' &&
+      ((github.event_name == 'workflow_dispatch' && github.actor == github.repository_owner) ||
+       (inputs.checked_sha == github.sha && github.event_name != 'pull_request'))
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:
       - name: Checkout delivery formatter
         uses: actions/checkout@v6
         with:
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /.github/actions/workflow-status/
+            /scripts/workflow_delivery.py
           persist-credentials: false
 
       - name: 开始任务状态
@@ -125,11 +140,16 @@ jobs:
         with:
           phase: running
       - name: Deploy on server
+        env:
+          EXPECTED_SHA: ${{ inputs.checked_sha }}
+          CHECKED_BASE: ${{ inputs.checked_base }}
         run: |
+          [[ -z "$EXPECTED_SHA" || "$EXPECTED_SHA" =~ ^[0-9a-f]{40}$ ]]
+          [[ -z "$CHECKED_BASE" || "$CHECKED_BASE" =~ ^[0-9a-f]{40}$ ]]
           ssh -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 -o ServerAliveCountMax=3 \
             -i ~/.ssh/deploy_key -p ${{ secrets.SERVER_PORT }} \
             ${{ secrets.SERVER_USER }}@${{ secrets.SERVER_HOST }} \
-            "REPO_DIR='${{ env.REPO_DIR }}' SITE_ROOT='${{ env.SITE_ROOT }}' MEDIA_ROOT='${{ env.MEDIA_ROOT }}' MUSIC_ROOT='${{ env.MUSIC_ROOT }}' DATA_ROOT='${{ env.DATA_ROOT }}' RESET_RSPACK_CACHE='${{ inputs.reset_rspack_cache || false }}' bash -se" <<'EOF'
+            "EXPECTED_SHA='$EXPECTED_SHA' CHECKED_BASE='$CHECKED_BASE' REPO_DIR='${{ env.REPO_DIR }}' SITE_ROOT='${{ env.SITE_ROOT }}' MEDIA_ROOT='${{ env.MEDIA_ROOT }}' MUSIC_ROOT='${{ env.MUSIC_ROOT }}' DATA_ROOT='${{ env.DATA_ROOT }}' RESET_RSPACK_CACHE='${{ inputs.reset_rspack_cache || false }}' bash -se" <<'EOF'
           set -euo pipefail
 
           timer_start=0
@@ -191,8 +211,8 @@ jobs:
           old_head="$(git rev-parse HEAD)"
           pull_ok=false
           for pull_attempt in 1 2 3 4 5; do
-            echo "git pull attempt $pull_attempt of 5"
-            if git pull origin main; then
+            echo "git fetch attempt $pull_attempt of 5"
+            if git fetch origin main; then
               pull_ok=true
               break
             fi
@@ -200,7 +220,13 @@ jobs:
               sleep $((pull_attempt * 10))
             fi
           done
-          [ "$pull_ok" = true ] || { echo "ERROR: git pull failed after 5 attempts"; exit 1; }
+          [ "$pull_ok" = true ] || { echo "ERROR: git fetch failed after 5 attempts"; exit 1; }
+          if [ -n "$EXPECTED_SHA" ] && [ "$(git rev-parse FETCH_HEAD)" != "$EXPECTED_SHA" ]; then
+            echo "Superseded check. Waiting for the latest main check."
+            exit 0
+          fi
+          git merge --ff-only FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$(git rev-parse FETCH_HEAD)"
           new_head="$(git rev-parse HEAD)"
           deployed_head=""
           previous_release=""
@@ -216,17 +242,32 @@ jobs:
           group_end "Prepare repository"
 
           group_start "Check docs quality"
-          npm run check:docs -- --base="$quality_base"
+          if [ "$new_head" = "$EXPECTED_SHA" ] && [ "$deployed_head" = "$CHECKED_BASE" ] &&
+             [ -n "$CHECKED_BASE" ] && git diff --quiet HEAD -- docs &&
+             [ -z "$(git ls-files --others --exclude-standard -- docs)" ]; then
+            echo "Reusing document check for the exact published base and checked commit."
+          else
+            npm run check:docs -- --base="$quality_base"
+          fi
           group_end "Check docs quality"
 
           group_start "Prepare shared assets"
           rm -rf static/media static/music
           mkdir -p "$data_root"
-          # Weather is generated data: keep its authoritative cache in the
-          # persistent shared data root instead of the Git working tree.
-          node scripts/build_weather_cache.mjs "$data_root/weather"
-          python3 scripts/sleep_score_storage.py seed --root "$data_root/sleep-score" --legacy-root static/data/sleep-score
-          rsync -a --delete --exclude 'weather/' --exclude 'health/' --exclude 'sleep-score/' static/data/ "$data_root/"
+          sync_file="$site_root/.shared-data-head"
+          sync_base="$(cat "$sync_file" 2>/dev/null || true)"
+          if [ -z "$EXPECTED_SHA" ] || [ ! -s "$data_root/weather/days.json" ] ||
+             [ ! -d "$data_root/sleep-score" ] || [ ! -s "$sync_file" ] ||
+             ! git diff --quiet "$sync_base" "$new_head" -- static/data scripts/build_weather_cache.mjs scripts/sleep_score_storage.py src/utils/locationResolver.ts 'docs/05-吴飞飞/02-年度总结' ||
+             [ -n "$(find "$sync_file" -mmin +1440 -print)" ]; then
+            node scripts/build_weather_cache.mjs "$data_root/weather"
+            python3 scripts/sleep_score_storage.py seed --root "$data_root/sleep-score" --legacy-root static/data/sleep-score
+            rsync -a --delete --exclude 'weather/' --exclude 'health/' --exclude 'sleep-score/' static/data/ "$data_root/"
+            printf '%s\n' "$new_head" > "$sync_file.tmp"
+            mv -f "$sync_file.tmp" "$sync_file"
+          else
+            echo "Shared data unchanged."
+          fi
           group_end "Prepare shared assets"
 
           scope="$(node scripts/deployment_scope.mjs "$deployed_head" "$new_head")"
@@ -250,7 +291,6 @@ jobs:
           node scripts/prune_build_cache.mjs "$build_cache"
           mkdir -p "$releases_dir"
           find "$releases_dir" -mindepth 1 -maxdepth 1 -type d -name '*.tmp' -exec rm -rf {} +
-          ls -1dt "$releases_dir"/* 2>/dev/null | tail -n +$((releases_to_keep + 1)) | xargs -r rm -rf
           group_end "Clean build cache and stale releases"
 
           group_start "Type check"

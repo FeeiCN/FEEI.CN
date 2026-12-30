@@ -120,6 +120,12 @@ export default function docMtimePlugin(context: LoadContext): Plugin {
     async loadContent() {
       if (!fs.existsSync(docsDir)) return {};
 
+      const cache = process.env.FEEI_BUILD_METADATA &&
+        path.join(process.env.FEEI_BUILD_METADATA, 'doc-mtime.json');
+      if (cache && fs.existsSync(cache)) {
+        console.log('[split-build] reuse document revisions');
+        return JSON.parse(fs.readFileSync(cache, 'utf8')) as DocMetadataMap;
+      }
       const metadata: DocMetadataMap = {};
       const docFiles = collectDocFiles(docsDir);
       const gitMetadata = getGitMetadata(siteDir);
@@ -136,6 +142,7 @@ export default function docMtimePlugin(context: LoadContext): Plugin {
         };
       }
 
+      if (cache) fs.writeFileSync(cache, JSON.stringify(metadata));
       return metadata;
     },
 

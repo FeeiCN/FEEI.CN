@@ -35,9 +35,14 @@ test('Actions checks avoid building or transferring pages; server owns the stric
   const deploy = yaml.load(fs.readFileSync(new URL('../.github/workflows/deploy.yml', import.meta.url), 'utf8'));
   const checks = check.jobs.check.steps.map((step) => step.run || '').join('\n');
   assert.doesNotMatch(checks, /npm run build|docusaurus build|site_artifact/);
-  assert.match(checks, /npm run check:docs/);
+  assert.match(checks, /check_docs_quality_gate.mjs --changed/);
   assert.match(checks, /npm run typecheck/);
-  assert.deepEqual(deploy.on.workflow_run.workflows, ['网站严格检查']);
+  assert.equal(deploy.on.workflow_run, undefined);
+  assert.ok(deploy.on.workflow_call.inputs.checked_sha.required);
+  assert.equal(check.jobs.publish.needs, 'check');
+  assert.equal(check.jobs.publish.uses, './.github/workflows/deploy.yml');
+  assert.match(check.jobs.publish.if, /event_name != 'pull_request'/);
+  assert.equal(check.jobs.check.secrets, undefined);
   assert.equal(deploy.on.push, undefined);
   const publishing = deploy.jobs.deploy.steps.map((step) => step.run || '').join('\n');
   assert.doesNotMatch(publishing, /scp |download-artifact|site_artifact/);
@@ -218,4 +223,44 @@ test('failed split builds retry in a clean staging directory and block publicati
     assert.equal(result.status, status);
     assert.equal(result.stderr.trim().split('\n').join(' '), calls);
   }
+});
+
+test('light checks require a known base and exclude renamed code, MDX and mixed pushes', t => {
+  const yaml = createRequire(import.meta.url)('js-yaml');
+  const check = yaml.load(fs.readFileSync(new URL('../.github/workflows/check.yml', import.meta.url), 'utf8'));
+  const steps = check.jobs.check.steps;
+  const scope = steps.find(step => step.id === 'scope');
+  assert.equal(scope.if, "github.event_name == 'push'");
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'feei-scope-'));
+  t.after(() => fs.rmSync(root, {recursive: true, force: true}));
+  const result = spawnSync('bash', ['-eu', '-c', `
+    git init -q
+    git config user.name Test
+    git config user.email test@example.org
+    mkdir -p docs/a static/data
+    echo x > code.ts
+    git add . && git commit -qm base
+    BASE=$(git rev-parse HEAD)
+    GITHUB_OUTPUT="$PWD/.git/check"
+    identify() {
+      git add -A && git commit -qm update
+      ${scope.run}
+      grep -q '^light=true$' "$GITHUB_OUTPUT" && echo light || echo full
+      : > "$GITHUB_OUTPUT"
+      BASE=$(git rev-parse HEAD)
+    }
+    echo body > docs/a/正文.md
+    identify
+    echo '{}' > static/data/a.json
+    identify
+    mv code.ts docs/moved.md
+    identify
+    echo component > docs/page.mdx
+    identify
+    echo mixed > docs/mixed.md
+    echo x > code.ts
+    identify
+  `], {cwd: root, encoding: 'utf8'});
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(result.stdout.trim(), 'light\nlight\nfull\nfull\nfull');
 });

@@ -17,12 +17,13 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: site-check-${{ github.ref }}-${{ github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_repository.full_name == github.repository) }}
-  cancel-in-progress: true
-
 jobs:
   check:
+    concurrency:
+      group: site-check-${{ github.ref }}-${{ github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_repository.full_name == github.repository) }}
+      cancel-in-progress: true
+    outputs:
+      checked_base: ${{ steps.scope.outputs.checked_base }}
     if: github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_repository.full_name == github.repository)
     runs-on: ubuntu-latest
 
@@ -30,9 +31,37 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v6
         with:
+          fetch-depth: ${{ github.event_name == 'pull_request' && '0' || '2' }}
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Check comparison base
+        id: history
+        if: github.event_name == 'push'
+        env:
+          BASE: ${{ github.event.before }}
+        run: |
+          if ! git merge-base --is-ancestor "$BASE" HEAD 2>/dev/null; then
+            echo "deepen=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Fetch missing comparison history
+        if: steps.history.outputs.deepen == 'true'
+        uses: actions/checkout@v6
+        with:
           fetch-depth: 0
           ref: ${{ github.sha }}
           persist-credentials: false
+      - name: Identify content-only pushes
+        id: scope
+        if: github.event_name == 'push'
+        env:
+          BASE: ${{ github.event.before }}
+        run: |
+          git merge-base --is-ancestor "$BASE" HEAD
+          echo "checked_base=$BASE" >> "$GITHUB_OUTPUT"
+          if git diff --quiet --no-renames "$BASE" HEAD -- . ':(exclude,glob)docs/**/*.md' ':(exclude)static/data/'; then
+            echo "light=true" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: 开始任务状态
         uses: ./.github/actions/workflow-status
@@ -41,6 +70,7 @@ jobs:
           phase: preparing
           task: ${{ github.job }}
       - name: Setup Node.js
+        if: steps.scope.outputs.light != 'true'
         id: node
         uses: actions/setup-node@v5
         with:
@@ -64,13 +94,14 @@ jobs:
 
       - name: Restore installed dependencies
         id: modules
-        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        if: steps.scope.outputs.light != 'true' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         uses: actions/cache@v4
         with:
           path: node_modules
           key: site-check-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.node.outputs.node-version }}-${{ hashFiles('package-lock.json', 'package.json', '.npmrc') }}
 
       - name: Install dependencies
+        if: steps.scope.outputs.light != 'true'
         env:
           CACHE_HIT: ${{ steps.modules.outputs.cache-hit }}
         run: |
@@ -88,11 +119,13 @@ jobs:
           if [ -z "$DOCS_BASE" ]; then
             DOCS_BASE="$(git rev-parse origin/main)"
           fi
-          npm run check:docs -- --base="$DOCS_BASE"
+          node scripts/check_docs_quality_gate.mjs --changed --base="$DOCS_BASE"
 
       - name: Verify shared workflow status
+        if: steps.scope.outputs.light != 'true'
         run: node --test scripts/test_workflow_status.mjs
       - name: Verify server deployment rules
+        if: steps.scope.outputs.light != 'true'
         run: node --test scripts/test_deploy_change_detection.mjs scripts/test_build_dependencies.mjs scripts/test_incremental_ssg.mjs
       - name: 更新阶段：验证结果
         uses: ./.github/actions/workflow-status
@@ -100,6 +133,7 @@ jobs:
         with:
           phase: verifying
       - name: Type check
+        if: steps.scope.outputs.light != 'true'
         run: npm run typecheck
 
       - name: 完成任务状态
@@ -119,3 +153,17 @@ jobs:
           path: ${{ runner.temp }}/workflow-status/${{ github.run_id }}-${{ github.run_attempt }}/${{ github.job }}-${{ env.WORKFLOW_STATUS_TASK }}.json
           if-no-files-found: ignore
           retention-days: 30
+
+
+  publish:
+    needs: check
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    uses: ./.github/workflows/deploy.yml
+    with:
+      checked_sha: ${{ github.sha }}
+      checked_base: ${{ needs.check.outputs.checked_base }}
+    secrets:
+      SERVER_HOST: ${{ secrets.SERVER_HOST }}
+      SERVER_PORT: ${{ secrets.SERVER_PORT }}
+      SERVER_USER: ${{ secrets.SERVER_USER }}
+      SERVER_SSH_KEY: ${{ secrets.SERVER_SSH_KEY }}

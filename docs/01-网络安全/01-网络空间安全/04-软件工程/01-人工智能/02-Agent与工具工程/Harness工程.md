@@ -84,6 +84,8 @@ parent/
 
 ## Work Object：不要每次从多个工具重建上下文
 
+一项修复先通过测试，随后又改了两行代码。任务卡上原来的绿色标记，对应的是哪一次改动？
+
 当 Agent 同时依赖聊天、代码仓库、CI、Review、工单和文档时，最大的上下文损耗往往发生在系统接缝。Block 的 Buzz 尝试把消息、Patch、Review、Workflow Step 和 Approval 统一记录为事件，并让人和 Agent 都围绕同一工作空间参与。([Jack Dorsey](https://x.com/jack/status/2080056638820450400))
 
 Harness 可以借用其中更一般的思想：**不要把“连接更多工具”本身当成上下文工程，先定义一个稳定的 Work Object。**

@@ -54,6 +54,8 @@ description: 用指令与参考回答继续训练 GPT，理解提示格式、填
 
 ## 参考回答从哪里来
 
+假设指令是“把通知改写成一句话，保留截止日期”。一条参考回答语言通顺，却删掉了日期。用它训练，模型会收到什么信号？
+
 预训练时，原始文章自身就提供了下一个 token 的目标；做指令微调时，仅有“请改写这句话”并不能自动告诉程序什么回答合适，所以需要准备带参考回答的数据。
 
 仓库的[指令数据](https://github.com/rasbt/LLMs-from-scratch/blob/f49cad747931fe6af0a7d2802cd480d1c1a0ec8e/ch07/01_main-chapter-code/instruction-data.json)中，每条样本包含：

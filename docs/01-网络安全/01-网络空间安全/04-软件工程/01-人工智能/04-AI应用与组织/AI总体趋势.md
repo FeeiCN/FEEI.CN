@@ -6,7 +6,7 @@ description: 从 Chat、Tool、Vibe Coding 到 Agent，理解 AI 能力、成本
 
 # AI 总体趋势
 
-AI 的主线变化可以概括为：
+把模型技术、交互方式和工程实践放在一起，可以画出下面这条阅读路线。它按用户能把哪些工作交给系统来组织，各阶段在时间上有重叠。
 
 **深度学习 → Transformer → Chat → Tool → Vibe → Agent**。
 

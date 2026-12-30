@@ -192,4 +192,4 @@ jobs:
 
 该漏洞在由[GitHub安全实验室发布](https://securitylab.github.com/research/github-actions-preventing-pwn-requests/)，并作为通用风险，有兴趣可以看看几个实际的案例详情[GHSL-2021-033](https://securitylab.github.com/advisories/GHSL-2021-033-game-ci-workflows/)、[GHSL-2020-364](https://securitylab.github.com/advisories/GHSL-2020-364-apache-incubator-superset-workflow/)、[GHSL-2021-005](https://securitylab.github.com/advisories/GHSL-2021-005-openrefine-workflows/)、[GHSL-2021-003](https://securitylab.github.com/advisories/GHSL-2021-003-alisw-workflows/)。
 
-代码评审时，先把需要人工判断的业务条件写清楚。例如，外部贡献可以触发普通检查，能否发布制品则取决于独立的发布授权。让仓库维护者预先设定权限边界，新项目可以沿用同一套默认规则。
+代码评审时，先把需要人工判断的业务条件写清楚。例如，外部贡献可以触发普通检查，能否发布制品则取决于独立的发布授权。让仓库维护者预先设定权限边界，新项目可以沿用同一套默认规则。审批完成后如果提交内容发生变化，应明确哪些检查需要重新执行，哪些批准已不再适用于当前版本。

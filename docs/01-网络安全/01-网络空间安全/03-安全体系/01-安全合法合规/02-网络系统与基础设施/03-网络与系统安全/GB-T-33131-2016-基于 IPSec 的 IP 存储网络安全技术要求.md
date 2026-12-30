@@ -10,4 +10,6 @@ standard_source: true
 
 [返回主题目录](./index.md) · [官方来源](https://openstd.samr.gov.cn/bzgk/std/newGbInfo?hcno=8192B4EA5D1D7F6CAB67E2A634BBC742)
 
+> **阅读提示**　同一份存储网络图里同时出现 iSCSI 和 FCIP，审查材料该怎样拆分？
+
 <!-- @include ./原文/_GB-T-33131-2016-原文转写.md -->

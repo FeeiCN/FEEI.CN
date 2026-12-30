@@ -6,7 +6,7 @@ icon: home-icon
 
 
 
-By using home broadband public IP, configuring port forwarding and DDNS, you can achieve accessing and controlling your home computer from anywhere. This includes accessing NAS, databases service, and smoothly controlling your home computer to access pictures, files, and use various software.
+远程操作家里的 Mac，先在家中局域网验证屏幕共享，再通过受信任的专用网络从外部接入。只给需要的账号开放共享，不把屏幕共享、数据库或 NAS 管理端口直接映射到公网。下文的公网地址和 DDNS 记录用于解释网络环境，远程桌面不必照做。
 
 <!-- truncate -->
 

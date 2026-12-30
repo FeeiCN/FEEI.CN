@@ -37,12 +37,6 @@ qemu-img convert -O vmdk Windows11_InsiderPreview_Client_ARM64_en-us_27718.VHDX 
 ![](/media/install-windows-on-macos/image-5.png)
 ![](/media/install-windows-on-macos/image-6.png)
 
-## Active Windows 11
+## Activate Windows 11
 
-Activate Windows11 using[Microsoft-Activation-Scripts](https://github.com/massgravel/Microsoft-Activation-Scripts)script.
-
-```bash
-irm https://massgrave.dev/get | iex
-```
-
-![](/media/install-windows-on-macos/image-7.jpg)
+Open **Settings → System → Activation** in the guest. Check the installed edition and use a matching digital license or product key. Follow [Microsoft’s activation guide](https://support.microsoft.com/en-us/windows/activation/activate-windows) if the status still shows that Windows is inactive.

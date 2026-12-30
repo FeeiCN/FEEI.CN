@@ -10,4 +10,6 @@ standard_source: true
 
 [返回主题目录](./index.md) · [官方来源](https://openstd.samr.gov.cn/bzgk/std/newGbInfo?hcno=4ADDF54B813937DFF8AD734BE21D0A57)
 
+> **阅读提示**　分支机构的 VPN 已经连通，是否意味着获准使用的业务都能正常访问？
+
 <!-- @include ./原文/_GB-T-32922-2023-原文转写.md -->

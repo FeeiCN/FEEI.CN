@@ -20,7 +20,9 @@ Download the [Windows 11 Arm64 ISO from Microsoft](https://www.microsoft.com/en-
 
 [https://support.broadcom.com/group/ecx/productdownloads?subfamily=VMware%20Fusion](https://support.broadcom.com/group/ecx/productdownloads?subfamily=VMware%20Fusion)
 
-### Change extension .VHDX TO .VMDK
+### Convert an existing VHDX disk to VMDK
+
+This optional example uses an older Insider Preview disk. Conversion writes a separate virtual disk. Renaming the file does not change its format. Keep the source disk until the new VM boots and you have checked your files.
 
 ```bash
 brew install qemu
@@ -29,6 +31,8 @@ qemu-img convert -O vmdk Windows11_InsiderPreview_Client_ARM64_en-us_27718.VHDX 
 ```
 
 ## Install Windows on VMware Fusion
+
+For an ISO, create a new VM and select the image as installation media. For a converted VMDK, attach the existing virtual disk instead. After setup, restart the VM and check that it boots from its virtual disk without returning to the installer.
 
 ![](/media/install-windows-on-macos/image-1.png)
 ![](/media/install-windows-on-macos/image-2.png)

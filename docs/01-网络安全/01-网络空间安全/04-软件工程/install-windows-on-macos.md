@@ -6,13 +6,13 @@ icon: terminal-icon
 
 
 
-Parallels Desktop is too expensive, VMWare Fusion can be used as an alternative.
+This walkthrough uses VMware Fusion on a Mac with Apple silicon. Check the chip in **About This Mac** before downloading the Windows image. The Arm64 image below is for the Apple silicon path.
 
 <!-- truncate -->
 
 ## Download ARM Windows11
 
-[https://www.microsoft.com/en-us/windowsinsider/register](https://www.microsoft.com/en-us/windowsinsider/register)
+Download the [Windows 11 Arm64 ISO from Microsoft](https://www.microsoft.com/en-us/software-download/windows11arm64). If you are starting with an ISO, skip the VHDX conversion below.
 
 ## Download VMWare Fusion
 

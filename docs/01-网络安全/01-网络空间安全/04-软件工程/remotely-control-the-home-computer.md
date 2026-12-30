@@ -204,14 +204,12 @@ crontab -e
 
 ## Using VNC Remotely Control Home Computer
 
-以远程控制家中电脑为例，在光猫上将VNC端口5900映射到自己的家中的MacBook电脑IP上。
-
-将家中的MacBook电脑的Screen Sharing服务打开，该服务底层基于VNC协议的。
+在家里的 Mac 上按 [Apple 屏幕共享说明](https://support.apple.com/guide/mac-help/turn-screen-sharing-on-or-off-mh11848/mac)启用服务，只允许指定用户访问。先用局域网里的另一台设备验证连接和退出。
 
 ![](/media/remotely-control-the-home-computer/image.jpg)
 ![](/media/remotely-control-the-home-computer/image-1.jpg)
 
-之后就可以在另外一个网络下的电脑上，打开Screen Sharing应用，填入`vnc://ddns.feei.cn`，输入账号密码后，即可连接并控制家中的MacBook电脑。
+外出时，先连接自己有权使用的家庭 VPN，再用屏幕共享访问 Mac 的内网名称或地址。下面保留旧界面截图，地址栏以实际专用网络为准。
 
 ![](/media/remotely-control-the-home-computer/screen-sharing.jpg)
 ![](/media/remotely-control-the-home-computer/screen-sharing-username-and-password.jpg)
@@ -239,11 +237,9 @@ crontab -e
 
 *通过调整路由器和电脑的位置，优化Wi-Fi信号强度在-30dBm以内*
 
-#### Open 5900 UDP Port
+#### 检查专用网络的延迟
 
-In VNC protocol, TCP is responsible for control, UDP is responsible for screen transmission. So need to open both of TCP and UDP protocols, otherwise the transmission speed will be affected.
-
-可以看到访问和控制速度还是非常不错的，日常远程控制完全够用。
+保持画面内容和显示分辨率一致，分别在局域网和远程专用网络里滚动同一份文档。只有远程时明显卡顿，再检查家庭上行带宽和连接延迟。不要为提速而开放公网屏幕共享端口。
 
 ### Open High Performance Mode
 

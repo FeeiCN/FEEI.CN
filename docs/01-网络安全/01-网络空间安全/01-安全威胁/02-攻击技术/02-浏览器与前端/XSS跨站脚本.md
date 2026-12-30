@@ -322,6 +322,8 @@ ed2k://|file|'+payload+'|size/
 
 ## 防御控制点
 
+以一条客服留言为例。它会出现在用户页面、后台列表和通知邮件里。每个展示位置都要按自己的输出环境处理，纯文本内容优先交给文本节点展示。
+
 - **输出编码**：根据输出上下文选择编码方式——HTML 上下文用 HTML 实体编码，JS 上下文用 Unicode 转义，URL 上下文用 URL 编码
 - **CSP（内容安全策略）**：`script-src` 白名单限制脚本来源，`default-src 'self'` 阻断外部数据外传
 - **HTTPOnly Cookie**：关键会话 Cookie 设置 `HttpOnly`，即使 XSS 触发也无法通过 `document.cookie` 读取

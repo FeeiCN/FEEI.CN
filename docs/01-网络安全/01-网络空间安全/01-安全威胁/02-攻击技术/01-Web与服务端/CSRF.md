@@ -294,7 +294,7 @@ function callback(data) {
 ## 防御控制点
 
 - **CSRF Token**：服务端为每个会话生成不可预测的 Token，状态变更请求必须携带 Token，服务端验证后消费
-- **`SameSite` Cookie 属性**：设为 `Strict` 或 `Lax`，第三方站点触发的请求不携带 Cookie，从根本上阻断跨站请求
+- **`SameSite` Cookie 属性**：按登录和跳转需求选择 `Strict` 或 `Lax`。`Lax` 允许部分跨站顶层导航携带 Cookie，涉及状态变更的请求仍需独立校验
 - **`Origin`/`Referer` 验证**：验证来源头是否属于允许域，并处理空 Referer（拒绝）
 - **状态变更操作避免 GET**：关注、删除、支付等操作统一使用 POST，消除图片/链接触发的风险
 - **OAuth 强制 `state` 参数**：授权请求携带随机 `state`，回调时验证，防止授权码 CSRF

@@ -259,6 +259,22 @@ export default function ImageLightbox() {
         arrowNextTitle: '下一张',
         pswpModule: () => import('photoswipe'),
       });
+      lightbox.on('uiRegister', () => {
+        lightbox?.pswp?.ui?.registerElement({
+          name: 'capture-time',
+          appendTo: 'root',
+          onInit(element, gallery) {
+            const update = () => {
+              const image = gallery.currSlide?.data.element;
+              const caption = image?.closest('.dailyRecordPhotos') && image.dataset.caption;
+              element.textContent = caption || '';
+              element.hidden = !caption;
+            };
+            gallery.on('change', update);
+            update();
+          },
+        });
+      });
       lightbox.init();
       photoSwipeRef.current = lightbox;
     }

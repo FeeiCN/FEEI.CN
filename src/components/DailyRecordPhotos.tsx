@@ -24,6 +24,7 @@ type AlbumMedia = {
   alt: string;
   mediaType: 'photo' | 'video';
   takenAt?: string;
+  captureTime?: string;
 };
 
 type MediaPhase = 'loading' | 'ready' | 'empty' | 'error';
@@ -144,6 +145,7 @@ export default function DailyRecordPhotos() {
           alt: '',
           mediaType: item.mediaType,
           takenAt: item.takenAt,
+          captureTime: item.takenAt?.slice(11, 16),
         } satisfies AlbumMedia));
 
         if (!active) return;
@@ -263,7 +265,7 @@ export default function DailyRecordPhotos() {
                     className="react-photo-album--image"
                     src={photo.src}
                     alt={photo.alt}
-                    data-caption={photo.takenAt ? `拍摄于 ${photo.takenAt.slice(11, 19)}` : undefined}
+                    data-caption={photo.captureTime && `拍摄于 ${photo.captureTime}`}
                     loading={index < 2 ? 'eager' : 'lazy'}
                     decoding="async"
                     fetchPriority={index === 0 ? 'high' : 'auto'}
@@ -278,9 +280,25 @@ export default function DailyRecordPhotos() {
                 {itemPhases[photo.src] === 'loading' ? (
                   <span className="dailyRecordMediaMessage" role="status">加载中…</span>
                 ) : null}
-                {photo.takenAt && <time className="dailyRecordMediaTime" dateTime={photo.takenAt} title={`拍摄时间：${photo.takenAt.slice(11, 19)}`}>
-                  {photo.takenAt.slice(11, 19)}
-                </time>}
+                {photo.takenAt && (
+                  <time className="dailyRecordMediaTime" dateTime={photo.takenAt} aria-label={`拍摄于 ${photo.captureTime}`}>
+                    <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none"
+                      stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                      {photo.mediaType === 'video' ? (
+                        <>
+                          <rect x="2" y="5" width="14" height="14" rx="3" />
+                          <path d="m16 10 6-4v12l-6-4" />
+                        </>
+                      ) : (
+                        <>
+                          <path d="M4 6h4l2-3h4l2 3h4a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2Z" />
+                          <circle cx="12" cy="13" r="4" />
+                        </>
+                      )}
+                    </svg>
+                    {photo.captureTime}
+                  </time>
+                )}
                 {itemPhases[photo.src] === 'error' ? (
                   <button
                     className="dailyRecordMediaMessage dailyRecordMediaMessage--error"

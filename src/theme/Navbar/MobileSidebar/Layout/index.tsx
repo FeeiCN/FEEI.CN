@@ -45,8 +45,10 @@ function Navigation({version, pathname, close}: {version: Version; pathname: str
 
   function row(item: Item, index: number) {
     const {name, number} = sidebarLabel(item.label);
+    const current = item.href?.replace(/\/$/, '') === pathname;
     const content = <>
       {item.date ? <time dateTime={item.date}>{item.date.slice(-2)}</time> :
+        current && item.icon ? <span className={styles.currentMark} aria-hidden /> :
         <SidebarIcon icon={item.icon} disableHover />}
       <span className={styles.text} data-standard={number ? true : undefined}>
         <span>{name}</span>{number && <small>{number}</small>}
@@ -59,7 +61,7 @@ function Navigation({version, pathname, close}: {version: Version; pathname: str
       ? <button type="button" className={styles.row} key={index} data-selected={frame.selected === item || undefined}
           data-current={item.current} onClick={() => enter(item)}>{content}</button>
       : <Link className={styles.row} key={index} to={item.href!} onClick={close}
-          aria-current={item.href?.replace(/\/$/, '') === pathname ? 'page' : undefined}>{content}</Link>;
+          aria-current={current ? 'page' : undefined}>{content}</Link>;
   }
 
   return (

@@ -73,17 +73,22 @@
 .row {
   width: 100%;
   padding: 10px 12px;
+  color: color-mix(in srgb, var(--ifm-font-color-base) 78%, var(--ifm-background-surface-color));
   text-align: left;
   font-size: 16px;
   line-height: 1.5;
   border-radius: 8px;
   font-variant-numeric: tabular-nums;
 }
-.row:hover, .row:active {
-  text-decoration: none;
-  background: var(--ifm-color-emphasis-100);
+.row:hover {text-decoration: none;}
+@media (hover: hover) {
+  .row:hover {background: var(--ifm-color-emphasis-100);}
 }
-.row:focus-visible {outline-offset: -2px;}
+.row:active {background: var(--ifm-color-emphasis-100);}
+.row:focus-visible {
+  outline: 2px solid var(--feei-text-secondary);
+  outline-offset: -2px;
+}
 .row small, .row time, .arrow {
   color: var(--ifm-color-emphasis-700);
   font-size: 13px;
@@ -97,11 +102,16 @@
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
-.row[aria-current] {
-  background: var(--ifm-color-emphasis-100);
-  box-shadow: inset 3px 0 var(--ifm-color-primary);
-  color: var(--ifm-color-primary);
-  font-weight: 600;
+.row[data-current], .row[aria-current] {color: var(--ifm-font-color-base);}
+.row[data-current] {font-weight: 500;}
+.row[aria-current] {font-weight: 600;}
+.currentMark {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  margin-inline: calc(0.5rem - 3px);
+  border-radius: 50%;
+  background: currentColor;
 }
 .row[aria-current] .text > span {display: block;}
 .row[aria-current] time {color: inherit;}
@@ -147,10 +157,6 @@
   font-size: 15px;
 }
 .group [aria-expanded=true] .arrow {transform: rotate(90deg);}
-.row[data-current] {
-  background: color-mix(in srgb, var(--ifm-color-primary) 7%, transparent);
-  font-weight: 600;
-}
 .row[aria-expanded] {font-size: 17px;}
 .recent {padding: 0 12px;}
 .recent strong {margin-right: auto; font-size: 14px;}

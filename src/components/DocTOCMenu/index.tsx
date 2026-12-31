@@ -6,7 +6,12 @@ import UnorderedListIcon from '@site/src/components/ItsHoverIcon/icons/unordered
 import TOCItems from '@theme/TOCItems';
 import styles from './styles.module.css';
 
-export default function DocTOCMenu() {
+export default function DocTOCMenu({hasTOC, breadcrumbs, actions}: {
+  hasTOC: boolean;
+  breadcrumbs: React.ReactNode;
+  actions: React.ReactNode;
+}) {
+  const label = hasTOC ? '本页目录' : '本页导航';
   const {toc, frontMatter} = useDoc();
   const [open, setOpen] = useState(false);
 
@@ -40,21 +45,25 @@ export default function DocTOCMenu() {
     <Popover.Root open={open} onOpenChange={({open}) => setOpen(open)} lazyMount unmountOnExit
       positioning={{placement: 'bottom-end', strategy: 'fixed', gutter: 6, hideWhenDetached: true}}>
       <Popover.Trigger asChild>
-        <button type="button" className={styles.trigger} aria-label="本页目录" title="本页目录">
+        <button type="button" className={styles.trigger} aria-label={label} title={label}>
           <UnorderedListIcon size={23} strokeWidth={1.6} />
         </button>
       </Popover.Trigger>
       <Portal>
         <Popover.Positioner>
-          <Popover.Content className={styles.content} aria-label="本页目录">
-            <Popover.Title className={styles.title}>本页目录</Popover.Title>
-            <nav ref={links} className={styles.links} aria-label="本页章节" onClick={(event) => {
-              if (event.target instanceof Element && event.target.closest('a[href^="#"]')) setOpen(false);
-            }}>
-              <TOCItems toc={toc} minHeadingLevel={frontMatter.toc_min_heading_level}
-                maxHeadingLevel={frontMatter.toc_max_heading_level}
-                linkClassName="table-of-contents__link" />
-            </nav>
+          <Popover.Content className={styles.content} aria-label={label}>
+            {breadcrumbs}
+            {hasTOC && <>
+              <Popover.Title className={styles.title}>{label}</Popover.Title>
+              <nav ref={links} className={styles.links} aria-label="本页章节" onClick={(event) => {
+                if (event.target instanceof Element && event.target.closest('a[href^="#"]')) setOpen(false);
+              }}>
+                <TOCItems toc={toc} minHeadingLevel={frontMatter.toc_min_heading_level}
+                  maxHeadingLevel={frontMatter.toc_max_heading_level}
+                  linkClassName="table-of-contents__link" />
+              </nav>
+            </>}
+            {actions}
           </Popover.Content>
         </Popover.Positioner>
       </Portal>

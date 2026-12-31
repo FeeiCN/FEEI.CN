@@ -1,6 +1,5 @@
 import React, {useState, type ReactNode} from 'react';
 import {Menu, Portal} from '@chakra-ui/react';
-import {useWindowSize} from '@docusaurus/theme-common';
 import {useDoc} from '@docusaurus/plugin-content-docs/client';
 import useDocusaurusContext from '@docusaurus/useDocusaurusContext';
 import {getItsHoverIcon} from '@site/src/components/ItsHoverIcon';
@@ -76,7 +75,7 @@ function issueUrl(title: string, pageUrl: string, selectedText = ''): string {
   return url.toString();
 }
 
-export default function DocActionsMenu({share = false}: {share?: boolean}): ReactNode {
+export default function DocActionsMenu({share = false, compact = false}: {share?: boolean; compact?: boolean}): ReactNode {
   const {metadata} = useDoc();
   const {siteConfig} = useDocusaurusContext();
   const [linkStatus, setLinkStatus] = useState('');
@@ -88,7 +87,6 @@ export default function DocActionsMenu({share = false}: {share?: boolean}): Reac
       void import('../../utils/docRevisions').then(data => setMetadataMap(data.revisions)).catch(() => {});
     }
   }, [open, metadataMap]);
-  const mobile = useWindowSize() === 'mobile';
   const canCopyMarkdown = metadata.source.endsWith('.md');
   const docMetadata = metadataMap?.[metadata.permalink];
   const fileName = fileNameFromSource(metadata.source);
@@ -130,9 +128,9 @@ export default function DocActionsMenu({share = false}: {share?: boolean}): Reac
 
   return (
     <Menu.Root lazyMount open={open} onOpenChange={(details) => setOpen(details.open)}
-      positioning={{placement: 'bottom-end', gutter: 6}}>
-      <div className={styles.wrapper} data-open={open ? 'true' : undefined}>
-      {share && <button type="button" className={styles.triggerMain} title="复制文章链接" aria-label="复制文章链接"
+      positioning={{placement: compact ? 'top-end' : 'bottom-end', gutter: 6}}>
+      <div className={styles.wrapper} data-compact={compact || undefined} data-open={open ? 'true' : undefined}>
+      {share && <button type="button" className={styles.triggerMain} title="复制文章链接" aria-label={linkStatus || '复制文章链接'} aria-live="polite"
         onClick={async () => {
           try {
             await navigator.clipboard.writeText(pageUrl);
@@ -143,9 +141,10 @@ export default function DocActionsMenu({share = false}: {share?: boolean}): Reac
         <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
           <path d="M10 13a5 5 0 0 0 7 .1l4-4a5 5 0 0 0-7-7l-2 2M14 11a5 5 0 0 0-7-.1l-4 4a5 5 0 0 0 7 7l2-2"/>
         </svg>
+        {compact && (linkStatus || '复制链接')}
       </button>}
-      {linkStatus && <span role="status" className={styles.copyStatus}>{linkStatus}</span>}
-      {copyState !== 'idle' && <span role="status" className={styles.copyStatus}>{triggerLabel}</span>}
+      {!compact && linkStatus && <span role="status" className={styles.copyStatus}>{linkStatus}</span>}
+      {!compact && copyState !== 'idle' && <span role="status" className={styles.copyStatus}>{triggerLabel}</span>}
       <div className={styles.trigger} data-state={copyState}>
         {canCopyMarkdown && (
           <>
@@ -153,6 +152,7 @@ export default function DocActionsMenu({share = false}: {share?: boolean}): Reac
               className={styles.triggerMain}
               onClick={handleCopy}
               disabled={copyState === 'copying'}
+              aria-live="polite"
               aria-label={triggerLabel}
               title={triggerLabel}
               data-state={copyState}
@@ -162,6 +162,7 @@ export default function DocActionsMenu({share = false}: {share?: boolean}): Reac
                   <TriggerIcon size={ICON_SIZE} disableHover />
                 </span>
               )}
+              {compact && triggerLabel}
             </button>
             <span className={styles.triggerSep} aria-hidden="true" />
           </>
@@ -170,18 +171,11 @@ export default function DocActionsMenu({share = false}: {share?: boolean}): Reac
           className={styles.triggerChevron}
           aria-label="更多操作"
         >
-          <ChevronIcon open={open} />
+          {compact ? '•••' : <ChevronIcon open={open} />}
         </button></Menu.Trigger>
       </div>
 
-      <Portal><Menu.Positioner><Menu.Content className={styles.menu}>
-          {mobile && canCopyMarkdown && (
-            <Menu.Item value="copy" className={`${styles.item} ${styles.mobileCopy}`}
-              disabled={copyState === 'copying'} onSelect={handleCopy}>
-              <span className={styles.itemIconWrap}>{TriggerIcon && <TriggerIcon size={ICON_SIZE} disableHover />}</span>
-              <span className={styles.itemTitle}>{triggerLabel}</span>
-            </Menu.Item>
-          )}
+      <Portal disabled={compact}><Menu.Positioner><Menu.Content className={styles.menu}>
           {metadata.editUrl && (
             <Menu.Item value="edit" asChild><a
               className={styles.item}

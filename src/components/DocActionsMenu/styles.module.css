@@ -108,31 +108,30 @@
 .wrapper > .triggerMain { color: var(--feei-text-secondary); border-radius: 6px; }
 .wrapper > .triggerMain:hover { background: var(--feei-nav-hover); color: var(--ifm-font-color-base); }
 
-/* ── Mobile ─────────────────────────────────────────── */
-@media (max-width: 996px) {
-  .trigger {
-    border-radius: 6px;
-  }
+.wrapper[data-compact] {
+  width: 100%;
+  justify-content: space-between;
+  font-size: 13px;
+}
 
-  .mobileCopy.item { display: flex; align-items: center; min-height: 44px; }
-  .triggerMain {
-    display: none;
-  }
+.wrapper[data-compact] .trigger { display: contents; }
+.wrapper[data-compact] .triggerMain,
+.wrapper[data-compact] .triggerChevron {
+  width: auto;
+  min-width: 42px;
+  min-height: 44px;
+  gap: 6px;
+  padding: 0 6px;
+  border-radius: 6px;
+  color: var(--ifm-font-color-base);
+  white-space: nowrap;
+}
 
-  .triggerChevron {
-    width: 42px;
-    min-height: 42px;
-  }
-
-  /* The trigger sits at the right edge of the article header. Anchor the
-     dropdown to that same right edge so it expands inward (to the left),
-     and cap its width to the viewport as a safety net. */
-  .menu {
-    right: 0;
-    left: auto;
-    width: min(280px, calc(100vw - 32px));
-    min-width: 0;
-  }
+.wrapper[data-compact] .triggerMain:hover { background: var(--feei-nav-hover); }
+.wrapper[data-compact] .menu {
+  width: min(280px, calc(100vw - 48px));
+  max-height: min(60dvh, var(--available-height, 60dvh));
+  overflow-y: auto;
 }
 
 .divider { height: 1px; background: var(--ifm-color-emphasis-200); margin: 6px 0; }

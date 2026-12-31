@@ -20,10 +20,6 @@
   position: relative;
 }
 
-.mobileBreadcrumbs {
-  display: none;
-}
-
 .actions {
   display: flex;
   align-items: center;
@@ -80,84 +76,21 @@
   opacity: 0.55;
 }
 
-.ellipsisButton {
-  display: inline-flex;
-  align-items: center;
-  min-width: 1.6rem;
-  min-height: 1.4rem;
-  padding: 0 0.25rem;
-  border: 0;
-  border-radius: 0.25rem;
-  background: transparent;
-  color: var(--feei-text-muted);
-  font: inherit;
-  line-height: 1.35;
-  cursor: pointer;
-}
-
-.ellipsisButton:hover,
-.ellipsisButton:focus-visible {
-  background: color-mix(in srgb, var(--feei-border) 35%, transparent);
-  color: var(--ifm-font-color-base);
-}
-
 @media (max-width: 996px) {
-  .ellipsisButton {
-    justify-content: center;
-    min-width: 40px;
-    min-height: 40px;
+  .breadcrumbsRow { display: none; }
+  .breadcrumbsContainer {
+    flex: none;
+    max-height: 22dvh;
+    overflow-y: auto;
+    padding-bottom: 6px;
+    margin-bottom: 8px;
+    border-bottom: 1px solid var(--feei-border);
   }
-
-  .breadcrumbsRow {
-    align-items: center;
-    gap: 0.5rem;
+  .breadcrumbsContainer :global(.breadcrumbs) { flex-wrap: wrap; }
+  .breadcrumbsContainer :global(.breadcrumbs__link) {
+    min-height: 32px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    vertical-align: middle;
   }
-
-  .desktopBreadcrumbs {
-    display: none;
-  }
-
-  .mobileBreadcrumbs {
-    display: block;
-  }
-
-  .mobileBreadcrumbs :global(.breadcrumbs) {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    scrollbar-width: none;
-    white-space: nowrap;
-  }
-
-  .mobileBreadcrumbs :global(.breadcrumbs)::-webkit-scrollbar {
-    display: none;
-  }
-
-  .mobileBreadcrumbs :global(.breadcrumbs__item) {
-    flex: 0 0 auto;
-  }
-
-  .mobileBreadcrumbs :global(.breadcrumbs__link) {
-    max-width: 9rem;
-  }
-
-  .mobileBreadcrumbs :global(.breadcrumbs__item:last-child:not(:only-child) .breadcrumbs__link) {
-    display: block;
-    max-width: min(10rem, 100%);
-  }
-
-  .mobileBreadcrumbs :global(.breadcrumbs__item:last-child) {
-    flex: 0 1 auto;
-  }
-}
-
-
-.measureBreadcrumbs {
-  position: fixed;
-  top: 0;
-  left: 0;
-  width: max-content;
-  max-width: none;
-  visibility: hidden;
-  pointer-events: none;
-  white-space: nowrap;
 }

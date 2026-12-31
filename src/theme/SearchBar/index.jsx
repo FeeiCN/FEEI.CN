@@ -106,11 +106,12 @@ export default function SearchBar() {
             <Dialog.CloseTrigger aria-label="关闭搜索"><span>Esc</span></Dialog.CloseTrigger>
           </div>
           <div className={styles.list} id="quick-results" role="listbox" aria-label="搜索建议">
-            {rows.map(({label, url, chapter, group}, i) => <React.Fragment key={url}>
+            {rows.map(({label, url, chapter, group, kind}, i) => <React.Fragment key={url}>
               {group && group !== rows[i - 1]?.group && <div className={styles.label} role="presentation">{group}</div>}
               <button type="button" tabIndex={-1} role="option" id={'quick-hit-' + i} aria-selected={i === active}
                 className={chapter ? styles.chapter : styles.row} onClick={() => visit(url)}>
                 {chapter && <span aria-hidden="true">↳</span>}{label}
+                {kind && <small>{kind}</small>}
               </button>
             </React.Fragment>)}
             {!rows.length && <div className={styles.label}>{catalog === null ? '正在加载…' : '暂无快速匹配，可继续搜索全文'}</div>}

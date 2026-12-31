@@ -678,8 +678,8 @@ html:has(.main-wrapper > .docs-doc-page) {
 
 /* Normalize color mode toggle button to same size as music icon */
 .navbar__items--right .clean-btn {
-  width: 2rem;
-  height: 2rem;
+  width: 32px;
+  height: 32px;
   padding: 0;
   border-radius: 50%;
   display: flex;
@@ -736,11 +736,20 @@ html:has(.main-wrapper > .docs-doc-page) {
 }
 
 @media (max-width: 996px) {
+  .navbar__inner {
+    flex-wrap: nowrap;
+  }
+  .navbar__items--right {
+    align-self: center;
+    padding-block: 0;
+  }
   .navbar__items .navbar__item {
     display: none;
   }
   .navbar__toggle {
     min-width: 44px;
+    height: 44px;
+    align-self: center;
     margin-inline-start: -10px;
     display: flex;
     align-items: center;
@@ -2056,11 +2065,16 @@ table.standard-consent-example .feei-table-wrap[data-columns='3'] > table :is(th
 .theme-doc-markdown .hash-link::after { content: none; }
 
 @media (hover: none), (max-width: 996px) {
+  .theme-doc-markdown :is(h2, h3, h4, h5, h6)[id]:has(> .hash-link) {
+    padding-inline-end: 16px;
+    letter-spacing: -0.025em;
+    text-wrap: balance;
+  }
   .theme-doc-markdown :is(h2, h3, h4, h5, h6) > .hash-link {
-    position: static;
-    display: inline-block;
-    vertical-align: middle;
+    inset-inline-end: -16px;
+    top: -3px;
     width: 32px;
+    height: 32px;
     line-height: 32px;
     opacity: 0.62;
   }

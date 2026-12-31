@@ -15,7 +15,6 @@
   --home-accent-rgb: 41 41 41;
   --home-index: #5e5e5e;
   --home-legal: #616161;
-  --home-selected-border: #999;
   --home-text-shadow: none;
   min-height: 100svh;
   color: var(--home-ink);
@@ -32,7 +31,6 @@
   --home-accent-rgb: 238 238 238;
   --home-index: #bdbdbd;
   --home-legal: #aaa;
-  --home-selected-border: #777;
   --home-text-shadow: 0 2px 18px #090909;
 }
 .container {
@@ -285,16 +283,17 @@
   background: rgb(var(--home-background-rgb) / 65%);
 }
 .tabTrigger {
+  position: relative;
   flex-shrink: 0;
   white-space: nowrap;
   min-height: 44px;
   padding: 0.6rem 1rem;
-  border: 1px solid transparent;
+  border: 0;
   border-radius: 3px;
   background: transparent;
   color: var(--home-secondary);
   font-family: inherit;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 400;
   cursor: pointer;
   transition:
@@ -302,11 +301,21 @@
     background-color 160ms ease;
 }
 .tabTrigger[data-selected] {
-  border-color: var(--home-selected-border);
-  background: rgb(var(--home-accent-rgb) / 12%);
   color: var(--home-ink);
+  font-weight: 600;
 }
-.tabTrigger:hover {
+.tabTrigger[data-selected]::after {
+  content: '';
+  position: absolute;
+  bottom: 2px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 22px;
+  height: 2px;
+  border-radius: 2px;
+  background: currentColor;
+}
+.tabTrigger:not([data-selected]):hover {
   color: var(--home-ink);
   background: rgb(var(--home-accent-rgb) / 8%);
 }
@@ -436,8 +445,6 @@
   }
   .tabTrigger {
     padding: 0.6rem 0.65rem;
-    font-size: 12px;
-    min-height: 44px;
   }
   .aboutLink {
     font-size: 12px;
@@ -568,27 +575,16 @@
   }
 }
 
-.introLinks {
-  display: flex;
-  justify-content: center;
-  gap: 1.5rem;
-  margin-top: 0.75rem;
-}
-.introLinks > :is(button, a) {
+.introLink {
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
   min-height: 44px;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--home-secondary);
-  font: inherit;
-  font-size: 13px;
-  cursor: pointer;
+  margin-top: 0.75rem;
+  font-size: 14px;
+  font-weight: 600;
 }
-.introLinks > :is(button, a):hover {
-  color: var(--home-ink);
+.introLink:hover {
   text-decoration: underline;
   text-underline-offset: 4px;
 }

@@ -23,7 +23,9 @@ function Navigation({version, pathname, close}: {version: Version; pathname: str
     return path.map((item, i) => ({item, selected: path[i + 1]}));
   });
   const root = stack[0].item;
-  const [{latest, history}, setShortcuts] = useState(() => shortcuts(root, recentArticles()));
+  const [{latest, history}, setShortcuts] = useState(() =>
+    shortcuts(root, recentArticles().filter(path => path !== pathname)));
+  const [showAllRecent, setShowAllRecent] = useState(false);
   const [collapsed, setCollapsed] = useState<string[]>([]);
   const list = useRef<HTMLDivElement>(null);
   const touch = useRef<{x: number; y: number} | null>(null);
@@ -85,6 +87,19 @@ function Navigation({version, pathname, close}: {version: Version; pathname: str
             <Link to="/#featured" onClick={close}>精选阅读</Link>
             <Link to="/#annual" onClick={close}>年度总结</Link>
           </div>
+          {!!history.length && <section className={styles.group} data-recent>
+            <div className={styles.recent}>
+              <strong>最近阅读</strong>
+              {history.length > 2 && <button type="button" className="clean-btn" aria-expanded={showAllRecent}
+                onClick={() => setShowAllRecent(!showAllRecent)}>{showAllRecent ? '收起' : `全部 ${history.length} 篇`}</button>}
+              <button type="button" className="clean-btn" aria-label="清空最近阅读" onClick={() => {
+                clearRecentArticles();
+                setShortcuts({latest, history: []});
+                list.current?.focus({preventScroll: true});
+              }}>清空</button>
+            </div>
+            {(showAllRecent ? history : history.slice(0, 2)).map(row)}
+          </section>}
           {root.children?.map((item, index) => {
             if (!item.children) return row(item, index);
             const open = !collapsed.includes(item.label);
@@ -99,17 +114,6 @@ function Navigation({version, pathname, close}: {version: Version; pathname: str
               {open && item.children.map(row)}
             </section>;
           })}
-          {!!history.length && <section className={styles.group} data-recent>
-            <div className={styles.recent}>
-              <strong>最近阅读</strong>
-              <button type="button" className="clean-btn" aria-label="清空最近阅读" onClick={() => {
-                clearRecentArticles();
-                setShortcuts({latest, history: []});
-                list.current?.focus({preventScroll: true});
-              }}>清空</button>
-            </div>
-            {history.map(row)}
-          </section>}
         </>}
       </div>
     </nav>

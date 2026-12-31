@@ -15,7 +15,7 @@ export default function FeaturedArticleFooter(): ReactNode {
       <nav className={styles.reading} aria-label="有理由的延伸阅读">
         {article.next.map((to) => (
           <Link key={to} to={to}>
-            <span className={styles.title}>{readingDestinations[to].title}<span aria-hidden="true"> ↗</span></span>
+            <span className={styles.title}>{readingDestinations[to].title}<span aria-hidden="true"> →</span></span>
             <span className={styles.reason}>{readingDestinations[to].description}</span>
           </Link>
         ))}

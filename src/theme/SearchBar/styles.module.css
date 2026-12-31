@@ -13,6 +13,8 @@
 }
 .trigger {
   width: clamp(116px, 11vw, 180px);
+  min-width: max-content;
+  white-space: nowrap;
   height: 32px;
   padding: 0 9px;
   border-radius: 8px;
@@ -21,6 +23,7 @@
   font-size: 14px;
 }
 .trigger kbd { margin-left: auto; border: none; box-shadow: none; background: none; font-size: 12px; }
+.trigger svg, .field svg { flex-shrink: 0; }
 .backdrop, .positioner { position: fixed; inset: 0; z-index: 2100; }
 .backdrop { background: rgb(0 0 0 / 35%); backdrop-filter: blur(4px); }
 .positioner { display: flex; justify-content: center; align-items: flex-start; padding: 14dvh 12px 12px; }
@@ -44,10 +47,12 @@
 .label { font-size: 12px; color: var(--feei-text-secondary); padding: 10px 12px 5px; }
 .panel .row, .panel .chapter, .panel .full { width: 100%; padding: 10px 12px; text-align: left; border-radius: 8px; overflow-wrap: anywhere; }
 .panel .chapter { padding: 7px 12px 7px 26px; font-size: 14px; color: var(--feei-text-secondary); }
+.row small { flex-shrink: 0; margin-left: auto; font-size: 12px; color: var(--feei-text-secondary); }
 .panel .full { justify-content: space-between; border-radius: 0; border-top: 1px solid var(--feei-border); padding: 13px 20px; }
 .panel button:hover, .panel [aria-selected='true'], .trigger:hover { background: var(--ifm-color-emphasis-100); }
 @media (max-width: 996px) {
-  .trigger { width: 36px; height: 40px; justify-content: center; background: transparent; }
+  .trigger { width: 44px; height: 44px; justify-content: center; background: transparent; }
+  .panel .row, .panel .chapter { min-height: 44px; }
   .trigger span, .trigger kbd { display: none; }
   .positioner { padding-top: 12px; }
   .panel { max-height: min(68dvh, 460px); }

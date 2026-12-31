@@ -13,7 +13,7 @@ export default function ResumePreview({version}: {version: string}) {
   const file = 'https://feei.cn/media/files/about/feei-resume-' + version.replaceAll('-', '');
   return <>
     <div className={styles.files}>
-      <a href={file + '.pdf'} target="_blank" rel="noopener noreferrer">打开 PDF ↗</a>
+      <a href={file + '.pdf'} target="_blank" rel="noopener noreferrer">打开 PDF →</a>
       <a href={file + '.pages'} download>下载 Pages</a>
       <small>版本 {version}</small>
     </div>

@@ -1,15 +1,24 @@
 import {addTrailingSlash} from '@docusaurus/utils-common';
+import {securityChapters} from '../config/securityChapters';
 import {collectReferencePages} from './rehypeComplianceReferences';
 import {readFileSync} from 'node:fs';
 import path from 'node:path';
 import {measureRecord, type RecordMetrics} from '../src/components/annualCalendarMetrics';
 import type {LoadContext, Plugin} from '@docusaurus/types';
-import type {LoadedContent} from '@docusaurus/plugin-content-docs';
+import type {DocMetadata, LoadedContent} from '@docusaurus/plugin-content-docs';
 import type {Compiler} from 'webpack';
 import type {DocMetadataMap} from './docMtimePlugin';
 
 export type HomeRecord = {date: string; title: string; to: string; location?: string; metrics?: RecordMetrics};
 export type HomeAnnualReview = {year: string; title: string; to: string};
+
+const topics = new Set(['/security-engineering', ...securityChapters.map(chapter => chapter.slug)]);
+
+function isSiteRule(doc: DocMetadata) {
+  const badge = doc.frontMatter.sidebar_badge;
+  return doc.source.startsWith('@site/docs/05-吴飞飞/01-关于/关于FEEI.CN/SKILL/')
+    || Boolean(badge && typeof badge === 'object' && 'text' in badge && badge.text === 'SKILL');
+}
 
 function validPublicationDate(value: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
@@ -59,7 +68,10 @@ export default function homeRecordsPlugin(context: LoadContext): Plugin {
       await Promise.all([
         process.env.FEEI_SSG_STATE && actions.createData('references.json', collectReferencePages()),
         actions.createData('revisions.json', revisions),
-        actions.createData('titles.json', docs.map(doc => ({t: doc.title, u: doc.permalink}))),
+        actions.createData('titles.json', docs.map(doc => {
+          const topic = topics.has(doc.slug.replace(/\/$/, '')) || doc.frontMatter.sidebar_label?.endsWith('专题导读');
+          return {t: doc.title, u: doc.permalink, kind: isSiteRule(doc) ? '站点规则' : topic ? '专题' : undefined};
+        })),
         actions.createData('diary.json', {dailyRecords, annualLinks}),
       ]);
       actions.setGlobalData({annualReviews});
@@ -68,9 +80,7 @@ export default function homeRecordsPlugin(context: LoadContext): Plugin {
       const feedUrl = new URL(`${context.siteConfig.baseUrl}rss.xml`, siteUrl).href;
       const entries = docs
         .filter((doc) => {
-          const badge = doc.frontMatter.sidebar_badge;
-          return !doc.source.startsWith('@site/docs/05-吴飞飞/01-关于/关于FEEI.CN/SKILL/')
-            && !(badge && typeof badge === 'object' && 'text' in badge && badge.text === 'SKILL')
+          return !isSiteRule(doc)
             && typeof doc.frontMatter.published_at === 'string';
         })
         .map((doc) => ({

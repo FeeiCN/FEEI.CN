@@ -206,8 +206,10 @@
   .guide > svg { display: block; position: absolute; inset: 0; pointer-events: none; z-index: 1; }
   .guide :global(.table-of-contents), .guide :global(.table-of-contents) ul { border-left: 0; }
   .guide :global(.table-of-contents__link)::after { display: none; }
-  .guide :global(.table-of-contents) li a[data-reading] { color: var(--ifm-font-color-base); font-weight: 600; }
-  .guide :global(.table-of-contents) li a:not([data-reading]):not(:hover) { color: var(--feei-text-secondary); font-weight: 400; }
+  .guide path:last-child { opacity: 0.55; }
+  .guide :global(.table-of-contents) li a[aria-current='location'] { color: var(--ifm-font-color-base); font-weight: 600; }
+  .guide :global(.table-of-contents) li a:not([aria-current]) { font-weight: 400; }
+  .guide :global(.table-of-contents) li a:not([aria-current]):not(:hover) { color: var(--feei-text-secondary); }
   @media (prefers-reduced-motion: no-preference) {
     .guide path:last-child { transition: clip-path 180ms ease; }
   }

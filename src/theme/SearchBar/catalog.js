@@ -1,26 +1,23 @@
 import titles from '@generated/home-records-plugin/default/titles.json';
+import {pageKey, titleSearch} from '@site/src/utils/searchTitles';
 export {searchHeadings} from '@site/src/utils/loadSearchIndex.mjs';
 
-const articles = new Map(titles.map(doc => [doc.u, doc]));
+const articles = new Map(titles.map(doc => [pageKey(doc.u), doc]));
 
 export function matches(query, chapters) {
-  const words = query.toLowerCase().split(/\s+/);
-  const match = text => words.every(word => text.toLowerCase().includes(word));
-  const groups = new Map();
-  for (const doc of titles) {
-    if (match(doc.t)) groups.set(doc.u, []);
-    if (groups.size === 8) break;
-  }
+  const search = titleSearch(query);
+  const groups = new Map(search.ranked(titles).slice(0, 8).map(doc => [doc, []]));
   for (const chapter of chapters) {
     const {u, t, h} = chapter;
-    if (!articles.has(u) || !h?.startsWith('#')) continue;
-    const relevant = match(t);
-    if (!groups.has(u) && relevant && groups.size < 8) groups.set(u, []);
-    const list = groups.get(u);
-    if (list && (relevant || list.length < 2)) list.push({label: t, url: u + h, relevant, chapter: true});
+    const doc = articles.get(pageKey(u));
+    if (!doc || !h?.startsWith('#') || (!groups.has(doc) && groups.size >= 8)) continue;
+    const list = groups.get(doc) ?? [];
+    if (list.length >= 2 || !search.score(chapter)) continue;
+    list.push({label: t, url: doc.u + h, chapter: true});
+    groups.set(doc, list);
   }
-  return [...groups].flatMap(([url, list]) => [
-    {label: articles.get(url).t, url},
-    ...list.sort((a, b) => Number(b.relevant) - Number(a.relevant)).slice(0, 2),
+  return [...groups].flatMap(([doc, list]) => [
+    {label: doc.t, url: doc.u, kind: doc.kind ?? '文章'},
+    ...list,
   ]);
 }

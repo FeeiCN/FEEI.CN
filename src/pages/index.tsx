@@ -13,7 +13,7 @@ import {ParticleScene} from '../components/HomeEffects/ParticleScene';
 import styles from './index.module.css';
 
 function Arrow(): ReactNode {
-  return <span aria-hidden="true">↗</span>;
+  return <span aria-hidden="true">→</span>;
 }
 
 function HomeReading({reviews}: {reviews: HomeAnnualReview[]}): ReactNode {
@@ -45,10 +45,7 @@ function HomeReading({reviews}: {reviews: HomeAnnualReview[]}): ReactNode {
           <span>记录安全与 AI 的实践和判断。</span>
         </p>
         <p className={styles.heroDescription}>记住生活，改善选择，积累认识。</p>
-        <div className={styles.introLinks}>
-          <button type="button" onClick={() => selectTab('reading')}>阅读精选文章 <Arrow /></button>
-          <Link to="/security-engineering">了解安全体系 <Arrow /></Link>
-        </div>
+        <Link className={styles.introLink} to="/security-engineering">了解高等级安全体系 <Arrow /></Link>
       </Tabs.Content>
       <Tabs.Content value="reading" className={styles.readingPanel} aria-label="三篇精选阅读">
         {featuredReading.map((item, index) => (

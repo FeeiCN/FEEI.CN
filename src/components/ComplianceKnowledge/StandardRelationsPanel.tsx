@@ -74,7 +74,7 @@ export default function StandardRelationsPanel({permalink}: {permalink: string})
               {categories.map(category => <Tabs.Trigger key={category.key} value={category.key}>{category.title}<span className={styles.countBadge}>{category.rows.length}</span></Tabs.Trigger>)}
               <Tabs.Trigger value="graph">图谱</Tabs.Trigger>
             </Tabs.List>
-            <Link className={styles.fullGraph} to={toolsUrl(current)} aria-label="打开完整关系图谱">完整图谱 <span aria-hidden="true">↗</span></Link>
+            <Link className={styles.fullGraph} to={toolsUrl(current)} aria-label="打开完整关系图谱">完整图谱 <span aria-hidden="true">→</span></Link>
           </div>
           {categories.map(category => <Tabs.Content key={category.key} value={category.key} className={styles.content}>
             {!category.rows.length && <p className={styles.empty}>{category.empty}</p>}

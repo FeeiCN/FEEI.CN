@@ -18,6 +18,7 @@ export default function ReadingGuide() {
     let frame = 0;
     let first = -1;
     let last = -1;
+    let current = -1;
     let rows: {x: number; top: number; bottom: number}[] = [];
 
     // The TOC follows document order. Only measure the two viewport boundaries.
@@ -34,16 +35,17 @@ export default function ReadingGuide() {
 
     function update(resized = false) {
       if (!rows.length) return;
-      const start = (navbar?.getBoundingClientRect().bottom ?? 0) + 12;
+      const top = navbar?.getBoundingClientRect().bottom ?? 0;
       const to = sectionAt(innerHeight - 1);
-      const from = to < 0 ? -1 : Math.max(0, sectionAt(start));
-      if (!resized && first === from && last === to) return;
-      for (let i = first; i >= 0 && i <= last; i++) links[i].removeAttribute('data-reading');
-      for (let i = from; i >= 0 && i <= to; i++) links[i].setAttribute('data-reading', '');
+      const from = to < 0 ? -1 : Math.max(0, sectionAt(top + 12));
+      const active = to < 0 ? -1 : Math.max(0, sectionAt(top + 48));
+      if (!resized && first === from && last === to && current === active) return;
+      links[current]?.removeAttribute('aria-current');
+      links[active]?.setAttribute('aria-current', 'location');
       range.style.clipPath = from < 0 ? 'inset(100% 0 0)' :
         `inset(${rows[from].top}px 0 ${box.offsetHeight - rows[to].bottom}px 0)`;
-      if (from >= 0 && (resized || first !== from) && !pane.matches(':hover, :focus-within')) {
-        const rect = links[from].getBoundingClientRect();
+      if (active >= 0 && (resized || current !== active) && !pane.matches(':hover, :focus-within')) {
+        const rect = links[active].getBoundingClientRect();
         const bounds = pane.getBoundingClientRect();
         if (rect.top < bounds.top || rect.bottom > bounds.bottom) {
           const top = rect.top - bounds.top - pane.clientHeight / 3;
@@ -53,6 +55,7 @@ export default function ReadingGuide() {
       }
       first = from;
       last = to;
+      current = active;
     }
     function layout() {
       const bounds = box.getBoundingClientRect();

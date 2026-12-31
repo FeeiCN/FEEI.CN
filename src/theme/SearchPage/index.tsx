@@ -6,12 +6,14 @@ import Link from '@docusaurus/Link';
 import Layout from '@theme/Layout';
 import Head from '@docusaurus/Head';
 import {searchByWorker} from '@easyops-cn/docusaurus-search-local/dist/client/client/theme/searchByWorker';
-import {groupResults, type Hit} from './results';
+import {normalizeTitle, pageKey} from '@site/src/utils/searchTitles';
+import {groupResults, titleHits, type Hit} from './results';
 import styles from './styles.module.css';
 
 const updatedAtByPermalink = Object.fromEntries(Object.entries(revisions).map(([url, entry]) => [url, entry.updatedAt]));
 const limit = 100;
 const titles: Hit['document'][] = require('@generated/home-records-plugin/default/titles.json');
+const catalog = new Map(titles.map(doc => [pageKey(doc.u), doc]));
 const positions = new Map<string, {top: number; expanded: string[]}>();
 
 function highlight(text: string, query: string, excerpt = false) {
@@ -20,6 +22,7 @@ function highlight(text: string, query: string, excerpt = false) {
     const offset = Math.max(0, start - 38);
     text = (offset ? '…' : '') + text.slice(offset, offset + 140) + (text.length > offset + 140 ? '…' : '');
   }
+  if (!excerpt && query && normalizeTitle(text) === normalizeTitle(query)) return <mark>{text}</mark>;
   if (start < 0 || !query) return text;
   const parts = text.split(new RegExp('(' + query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')', 'gi'));
   return parts.map((part, i) => i % 2 ? <mark key={i}>{part}</mark> : part);
@@ -45,13 +48,11 @@ export default function SearchPage() {
   const [response, setResponse] = useState<{query: string; hits?: Hit[]}>();
   const preview = response?.query !== query;
   const hits = useMemo(() => {
-    if (!preview) return response?.hits;
-    if (!query || positions.has(key)) return;
-    const tokens = query.toLowerCase().split(/\s+/);
-    const matches = titles.filter(doc => tokens.every(token => doc.t.toLowerCase().includes(token)));
-    if (matches.length) return matches.slice(0, limit).map(document => ({document, type: 0, tokens}));
+    if (!query || (preview ? positions.has(key) : !response?.hits)) return;
+    const matches = titleHits(titles, query, limit, preview ? undefined : response?.hits);
+    if (!preview || matches.length) return matches;
   }, [preview, query, response, key]);
-  const groups = useMemo(() => groupResults(hits ?? [], updatedAtByPermalink, sort), [hits, updatedAtByPermalink, sort]);
+  const groups = useMemo(() => groupResults(hits ?? [], updatedAtByPermalink, sort, catalog), [hits, sort]);
   const section = useRef<HTMLElement>(null);
 
   function update(name: string, value: string) {
@@ -121,7 +122,7 @@ export default function SearchPage() {
                 return (
                   <article key={group.url}>
                     <h2><Link to={group.url}>{highlight(group.title, query)}</Link></h2>
-                    <div className={styles.meta}>{[group.breadcrumb, group.updated ? new Date(group.updated + 28800000).toISOString().slice(0, 10) + ' 更新' : ''].filter(Boolean).join(' · ')}</div>
+                    <div className={styles.meta}>{[group.kind, group.breadcrumb, group.updated ? new Date(group.updated + 28800000).toISOString().slice(0, 10) + ' 更新' : ''].filter(Boolean).join(' · ')}</div>
                     {group.summary && <p>{highlight(group.summary, query, true)}</p>}
                     {chapters.length > 0 && <div className={styles.chapters}>
                       {chapters.slice(0, 2)}

@@ -28,9 +28,11 @@
   white-space: nowrap;
 }
 
-:global(.menu__link[aria-current='page']) .name {
+:global(.menu__link[aria-current='page']) .name,
+:global(.menu__link:has(> .badge)) .name {
   overflow: visible;
   white-space: normal;
+  text-wrap: balance;
   overflow-wrap: anywhere;
 }
 

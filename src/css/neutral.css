@@ -151,9 +151,10 @@
 }
 
 .topic-guide li > a:first-child::after {
-  content: '↗';
+  content: '→';
   color: var(--feei-text-secondary);
 }
+.topic-guide li > a:first-child[href^="http"]:not([href^="https://feei.cn/"])::after { content: '↗'; }
 
 .topic-guide li > a:first-child:hover strong {
   text-decoration: underline;

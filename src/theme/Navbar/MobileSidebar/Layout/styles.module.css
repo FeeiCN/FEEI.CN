@@ -1,0 +1,107 @@
+.drawer:global(.navbar-sidebar) {
+  --ifm-navbar-sidebar-width: min(90vw, 400px);
+  display: flex;
+  flex-direction: column;
+  transition-duration: 160ms;
+}
+.drawer :global(.navbar-sidebar__close) {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-right: -8px;
+}
+.navigation {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  touch-action: pan-y pinch-zoom;
+}
+.toolbar, .toolbar button, .row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.toolbar {
+  justify-content: space-between;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--ifm-color-emphasis-200);
+}
+.toolbar button, .row {
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  font: inherit;
+  min-height: 46px;
+  color: inherit;
+}
+.toolbar button {
+  min-width: 0;
+  padding: 0 6px;
+  font-size: 14px;
+  color: var(--ifm-color-emphasis-800);
+  white-space: nowrap;
+}
+.toolbar button span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.toolbar button + button {flex-shrink: 0;}
+.title {
+  padding: 16px 20px 10px;
+  font-size: 18px;
+  line-height: 1.4;
+  font-weight: 650;
+}
+.list {
+  position: relative;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  flex: 1;
+  padding: 0 8px calc(16px + env(safe-area-inset-bottom));
+  animation: enter 150ms ease-out;
+  outline: none;
+}
+.row {
+  width: 100%;
+  padding: 10px 12px;
+  text-align: left;
+  font-size: 16px;
+  line-height: 1.5;
+  border-radius: 8px;
+  font-variant-numeric: tabular-nums;
+}
+.row:hover, .row:active {
+  text-decoration: none;
+  background: var(--ifm-color-emphasis-100);
+}
+.row:focus-visible {outline-offset: -2px;}
+.row small, .row time, .arrow {
+  color: var(--ifm-color-emphasis-700);
+  font-size: 13px;
+}
+.row time {min-width: 1.6em;}
+.arrow {font-size: 22px; line-height: 1;}
+.text {flex: 1; min-width: 0; overflow-wrap: anywhere;}
+.text > span {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.row[aria-current] {
+  background: var(--ifm-color-emphasis-100);
+  box-shadow: inset 3px 0 var(--ifm-color-primary);
+  color: var(--ifm-color-primary);
+  font-weight: 600;
+}
+.row[aria-current] .text > span {display: block;}
+.row[aria-current] time {color: inherit;}
+@keyframes enter {
+  from {opacity: 0; transform: translateX(10px);}
+}
+@media (prefers-reduced-motion: reduce) {
+  .navigation .list {animation: none;}
+  .drawer:global(.navbar-sidebar) {transition: none;}
+}

@@ -313,16 +313,23 @@ html:has(.main-wrapper > .docs-doc-page) {
   text-align: center;
   font-size: 16px;
   line-height: 1.6;
-}
-
-.theme-doc-markdown .hash-link {
-  opacity: 0;
+  opacity: 0.48;
   transition: opacity 0.15s ease;
 }
 
-.theme-doc-markdown :is(h2, h3, h4, h5, h6):hover .hash-link,
-.theme-doc-markdown .hash-link:focus-visible {
-  opacity: 0.7;
+@media (hover: hover) {
+  .theme-doc-markdown :is(h2, h3, h4, h5, h6) > .hash-link {
+    opacity: 0;
+  }
+
+  .theme-doc-markdown :is(h2, h3, h4, h5, h6):hover > .hash-link {
+    opacity: 0.7;
+  }
+}
+
+.theme-doc-markdown :is(h2, h3, h4, h5, h6) > .hash-link:is(:focus-visible, :active) {
+  opacity: 1;
+  transition: none;
 }
 
 .markdown ul,
@@ -1425,6 +1432,16 @@ html:has(.main-wrapper > .docs-doc-page) {
   }
 }
 
+@media (min-width: 997px) and (hover: none) {
+  .docRailToggle::before {
+    display: none;
+  }
+
+  .docRailToggle .sidebarIcon {
+    opacity: 0.65;
+  }
+}
+
 /* Give dense reference tables a stable reading hierarchy. */
 .feei-table-wrap {
   width: 100%;
@@ -2076,7 +2093,6 @@ table.standard-consent-example .feei-table-wrap[data-columns='3'] > table :is(th
     width: 32px;
     height: 32px;
     line-height: 32px;
-    opacity: 0.62;
   }
 }
 
@@ -2120,4 +2136,36 @@ table.standard-consent-example .feei-table-wrap[data-columns='3'] > table :is(th
   border-radius: 6px;
   border-color: var(--feei-border);
   background: var(--ifm-background-surface-color);
+}
+
+@media (hover: none) {
+  .theme-doc-markdown .theme-code-block > :only-child > pre {
+    padding-block-start: 28px;
+  }
+
+  .theme-doc-markdown .theme-code-block > :has(+ div > pre) {
+    min-height: 44px;
+    padding-inline-end: 92px;
+    overflow-wrap: anywhere;
+  }
+
+  .theme-doc-markdown .theme-code-block pre + div {
+    top: 2px;
+    right: 4px;
+  }
+
+  .theme-doc-markdown .theme-code-block > :not(:first-child) > pre + div {
+    top: auto;
+    bottom: calc(100% + 4px);
+  }
+
+  .theme-doc-markdown .theme-code-block button.clean-btn {
+    width: 40px;
+    height: 40px;
+    justify-content: center;
+    border-color: transparent;
+    background: transparent;
+    opacity: 0.65;
+    transition: none;
+  }
 }

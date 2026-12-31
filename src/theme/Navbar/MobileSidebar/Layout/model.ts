@@ -81,7 +81,7 @@ export function menu(version: PropVersionMetadata, entries: Entry[], pathname: s
   }
   const root: Item = {label: '主菜单', children: entries.flatMap(build)};
   function locate(item: Item): Item[] | undefined {
-    if (item.href === pathname) return [];
+    if (item.href?.replace(/\/$/, '') === pathname) return [];
     for (const child of item.children ?? []) {
       const path = locate(child);
       if (path) return [item, ...path];
@@ -109,10 +109,11 @@ export function shortcuts(root: Item, recent: string[]) {
   let latest = '';
   function visit(item: Item, parent?: Item) {
     if (item.date && item.date > latest) latest = item.date;
-    if (item.href && recent.includes(item.href)) {
+    const key = item.href?.replace(/\/$/, '');
+    if (key && recent.includes(key)) {
       const label = item.date ? `${item.date} · ${item.label}`
         : parent && item.overview ? parent.label + (item.label === '概览' ? '' : item.label) : item.label;
-      articles.set(item.href, {label, href: item.href});
+      articles.set(key, {label, href: item.href});
     }
     item.children?.forEach(child => visit(child, item));
   }

@@ -57,7 +57,7 @@ function Navigation({version, pathname, close}: {version: Version; pathname: str
       ? <button type="button" className={styles.row} key={index} data-selected={frame.selected === item || undefined}
           data-current={item.current} onClick={() => enter(item)}>{content}</button>
       : <Link className={styles.row} key={index} to={item.href!} onClick={close}
-          aria-current={item.href === pathname ? 'page' : undefined}>{content}</Link>;
+          aria-current={item.href?.replace(/\/$/, '') === pathname ? 'page' : undefined}>{content}</Link>;
   }
 
   return (
@@ -121,13 +121,24 @@ export default function Layout(props: Props) {
   const pathname = useLocation().pathname.replace(/\/$/, '');
   const [version, setVersion] = useState<Version>();
   const [failed, setFailed] = useState(false);
+  const drawer = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (!shown || failed) return;
+    const frame = requestAnimationFrame(() => {
+      const panel = drawer.current;
+      if (!panel || panel.contains(document.activeElement)) return;
+      const target = panel.querySelector<HTMLElement>('[data-selected], [aria-current="page"], nav [tabindex="-1"], .navbar-sidebar__close');
+      (target ?? panel).focus({preventScroll: true});
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [shown, failed, version]);
   useEffect(() => {
     if (shown && !version && !failed) loadVersion().then(setVersion, () => setFailed(true));
   }, [shown, version, failed]);
   if (failed) return <Original {...props} />;
   return (
     <div className={`${ThemeClassNames.layout.navbar.mobileSidebar.container} navbar-sidebar ${styles.drawer}`}
-      role="dialog" aria-modal="true" aria-label="导航" inert={!shown}
+      ref={drawer} tabIndex={-1} role="dialog" aria-modal="true" aria-label="导航" inert={!shown}
       onClick={event => {if ((event.target as Element).closest('.navbar-sidebar__brand a')) toggle();}}
       onKeyDown={event => {
         if (event.key !== 'Tab') return;

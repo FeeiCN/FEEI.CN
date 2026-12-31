@@ -10,6 +10,8 @@ export type Item = {
   count?: number;
   badge?: string;
   date?: string;
+  current?: boolean;
+  overview?: boolean;
 };
 
 export type Entry = {
@@ -52,7 +54,10 @@ function section(label: string, items: PropSidebarItem[], href?: string): Item {
     const month = (item: Item) => item.children?.find(child => child.date)?.date ?? '';
     children.sort((a, b) => month(b).localeCompare(month(a)));
   }
-  if (href) children.unshift({label: '概览', href});
+  if (href) {
+    const title = /^\d{4}$/.test(label) ? '年度总结' : label.endsWith('月') ? '月度总结' : '概览';
+    children.unshift({label: title, href, icon: "book-open", overview: true});
+  }
   return {label, children, count: countArticles(items)};
 }
 
@@ -60,7 +65,11 @@ export function menu(version: PropVersionMetadata, entries: Entry[], pathname: s
   function build(entry: Entry): Item[] {
     if (!entry.label) return [];
     const {label, icon} = entry;
-    if (entry.items) return [{label, icon, children: entry.items.flatMap(build)}];
+    if (entry.items) {
+      const children = entry.items.flatMap(build);
+      const count = children.reduce((total, child) => total + (child.count ?? 1), 0);
+      return [{label, icon, children, count}];
+    }
     const id = entry.sidebarId ?? (entry.docId && version.docs[entry.docId]?.sidebar);
     const items = id && version.docsSidebars[id];
     if (!items) return [];
@@ -90,5 +99,26 @@ export function menu(version: PropVersionMetadata, entries: Entry[], pathname: s
       }
     }
   }
-  return path ?? [root];
+  path?.forEach(item => {item.current = true;});
+  // The first level is already expanded in the root list.
+  return [root, ...(path?.slice(2) ?? [])];
+}
+
+export function shortcuts(root: Item, recent: string[]) {
+  const articles = new Map<string, Item>();
+  let latest = '';
+  function visit(item: Item, parent?: Item) {
+    if (item.date && item.date > latest) latest = item.date;
+    if (item.href && recent.includes(item.href)) {
+      const label = item.date ? `${item.date} · ${item.label}`
+        : parent && item.overview ? parent.label : item.label;
+      articles.set(item.href, {label, href: item.href});
+    }
+    item.children?.forEach(child => visit(child, item));
+  }
+  visit(root);
+  return {
+    latest: latest && '/' + latest,
+    history: recent.flatMap(path => articles.get(path) ?? []),
+  };
 }

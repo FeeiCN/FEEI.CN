@@ -7,7 +7,9 @@ import Original from '@theme-original/Navbar/MobileSidebar/Layout';
 import type {Props} from '@theme/Navbar/MobileSidebar/Layout';
 import SidebarIcon from '@site/src/components/SidebarIcon';
 import {sidebarLabel} from '@site/src/utils/sidebarLabel';
-import {loadVersion, menu, type Entry, type Item} from './model';
+import Magnifier from '@site/src/theme/SearchBar/Magnifier';
+import {clearRecentArticles, recentArticles} from '@site/src/utils/recentArticles';
+import {loadVersion, menu, shortcuts, type Entry, type Item} from './model';
 import styles from './styles.module.css';
 
 type Frame = {item: Item; top?: number; selected?: Item};
@@ -20,6 +22,9 @@ function Navigation({version, pathname, close}: {version: Version; pathname: str
     const path = menu(version, navbar.items as Entry[], pathname);
     return path.map((item, i) => ({item, selected: path[i + 1]}));
   });
+  const root = stack[0].item;
+  const [{latest, history}, setShortcuts] = useState(() => shortcuts(root, recentArticles()));
+  const [collapsed, setCollapsed] = useState<string[]>([]);
   const list = useRef<HTMLDivElement>(null);
   const touch = useRef<{x: number; y: number} | null>(null);
   const frame = stack[stack.length - 1];
@@ -35,6 +40,25 @@ function Navigation({version, pathname, close}: {version: Version; pathname: str
     (target ?? el).focus({preventScroll: true});
   }, [frame]);
 
+  function row(item: Item, index: number) {
+    const {name, number} = sidebarLabel(item.label);
+    const content = <>
+      {item.date ? <time dateTime={item.date}>{item.date.slice(-2)}</time> :
+        <SidebarIcon icon={item.icon} disableHover />}
+      <span className={styles.text} data-standard={number ? true : undefined}>
+        <span>{name}</span>{number && <small>{number}</small>}
+      </span>
+      {item.badge && <small>{item.badge}</small>}
+      {item.count != null && <small>{item.count}</small>}
+      {item.children && <span className={styles.arrow} aria-hidden>›</span>}
+    </>;
+    return item.children
+      ? <button type="button" className={styles.row} key={index} data-selected={frame.selected === item || undefined}
+          data-current={item.current} onClick={() => enter(item)}>{content}</button>
+      : <Link className={styles.row} key={index} to={item.href!} onClick={close}
+          aria-current={item.href === pathname ? 'page' : undefined}>{content}</Link>;
+  }
+
   return (
     <nav className={styles.navigation} aria-label="站点导航"
       onTouchStart={event => {
@@ -49,27 +73,43 @@ function Navigation({version, pathname, close}: {version: Version; pathname: str
         if (start && end.clientX - start.x > Math.max(64, Math.abs(end.clientY - start.y) * 1.6)) back();
       }}>
       {parent && <div className={styles.toolbar}>
-        <button type="button" onClick={back}><span aria-hidden>←</span> <span>{parent.label}</span></button>
-        {stack.length > 2 && <button type="button" onClick={() => setStack(stack.slice(0, 1))}>主菜单</button>}
+        <button type="button" onClick={back} aria-label={`返回${parent.label}`}>←</button>
+        <strong aria-live="polite">{frame.item.label}</strong>
+        {stack.length > 2 && <button type="button" onClick={() => setStack([{item: root}])}>主菜单</button>}
       </div>}
-      <div className={styles.title} aria-live="polite">{frame.item.label}</div>
       <div className={styles.list} ref={list} key={stack.length} tabIndex={-1}>
-        {frame.item.children?.map((item, index) => {
-          const {name, number} = sidebarLabel(item.label);
-          const content = <>
-            {item.date ? <time dateTime={item.date}>{item.date.slice(-2)}</time> :
-              <SidebarIcon icon={item.icon} disableHover />}
-            <span className={styles.text}><span>{name}</span>{number && <small>{number}</small>}</span>
-            {item.badge && <small>{item.badge}</small>}
-            {!!item.count && <small>{item.count}</small>}
-            {item.children && <span className={styles.arrow} aria-hidden>›</span>}
-          </>;
-          return item.children
-            ? <button type="button" className={styles.row} key={index} data-selected={frame.selected === item || undefined}
-                onClick={() => enter(item)}>{content}</button>
-            : <Link className={styles.row} key={index} to={item.href!} onClick={close}
-                aria-current={item.href === pathname ? 'page' : undefined}>{content}</Link>;
-        })}
+        {parent ? frame.item.children?.map(row) : <>
+          <div className={styles.quick} role="group" aria-label="快捷访问">
+            {latest && <Link to={latest} onClick={close}>最新日记</Link>}
+            <Link to="/#featured" onClick={close}>精选阅读</Link>
+            <Link to="/#annual" onClick={close}>年度总结</Link>
+          </div>
+          {root.children?.map((item, index) => {
+            if (!item.children) return row(item, index);
+            const open = !collapsed.includes(item.label);
+            return <section className={styles.group} key={item.label}>
+              <button type="button" className={styles.row} aria-expanded={open} data-current={item.current}
+                onClick={() => setCollapsed(open ? [...collapsed, item.label] : collapsed.filter(value => value !== item.label))}>
+                <SidebarIcon icon={item.icon} disableHover />
+                <strong className={styles.text}>{item.label}</strong>
+                <small>{item.count}</small>
+                <span className={styles.arrow} aria-hidden>›</span>
+              </button>
+              {open && item.children.map(row)}
+            </section>;
+          })}
+          {!!history.length && <section className={styles.group}>
+            <div className={styles.recent}>
+              <strong>最近阅读</strong>
+              <button type="button" className="clean-btn" aria-label="清空最近阅读" onClick={() => {
+                clearRecentArticles();
+                setShortcuts({latest, history: []});
+                list.current?.focus({preventScroll: true});
+              }}>清空</button>
+            </div>
+            {history.map(row)}
+          </section>}
+        </>}
       </div>
     </nav>
   );
@@ -99,6 +139,10 @@ export default function Layout(props: Props) {
         }
       }}>
       {props.header}
+      <button type="button" className={`clean-btn ${styles.search}`} aria-label="搜索" onClick={() => {
+        toggle();
+        document.dispatchEvent(new Event('feei:open-search'));
+      }}><Magnifier /></button>
       {shown && (version
         ? <Navigation key={pathname} version={version} pathname={pathname} close={toggle} />
         : <div className={styles.title} role="status">正在加载导航…</div>)}

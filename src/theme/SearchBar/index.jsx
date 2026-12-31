@@ -1,3 +1,4 @@
+import Magnifier from './Magnifier';
 import React, {useEffect, useMemo, useRef, useState} from 'react';
 import {Dialog, Portal} from '@chakra-ui/react';
 import {useHistory} from '@docusaurus/router';
@@ -9,12 +10,6 @@ function recent() {
   try {
     return JSON.parse(localStorage.getItem(recentKey) || '[]').filter(q => typeof q === 'string').slice(0, 4);
   } catch { return []; }
-}
-
-function Magnifier() {
-  return <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-    <circle cx="10" cy="10" r="7" /><path d="m15 15 6 6" />
-  </svg>;
 }
 
 export default function SearchBar() {
@@ -39,8 +34,13 @@ export default function SearchBar() {
       setOpen(true);
       input.current?.select();
     }
+    const show = () => setOpen(true);
+    document.addEventListener('feei:open-search', show);
     document.addEventListener('keydown', shortcut);
-    return () => document.removeEventListener('keydown', shortcut);
+    return () => {
+      document.removeEventListener('feei:open-search', show);
+      document.removeEventListener('keydown', shortcut);
+    };
   }, []);
   useEffect(() => {
     if (!open) return;

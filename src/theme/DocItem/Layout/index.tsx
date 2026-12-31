@@ -1,4 +1,5 @@
-import React, {type ReactNode} from 'react';
+import {rememberArticle} from '@site/src/utils/recentArticles';
+import React, {type ReactNode, useEffect} from 'react';
 import {useRailPreference} from '@site/src/utils/useRailPreference';
 import clsx from 'clsx';
 import {useDoc} from '@docusaurus/plugin-content-docs/client';
@@ -17,6 +18,9 @@ import styles from './styles.module.css';
 
 export default function DocItemLayout({children}: Props): ReactNode {
   const {metadata, frontMatter, toc} = useDoc();
+  useEffect(() => {
+    if (!metadata.unlisted) rememberArticle(metadata.permalink);
+  }, [metadata.permalink, metadata.unlisted]);
   const isMdx = metadata.source.endsWith('.mdx');
   const hasTOC = !frontMatter.hide_table_of_contents && toc.length > 0;
   const diaryDate = typeof frontMatter.slug === 'string' ? frontMatter.slug.match(/^\/(\d{4}-\d{2}-\d{2})\/?$/)?.[1] : undefined;

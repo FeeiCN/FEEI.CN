@@ -4,6 +4,7 @@
   flex-direction: column;
   transition-duration: 160ms;
 }
+.drawer :global(.navbar-sidebar__brand) {flex: 0 0 var(--ifm-navbar-height);}
 .drawer :global(.navbar-sidebar__close) {
   display: grid;
   place-items: center;

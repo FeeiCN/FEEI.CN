@@ -12,8 +12,14 @@ import styles from './styles.module.css';
 
 type Frame = {item: Item; top?: number; selected?: Item};
 
-function Navigation({path, pathname, close}: {path: Item[]; pathname: string; close: () => void}) {
-  const [stack, setStack] = useState<Frame[]>(() => path.map((item, i) => ({item, selected: path[i + 1]})));
+type Version = Awaited<ReturnType<typeof loadVersion>>;
+
+function Navigation({version, pathname, close}: {version: Version; pathname: string; close: () => void}) {
+  const {navbar} = useThemeConfig();
+  const [stack, setStack] = useState<Frame[]>(() => {
+    const path = menu(version, navbar.items as Entry[], pathname);
+    return path.map((item, i) => ({item, selected: path[i + 1]}));
+  });
   const list = useRef<HTMLDivElement>(null);
   const touch = useRef<{x: number; y: number} | null>(null);
   const frame = stack[stack.length - 1];
@@ -71,9 +77,8 @@ function Navigation({path, pathname, close}: {path: Item[]; pathname: string; cl
 
 export default function Layout(props: Props) {
   const {shown, toggle} = useNavbarMobileSidebar();
-  const {navbar} = useThemeConfig();
   const pathname = useLocation().pathname.replace(/\/$/, '');
-  const [version, setVersion] = useState<Awaited<ReturnType<typeof loadVersion>>>();
+  const [version, setVersion] = useState<Version>();
   const [failed, setFailed] = useState(false);
   useEffect(() => {
     if (shown && !version && !failed) loadVersion().then(setVersion, () => setFailed(true));
@@ -82,7 +87,7 @@ export default function Layout(props: Props) {
   return (
     <div className={`${ThemeClassNames.layout.navbar.mobileSidebar.container} navbar-sidebar ${styles.drawer}`}
       role="dialog" aria-modal="true" aria-label="导航" inert={!shown}
-      onClick={event => {if ((event.target as Element).closest('.navbar__brand')) toggle();}}
+      onClick={event => {if ((event.target as Element).closest('.navbar-sidebar__brand a')) toggle();}}
       onKeyDown={event => {
         if (event.key !== 'Tab') return;
         const controls = Array.from(event.currentTarget.querySelectorAll<HTMLElement>('a[href],button:not(:disabled)'))
@@ -95,7 +100,7 @@ export default function Layout(props: Props) {
       }}>
       {props.header}
       {shown && (version
-        ? <Navigation key={pathname} path={menu(version, navbar.items as Entry[], pathname)} pathname={pathname} close={toggle} />
+        ? <Navigation key={pathname} version={version} pathname={pathname} close={toggle} />
         : <div className={styles.title} role="status">正在加载导航…</div>)}
     </div>
   );

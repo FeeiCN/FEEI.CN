@@ -21,7 +21,7 @@ function useSyntheticTitle(): string | null {
 
 function ReadingMode(): ReactNode {
   const {metadata} = useDoc();
-  const permalink = metadata.permalink;
+  const permalink = metadata.permalink.replace(/\/$/, '');
 
   let label: string | null = null;
   let text: string | null = null;

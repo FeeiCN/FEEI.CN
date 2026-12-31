@@ -1,3 +1,4 @@
+import {addTrailingSlash} from '@docusaurus/utils-common';
 import React, {useState, type ReactNode} from 'react';
 import {Menu, Portal} from '@chakra-ui/react';
 import {useDoc} from '@docusaurus/plugin-content-docs/client';
@@ -91,7 +92,7 @@ export default function DocActionsMenu({share = false, compact = false}: {share?
   const docMetadata = metadataMap?.[metadata.permalink];
   const fileName = fileNameFromSource(metadata.source);
 
-  const pageUrl = `${siteConfig.url}${metadata.permalink}`;
+  const pageUrl = `${siteConfig.url}${addTrailingSlash(metadata.permalink)}`;
   const aiQuery = encodeURIComponent(`Read ${pageUrl} and answer questions about the content.`);
   const claudeUrl = `https://claude.ai/new?q=${aiQuery}`;
   const chatgptUrl = `https://chat.openai.com/?q=${aiQuery}`;

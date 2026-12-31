@@ -3,6 +3,7 @@ slug: /the-happiness-of-nov-2024
 title: 'November 2024 in Review: "Happiness"'
 icon: history-circle-icon
 sidebar_position: 2
+description: A November review of my team’s survey results, the way I organize my website and my experiments with local language models.
 ---
 
 
@@ -17,14 +18,14 @@ So many things happened in November that made me feel happy.
 
 ## Deepening Knowledge and Enhancing Cognitive
 
-**A new idea for structuring website content**. I used to like the tree structure of Yuque’s article directory, which allowed me to organize scattered articles into multiple levels of categories. Later, when I migrated the content to my website, I always wanted to recreate that effect. Recently, however, I came up with a better way to organize the content: using diagrams. In the past, we often used diagrams in PPT presentations, such as architecture diagrams, flowcharts, and charts, to make text more intuitive and easier to understand. Now it is possible to display diagrams on websites using HTML and JavaScript, with clickable interactions. This method works just as well for text-heavy websites. Example: [Cybersecurity Career Guide](https://feei.cn/ccg/).
+**A new idea for structuring website content**. I used to like the tree structure of Yuque’s article directory, which allowed me to organize scattered articles into multiple levels of categories. Later, when I migrated the content to my website, I always wanted to recreate that effect. Recently, however, I came up with a better way to organize the content: using diagrams. In the past, we often used diagrams in PPT presentations, such as architecture diagrams, flowcharts, and charts, to make text more intuitive and easier to understand. Now it is possible to display diagrams on websites using HTML and JavaScript, with clickable interactions. This method works just as well for text-heavy websites. Example: [Cybersecurity Career Guide](/sig/).
 
 ![](https://feei.cn/media/the-happiness-of-nov-2024/diagrams-custom.webp)
 ![](https://feei.cn/media/the-happiness-of-nov-2024/image-7.webp)
 
 *Used diagrams to structure the website’s content*
 
-[Using LLM installed on local computer](https://feei.cn/install-llm-on-macos/). Originally, I was planning to buy a PC for gaming and considered getting a better graphics card to run local LLMs. Unexpectedly, my high-end computer bought a few years ago turned out to be useful, running most open-source models smoothly. This will make it easier for me to conduct experiments in cybersecurity scenarios, and I won’t have to endure ChatGPT’s slow speed for simple questions anymore. If the internet were to disappear in the future, I hope that what remains on the computer are these LLMs with extensive knowledge, allowing me to thoroughly explore and learn about various fields of interest.
+[Using LLM installed on local computer](/local-ai-deployment/). Originally, I was planning to buy a PC for gaming and considered getting a better graphics card to run local LLMs. Unexpectedly, my high-end computer bought a few years ago turned out to be useful, running most open-source models smoothly. This will make it easier for me to conduct experiments in cybersecurity scenarios, and I won’t have to endure ChatGPT’s slow speed for simple questions anymore. If the internet were to disappear in the future, I hope that what remains on the computer are these LLMs with extensive knowledge, allowing me to thoroughly explore and learn about various fields of interest.
 
 ![Install LLM on macOS](https://feei.cn/media/the-happiness-of-nov-2024/using-local-llm-everywhere-scaled.webp)
 ![Using LLM descrpt photos](https://feei.cn/media/the-happiness-of-nov-2024/IMG_5366-scaled.webp)
@@ -47,7 +48,7 @@ So many things happened in November that made me feel happy.
 ![](https://feei.cn/media/the-happiness-of-nov-2024/IMG_5351.webp)
 ![](https://feei.cn/media/the-happiness-of-nov-2024/IMG_5352.webp)
 
-**Remote control home computer**. Recently, while trying to [remotely control my home computer](https://feei.cn/remote-control-the-home-computer/), I found that when using Screen Sharing.app between two Macs with the latest macOS and M-series chips, you can enable [High-Performance mode](https://support.apple.com/zh-cn/guide/remote-desktop/apdf8e09f5a9/mac). This completely resolves the lag and color distortion issues of the original VNC-based remote control. It allows me to control my home computer from anywhere with nearly the same smoothness as using a local application. This solved my frequent need to access files and tools on my home computer from the office, and my sense of happiness at work has noticeably increased.
+**Remote control home computer**. Recently, while trying to [remotely control my home computer](/remotely-control-the-home-computer/), I found that when using Screen Sharing.app between two Macs with the latest macOS and M-series chips, you can enable [High-Performance mode](https://support.apple.com/zh-cn/guide/remote-desktop/apdf8e09f5a9/mac). This completely resolves the lag and color distortion issues of the original VNC-based remote control. It allows me to control my home computer from anywhere with nearly the same smoothness as using a local application. This solved my frequent need to access files and tools on my home computer from the office, and my sense of happiness at work has noticeably increased.
 
 **Keep the cats out to keep the workspace clean** . I like cats, but I don’t like cat hair. To keep the cats out of my workspace, I tried keeping the cats in their sunroom, but it was just too hot in there. I also tried blocking their entry into my workspace with various items, but all attempts failed. I installed a sliding glass door. Now, they can’t get in, I have a comfortable clean space.
 

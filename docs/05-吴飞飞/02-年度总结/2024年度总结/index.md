@@ -24,7 +24,7 @@ The 2024 annual review was completed just before the Chinese New Year. I achieve
 
 *From CTO’s Letter*
 
-**Promoted to P9**. I was successfully promoted during the most challenging period, with only one person in the BU nominated for promotion. After joining as a P8 at age 27 five years ago, I finally succeeded in getting promoted to P9 at the age of 32. Instead of happiness and excitement, I feel mostly gratitude toward the [key people in my work life](https://feei.cn/key-people-in-my-work-life/). This promotion taught me that alignment between hierarchy and role is crucial, and that [the rules for advancement in internet companies have changed in today’s era](https://feei.cn/experiences-and-lessons-from-promotion/).
+**Promoted to P9**. I was successfully promoted during the most challenging period, with only one person in the BU nominated for promotion. After joining as a P8 at age 27 five years ago, I finally succeeded in getting promoted to P9 at the age of 32. Instead of happiness and excitement, I feel mostly gratitude toward the [key people in my work life](https://feei.cn/key-people-in-my-work-life/). This promotion taught me that alignment between hierarchy and role is crucial, and that [the rules for advancement in internet companies have changed in today’s era](/fast-promotion/).
 
 ![](https://feei.cn/media/annual-review-for-2024/IMG_5743.webp)
 
@@ -39,7 +39,7 @@ The 2024 annual review was completed just before the Chinese New Year. I achieve
 
 ## 📃 Condense the Valuable Knowledge
 
-**Systematically and Comprehensively Summarize Cybersecurity Experiences** . In addition to refining the existing[Cybersecurity Interview Guide](https://feei.cn/sig/), continuously attempt to summarize and consolidate knowledge in areas such as[Cybersecurity Attack Techniques](https://feei.cn/cat/),[Cybersecurity Defense Systems](https://feei.cn/cds/), and[Cybersecurity Career Guide](https://feei.cn/ccg/). With more intuitive and understandable structures and presentation methods, clearly define the ideal content you wish to write.
+**Systematically and Comprehensively Summarize Cybersecurity Experiences** . In addition to refining the existing[Cybersecurity Interview Guide](https://feei.cn/sig/), continuously attempt to summarize and consolidate knowledge in areas such as[Cybersecurity Attack Techniques](/attack-techniques/),[Cybersecurity Defense Systems](/security-system/), and[Cybersecurity Career Guide](/sig/). With more intuitive and understandable structures and presentation methods, clearly define the ideal content you wish to write.
 
 **Starting from November, Monthly Reflection and Improvement** . Using clear and understandable goals as categories, I will summarize every month’s progress in areas such as “Do the Best at Work”, “Condense the Valuable Knowledge”, “Learning and Practicing AI”, “The most Comfortable Life”, “Travel Around the World”, “Open Eyes to the World”, “Financial Freedom”, “Health and Strong Body”. Ensure that I am moving in the right direction, allocating time and resources towards these goals, recognizing both gains and shortcomings, and implementing improvements for the next month. I am confident these goals will soon be achieved.
 
@@ -54,7 +54,7 @@ November 2024 in Review
 
 ## 🤖 Learning and Practicing AI
 
-**LLM Is Now an Essential Part of My Daily Workflow**. I’ve subscribed to ChatGPT to solve issues that other LLMs can’t handle well. I’ve also experimented with Gemini, Copilot, Kimi, and Doubao. In addition, I have [locally installed Open WebUI + Ollama to run variants of Qwen, Llama, DeepSeek, and Gemma for translation, text generation, and basic question-answering tasks](https://feei.cn/install-llm-on-macos/). I also use ComfyUI + Stable Diffusion on my local machine for image generation and processing, primarily for blog post images.
+**LLM Is Now an Essential Part of My Daily Workflow**. I’ve subscribed to ChatGPT to solve issues that other LLMs can’t handle well. I’ve also experimented with Gemini, Copilot, Kimi, and Doubao. In addition, I have [locally installed Open WebUI + Ollama to run variants of Qwen, Llama, DeepSeek, and Gemma for translation, text generation, and basic question-answering tasks](/local-ai-deployment/). I also use ComfyUI + Stable Diffusion on my local machine for image generation and processing, primarily for blog post images.
 
 ![Ollma-with-Open-WebUI](https://feei.cn/media/annual-review-for-2024/Ollma-with-Open-WebUI.webp)
 ![Install LLM on macOS](https://feei.cn/media/annual-review-for-2024/using-local-llm-everywhere-scaled.webp)

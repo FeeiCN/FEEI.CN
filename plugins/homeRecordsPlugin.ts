@@ -1,3 +1,4 @@
+import {addTrailingSlash} from '@docusaurus/utils-common';
 import {collectReferencePages} from './rehypeComplianceReferences';
 import {readFileSync} from 'node:fs';
 import path from 'node:path';
@@ -76,12 +77,13 @@ export default function homeRecordsPlugin(context: LoadContext): Plugin {
           date: String(doc.frontMatter.published_at ?? ''),
           title: doc.title,
           description: doc.description,
-          url: new URL(doc.permalink, siteUrl).href,
+          url: new URL(addTrailingSlash(doc.permalink), siteUrl).href,
         }))
         .filter((doc) => validPublicationDate(doc.date))
         .sort((first, second) => second.date.localeCompare(first.date) || first.url.localeCompare(second.url))
         .slice(0, 100);
-      const items = entries.map((entry) => `<item><title>${escapeXml(entry.title)}</title><link>${escapeXml(entry.url)}</link><guid isPermaLink="true">${escapeXml(entry.url)}</guid><description>${escapeXml(entry.description)}</description><pubDate>${new Date(`${entry.date}T00:00:00+08:00`).toUTCString()}</pubDate></item>`).join('\n');
+      // Keep existing item IDs stable for subscribers when canonical URLs change.
+      const items = entries.map((entry) => `<item><title>${escapeXml(entry.title)}</title><link>${escapeXml(entry.url)}</link><guid isPermaLink="true">${escapeXml(entry.url.replace(/\/$/, ''))}</guid><description>${escapeXml(entry.description)}</description><pubDate>${new Date(`${entry.date}T00:00:00+08:00`).toUTCString()}</pubDate></item>`).join('\n');
       feedXml = `<?xml version="1.0" encoding="UTF-8"?>\n<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom"><channel><title>吴飞飞 · 网络安全与人生系统</title><link>${escapeXml(siteUrl)}</link><description>安全研究、人生实践与日常记录的新文章。按首次发布日期排序，不固定更新频率。</description><language>zh-CN</language><atom:link href="${escapeXml(feedUrl)}" rel="self" type="application/rss+xml"/>${items}</channel></rss>`;
     },
     configureWebpack(_config, isServer) {

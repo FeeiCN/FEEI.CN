@@ -1,3 +1,5 @@
+import {applyTrailingSlash} from '@docusaurus/utils-common';
+import useDocusaurusContext from '@docusaurus/useDocusaurusContext';
 import Magnifier from './Magnifier';
 import React, {useEffect, useMemo, useRef, useState} from 'react';
 import {Dialog, Portal} from '@chakra-ui/react';
@@ -14,6 +16,7 @@ function recent() {
 
 export default function SearchBar() {
   const history = useHistory();
+  const {siteConfig} = useDocusaurusContext();
   const input = useRef(null);
   const trigger = useRef(null);
   const [open, setOpen] = useState(false);
@@ -71,7 +74,7 @@ export default function SearchBar() {
       try { localStorage.setItem(recentKey, JSON.stringify([query, ...saved.filter(q => q !== query)].slice(0, 4))); } catch {}
     }
     changeOpen(false);
-    history.push(url);
+    history.push(applyTrailingSlash(url, siteConfig));
   }
   function navigate(event) {
     if (event.nativeEvent.isComposing) return;

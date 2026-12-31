@@ -89,11 +89,11 @@ async function incremental(run, args) {
   const previous = process.env.FEEI_SSG_PREVIOUS;
   let pages, entries, shared, head, reused;
   try {
-    if (siteConfig.baseUrl !== '/' || siteConfig.trailingSlash !== undefined || args.router === 'hash') return run(args);
+    if (siteConfig.baseUrl !== '/' || siteConfig.trailingSlash === false || args.router === 'hash') return run(args);
     head = git('rev-parse', 'HEAD');
     pages = fingerprints(props);
     entries = entryFiles(read(clientManifestPath));
-    shared = hash([new Date().getFullYear(), props.headTags, props.preBodyTags, props.postBodyTags,
+    shared = hash([new Date().getFullYear(), siteConfig.trailingSlash, props.headTags, props.preBodyTags, props.postBodyTags,
       read(path.join(props.generatedFilesDir, 'globalData.json')),
       read(path.join(props.generatedFilesDir, 'home-records-plugin/default/references.json'))]);
     const state = previousState(file, previous, shared);

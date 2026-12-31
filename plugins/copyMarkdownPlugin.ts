@@ -1,3 +1,4 @@
+import {addTrailingSlash} from '@docusaurus/utils-common';
 import fs from 'node:fs';
 import path from 'node:path';
 import type {IncomingMessage, ServerResponse} from 'node:http';
@@ -43,7 +44,7 @@ function injectUrlIntoFrontMatter(markdown: string, siteUrl: string): string {
   const slugMatch = fmContent.match(/^slug:\s*(.+)$/m);
   if (!slugMatch) return markdown;
 
-  const slug = slugMatch[1].trim();
+  const slug = addTrailingSlash(slugMatch[1].trim());
   const fullUrl = `${siteUrl}${slug.startsWith('/') ? slug : '/' + slug}`;
   const newFmContent = fmContent.replace(/^(slug:\s*.+)$/m, `$1\nurl: ${fullUrl}`);
   return markdown.replace(fmMatch[0], `---\n${newFmContent}\n---`);

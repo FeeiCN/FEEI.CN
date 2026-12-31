@@ -54,6 +54,10 @@ for (const [location, expectedCountry] of [['札幌', 'JP'], ['函馆', 'JP']]) 
 }
 
 test('normalization removes administrative suffixes without adding any', () => {
-  assert.equal(resolver.normalizePlaceName('杭州市'), resolver.normalizePlaceName('杭州'));
+  for (const city of ['杭州', '广州', '苏州']) {
+    assert.equal(resolver.normalizePlaceName(city), city);
+    assert.equal(resolver.normalizePlaceName(city + '市'), city);
+  }
+  assert.equal(resolver.normalizePlaceName('甘孜藏族自治州'), '甘孜藏族');
   assert.equal(resolver.normalizePlaceName('蕲春县'), resolver.normalizePlaceName('蕲春'));
 });

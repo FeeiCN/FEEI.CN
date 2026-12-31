@@ -359,7 +359,8 @@ export default function ImageLightbox() {
           isTallPortrait && !looksLikeDocument && (darkRatio > 0.28 || averageSaturation < 0.32);
         const looksLikePoster = aspectRatio < 0.82 && !looksLikeDataCard && !looksLikeDocument;
         const looksLikeWideScreenshot =
-          aspectRatio > 1.55 && (darkRatio > 0.24 || lightRatio > 0.3 || averageSaturation < 0.34);
+          aspectRatio > 1.75 ||
+          (aspectRatio > 1.55 && (darkRatio > 0.24 || lightRatio > 0.3 || averageSaturation < 0.34));
         const looksLikeAppSnapshot =
           !looksLikeDocument &&
           !looksLikeDataCard &&
@@ -369,14 +370,13 @@ export default function ImageLightbox() {
           aspectRatio <= 1.8 &&
           (lightRatio > 0.3 || darkRatio > 0.3 || averageSaturation < 0.3);
         const looksLikeScreenshot =
-          aspectRatio > 1.75 ||
           looksLikeDocument ||
           looksLikeDataCard ||
           looksLikeAppSnapshot ||
           looksLikeWideScreenshot;
 
         image.classList.toggle('markdownImage--screenshot', looksLikeScreenshot);
-        image.classList.toggle('markdownImage--wideScreenshot', looksLikeWideScreenshot && looksLikeScreenshot);
+        image.classList.toggle('markdownImage--wideScreenshot', looksLikeWideScreenshot);
         image.classList.toggle('markdownImage--document', looksLikeDocument);
         image.classList.toggle('markdownImage--card', looksLikeDataCard);
         image.classList.toggle('markdownImage--appSnapshot', looksLikeAppSnapshot);

@@ -44,18 +44,14 @@ function HomeReading({reviews}: {reviews: HomeAnnualReview[]}): ReactNode {
           <span>从漏洞研究到企业安全建设，</span>
           <span>记录安全与 AI 的实践和判断。</span>
         </p>
-        <p className={styles.heroDescription}>记住生活，改善选择，积累认识。</p>
+        <p className={styles.heroDescription}>平时写日记，想法变了就回来改文章。</p>
         <Link className={styles.introLink} to="/security-engineering">了解高等级安全体系 <Arrow /></Link>
       </Tabs.Content>
       <Tabs.Content value="reading" className={styles.readingPanel} aria-label="三篇精选阅读">
-        {featuredReading.map((item, index) => (
+        {featuredReading.map(item => (
           <Link key={item.to} to={item.to} className={styles.readingItem}>
-            <span className={styles.itemIndex}>{String(index + 1).padStart(2, '0')}</span>
-            <div>
-              <span className={styles.itemTitle}>{item.title}</span>
-              <p>{item.description}</p>
-            </div>
-            <Arrow />
+            <span className={styles.itemTitle}>{item.title}</span>
+            <p>{item.description}</p>
           </Link>
         ))}
       </Tabs.Content>

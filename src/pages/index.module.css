@@ -13,7 +13,6 @@
   --home-rule: #ddd;
   --home-accent: #292929;
   --home-accent-rgb: 41 41 41;
-  --home-index: #5e5e5e;
   --home-legal: #616161;
   --home-text-shadow: none;
   min-height: 100svh;
@@ -29,7 +28,6 @@
   --home-rule: #3d3d3d;
   --home-accent: #eee;
   --home-accent-rgb: 238 238 238;
-  --home-index: #bdbdbd;
   --home-legal: #aaa;
   --home-text-shadow: 0 2px 18px #090909;
 }
@@ -200,17 +198,9 @@
   );
 }
 .readingItem {
-  display: grid;
-  grid-template-columns: 24px minmax(0, 1fr) 18px;
-  align-items: baseline;
-  gap: 0.8rem;
+  display: block;
   padding: 0.85rem 0.3rem;
   border-bottom: 1px solid var(--home-rule);
-}
-.itemIndex {
-  color: var(--home-index);
-  font-size: 12px;
-  font-variant-numeric: tabular-nums;
 }
 .itemTitle {
   font-size: 16px;
@@ -227,7 +217,6 @@
   text-decoration: underline;
   text-underline-offset: 0.3em;
 }
-.readingItem > span:last-child,
 .annualItem > span:last-child {
   color: var(--home-accent);
 }
@@ -451,8 +440,6 @@
     min-height: 44px;
   }
   .readingItem {
-    grid-template-columns: 16px minmax(0, 1fr) 14px;
-    gap: 0.5rem;
     padding-block: 0.75rem;
   }
   .itemTitle {

@@ -44,10 +44,12 @@ function Navigation({version, pathname, close}: {version: Version; pathname: str
   }, [frame]);
 
   function row(item: Item, index: number) {
-    const {name, number} = sidebarLabel(item.label);
+    const period = item.incident && item.label.match(/^(\d{4}(?:[—–-]\d{4})?)(?:年|-)\s*(.+)$/);
+    const {name, number} = sidebarLabel(period ? period[2] : item.label);
     const current = item.href?.replace(/\/$/, '') === pathname;
     const content = <>
-      {item.date ? <time dateTime={item.date}>{item.date.slice(-2)}</time> :
+      {item.incident ? <span className={styles.year}>{period && period[1].replace(/[—–-]/, '–\n')}</span> :
+        item.date ? <time dateTime={item.date}>{item.date.slice(-2)}</time> :
         current && item.icon ? <span className={styles.currentMark} aria-hidden /> :
         <SidebarIcon icon={item.icon} disableHover />}
       <span className={styles.text} data-standard={number ? true : undefined}>
@@ -61,6 +63,7 @@ function Navigation({version, pathname, close}: {version: Version; pathname: str
       ? <button type="button" className={styles.row} key={index} data-selected={frame.selected === item || undefined}
           data-current={item.current} onClick={() => enter(item)}>{content}</button>
       : <Link className={styles.row} key={index} to={item.href!} onClick={close}
+          data-incident={item.incident} aria-label={period ? item.label : undefined}
           aria-current={current ? 'page' : undefined}>{content}</Link>;
   }
 

@@ -114,7 +114,32 @@
   background: currentColor;
 }
 .row[aria-current] .text > span {display: block;}
-.row[aria-current] time {color: inherit;}
+.row[data-incident] {
+  position: relative;
+  align-items: baseline;
+  padding-inline: 18px 8px;
+  gap: 7px;
+  font-size: 15px;
+  line-height: 1.55;
+}
+.row[data-incident] .text > span {display: block; text-wrap: pretty;}
+.year {
+  flex: 0 0 3.1em;
+  white-space: pre;
+  color: var(--feei-text-secondary);
+  font-size: 13px;
+}
+.row[data-incident][aria-current]::before {
+  content: '';
+  position: absolute;
+  top: 19px;
+  left: 3px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.row[aria-current] time, .row[aria-current] .year {color: inherit;}
 @keyframes enter {
   from {opacity: 0; transform: translateX(10px);}
 }
@@ -137,17 +162,14 @@
   align-items: center;
   justify-content: space-between;
   gap: 6px;
-  padding: 8px 4px;
+  padding: 4px 12px;
 }
 .quick a {
-  flex: 1;
-  text-align: center;
   font-size: 14px;
   line-height: 44px;
-  border-radius: 8px;
-  background: var(--ifm-color-emphasis-100);
   color: inherit;
 }
+.quick a:is(:hover, :focus-visible) {text-decoration: underline; text-underline-offset: 4px;}
 .group {
   padding: 4px 0;
   border-top: 1px solid var(--ifm-color-emphasis-200);

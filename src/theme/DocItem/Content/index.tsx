@@ -76,12 +76,13 @@ export default function DocItemContent({children}: Props): ReactNode {
     };
   }, [children]);
   const syntheticTitle = useSyntheticTitle();
-  const {frontMatter} = useDoc();
+  const {frontMatter, metadata} = useDoc();
   const diary = typeof frontMatter.slug === 'string' && /^\/\d{4}-\d{2}-\d{2}\/?$/.test(frontMatter.slug);
   const icon = getDocIcon(frontMatter as Record<string, unknown>);
 
   return (
-    <div ref={article} className={clsx(ThemeClassNames.docs.docMarkdown, 'markdown', styles.themeDocMarkdown)}>
+    <div ref={article} className={clsx(ThemeClassNames.docs.docMarkdown, 'markdown', styles.themeDocMarkdown)}
+      data-security={metadata.source.startsWith('@site/docs/01-网络安全/') || undefined}>
       {syntheticTitle && (
         <DocArticleHeader>
           <Heading as="h1">

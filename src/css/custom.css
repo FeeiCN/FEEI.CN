@@ -313,7 +313,7 @@ html:has(.main-wrapper > .docs-doc-page) {
   text-align: center;
   font-size: 16px;
   line-height: 1.6;
-  opacity: 0.48;
+  opacity: 0.38;
   transition: opacity 0.15s ease;
 }
 
@@ -496,10 +496,20 @@ html:has(.main-wrapper > .docs-doc-page) {
 
 .markdown p:not(:has(:is(.markdownImageFrame, .markdownImageBlock) ~ :is(.markdownImageFrame, .markdownImageBlock))) > .markdownImageFrame img,
 .markdown p:not(:has(:is(.markdownImageFrame, .markdownImageBlock) ~ :is(.markdownImageFrame, .markdownImageBlock))) > .markdownImageBlock > .markdownImageFrame img {
-  border-radius: 0.75rem;
+  border-radius: inherit;
+}
+
+.markdown[data-security] .markdownImageFrame:has(> img.markdownImage--wideScreenshot) {
+  border-radius: 0;
+  box-shadow: none;
+  outline: 1px solid var(--feei-border);
 }
 
 @media (max-width: 640px) {
+  .markdown[data-security] > p:has(> :only-child img.markdownImage--wideScreenshot) {
+    margin-inline: -16px;
+  }
+
   .markdown p:has(> :is(.markdownImageFrame, .markdownImageBlock) + :is(.markdownImageFrame, .markdownImageBlock)):not([data-justified]) {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 0.4rem;
@@ -2093,6 +2103,10 @@ table.standard-consent-example .feei-table-wrap[data-columns='3'] > table :is(th
     width: 32px;
     height: 32px;
     line-height: 32px;
+  }
+  .theme-doc-markdown :is(h2, h3, h4, h5, h6) > .hash-link::before {
+    width: 14px;
+    height: 14px;
   }
 }
 

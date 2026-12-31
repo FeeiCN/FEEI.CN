@@ -10,6 +10,7 @@ export type Item = {
   count?: number;
   badge?: string;
   date?: string;
+  incident?: boolean;
   current?: boolean;
   overview?: boolean;
 };
@@ -43,6 +44,7 @@ function section(label: string, items: PropSidebarItem[], href?: string): Item {
     if (!child.href && !child.children) continue;
     child.date = child.href?.match(/^\/(\d{4}-\d{2}-\d{2})\/?$/)?.[1];
     if (child.date) child.label = child.label.replace(/^\d{2}-\d{2}\s*·\s*/, '');
+    else if (item.type === 'link' && href?.replace(/\/$/, '') === '/cyber-incidents') child.incident = true;
     else child.icon = item.customProps?.icon as string | undefined;
     child.badge = (item.customProps?.sidebar_badge as {text?: string})?.text;
     children.push(child);

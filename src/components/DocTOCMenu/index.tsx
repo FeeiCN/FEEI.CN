@@ -52,7 +52,7 @@ export default function DocTOCMenu({hasTOC, breadcrumbs, actions}: {
       <Portal>
         <Popover.Positioner>
           <Popover.Content className={styles.content} aria-label={label}>
-            {breadcrumbs}
+            {!hasTOC && breadcrumbs}
             {hasTOC && <>
               <Popover.Title className={styles.title}>{label}</Popover.Title>
               <nav ref={links} className={styles.links} aria-label="本页章节" onClick={(event) => {

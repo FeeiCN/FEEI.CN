@@ -25,7 +25,7 @@
 .trigger kbd { margin-left: auto; border: none; box-shadow: none; background: none; font-size: 12px; }
 .trigger svg, .field svg { flex-shrink: 0; }
 .backdrop, .positioner { position: fixed; inset: 0; z-index: 2100; }
-.backdrop { background: rgb(0 0 0 / 35%); backdrop-filter: blur(4px); }
+.backdrop { background: rgb(0 0 0 / 32%); }
 .positioner { display: flex; justify-content: center; align-items: flex-start; padding: 14dvh 12px 12px; }
 .panel {
   display: flex;
@@ -36,8 +36,8 @@
   color: var(--ifm-font-color-base);
   background: var(--ifm-background-surface-color);
   border: 1px solid var(--feei-border);
-  border-radius: 16px;
-  box-shadow: 0 20px 70px #0003;
+  border-radius: 7px;
+  box-shadow: 0 4px 18px rgb(0 0 0 / 8%);
   font-size: 15px;
 }
 .field { padding: 14px 18px; border-bottom: 1px solid var(--feei-border); }
@@ -45,7 +45,7 @@
 .field button { position: static; padding: 3px 7px; border: 1px solid var(--feei-border); border-radius: 6px; font-size: 12px; color: var(--feei-text-secondary); }
 .list { overflow-y: auto; overscroll-behavior: contain; padding: 8px; }
 .label { font-size: 12px; color: var(--feei-text-secondary); padding: 10px 12px 5px; }
-.panel .row, .panel .chapter, .panel .full { width: 100%; padding: 10px 12px; text-align: left; border-radius: 8px; overflow-wrap: anywhere; }
+.panel .row, .panel .chapter, .panel .full { width: 100%; padding: 10px 12px; text-align: left; border-radius: 4px; overflow-wrap: anywhere; }
 .panel .chapter { padding: 7px 12px 7px 26px; font-size: 14px; color: var(--feei-text-secondary); }
 .row small { flex-shrink: 0; margin-left: auto; font-size: 12px; color: var(--feei-text-secondary); }
 .panel .full { justify-content: space-between; border-radius: 0; border-top: 1px solid var(--feei-border); padding: 13px 20px; }

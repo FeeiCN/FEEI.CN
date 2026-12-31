@@ -17,7 +17,7 @@ export function matches(query, chapters) {
     groups.set(doc, list);
   }
   return [...groups].flatMap(([doc, list]) => [
-    {label: doc.t, url: doc.u, kind: doc.kind ?? '文章'},
+    {label: doc.t, url: doc.u, kind: doc.kind},
     ...list,
   ]);
 }

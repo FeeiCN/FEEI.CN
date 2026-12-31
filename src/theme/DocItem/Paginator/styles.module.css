@@ -47,22 +47,33 @@
 
 @media (max-width: 640px) {
   .paginator {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 1.25rem;
-    margin-top: 2.8rem;
+    display: block;
+    margin-top: 1.6rem;
+    padding-top: 0;
   }
 
   .item {
-    width: 100%;
-    padding: 0.55rem 0;
+    display: grid;
+    grid-template-columns: 3.2rem minmax(0, 1fr);
+    align-items: baseline;
+    gap: 0.4rem;
+    padding: 0.85rem 0;
+    text-align: left;
   }
 
-  .next {
-    align-items: flex-end;
-    text-align: right;
+  .item + .item { border-top: 1px solid var(--feei-border); }
+
+  .direction {
+    font-size: 13px;
+    letter-spacing: 0;
+    color: var(--feei-text-secondary);
   }
 
   .title {
-    font-size: 0.94rem;
+    font-size: 1rem;
+    font-weight: 500;
+    line-height: 1.55;
+    overflow-wrap: anywhere;
+    text-wrap: pretty;
   }
 }

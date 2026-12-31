@@ -178,15 +178,24 @@
   font-variant-numeric: tabular-nums;
 }
 .topic-guide li:focus-within { outline: 1px solid var(--ifm-color-emphasis-500); }
-.security-overview small { flex-shrink: 0; }
+.theme-doc-markdown .topic-guide.security-overview li { padding: 0; }
+.security-overview li::before,
+.security-overview li > a:first-child::after { content: none; }
+.theme-doc-markdown .security-overview li > a:first-child:not(.hash-link) {
+  display: grid;
+  grid-template-columns: 9em 1fr;
+  gap: 3px 12px;
+  padding-block: 12px;
+  line-height: 1.5;
+}
+.security-overview strong { font-weight: 600; }
+.security-overview small { margin: 0; font-size: 14px; line-height: 1.6; text-wrap: pretty; }
 @media (max-width: 660px) {
   .theme-doc-markdown .security-overview li > a:first-child:not(.hash-link) {
-    display: grid;
-    grid-template-columns: 1fr auto;
-    gap: 2px 8px;
+    grid-template-columns: 1fr;
+    padding-block: 10px;
   }
-  .security-overview strong { line-height: 1.5; text-wrap: balance; }
-  .security-overview small { grid-row: 2; margin-left: 0; line-height: 1.5; }
+  .security-overview small { font-size: 13px; }
 }
 .security-flow, .security-roles, .security-journey {
   margin: 1.3rem 0;

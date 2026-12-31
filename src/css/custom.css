@@ -1723,10 +1723,35 @@ table.standard-consent-example .feei-table-wrap[data-columns='3'] > table :is(th
   height: 100%;
   object-fit: contain;
   background: var(--ifm-color-emphasis-200);
-  transition: opacity 180ms ease;
+  transition: opacity 180ms ease, filter 180ms ease, transform 180ms ease;
 }
 
-.dailyRecordMediaFrame--loading img,
+.dailyRecordMediaFrame--loading img {
+  filter: blur(10px);
+  opacity: 0.5;
+  pointer-events: none;
+}
+
+.dailyRecordOpenPhoto {
+  position: absolute;
+  inset: 0;
+  border: 0;
+  background: transparent;
+  cursor: zoom-in;
+}
+
+.dailyRecordOpenPhoto:focus-visible,
+.dailyRecordMediaMessage:focus-visible {
+  outline: 3px solid white;
+  outline-offset: -5px;
+  box-shadow: inset 0 0 0 7px #222;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dailyRecordMediaFrame img,
+  .dailyRecordMediaFrame video { transition: none; }
+}
+
 .dailyRecordMediaFrame--loading video,
 .dailyRecordMediaFrame--error img,
 .dailyRecordMediaFrame--error video {
@@ -1746,24 +1771,14 @@ table.standard-consent-example .feei-table-wrap[data-columns='3'] > table :is(th
   font-size: 0.78rem;
   line-height: 1.4;
   text-align: center;
-  pointer-events: none;
-}
-
-.dailyRecordMediaMessage--error {
-  background: rgba(255, 255, 255, 0.55);
-  color: var(--ifm-color-emphasis-700);
-  font: inherit;
+  background: var(--ifm-color-emphasis-100);
   cursor: pointer;
   pointer-events: auto;
 }
 
-.dailyRecordMediaMessage--error:hover {
+.dailyRecordMediaMessage:hover {
   color: var(--ifm-font-color-base);
   text-decoration: underline;
-}
-
-.dailyRecordPhotos .react-photo-album--image {
-  transition: transform 180ms ease, box-shadow 180ms ease;
 }
 
 .dailyRecordVideo {

@@ -25,6 +25,7 @@ type AlbumMedia = {
   mediaType: 'photo' | 'video';
   takenAt?: string;
   captureTime?: string;
+  caption?: string;
 };
 
 type MediaPhase = 'loading' | 'ready' | 'empty' | 'error';
@@ -138,15 +139,23 @@ export default function DailyRecordPhotos() {
             src: string;
           } => Boolean(entry.src));
         const uniqueMedia = [...new Map(candidates.map((entry) => [entry.src, entry])).values()];
-        const nextMedia = uniqueMedia.map((item) => ({
-          src: item.src,
-          width: item.width || 4,
-          height: item.height || 3,
-          alt: '',
-          mediaType: item.mediaType,
-          takenAt: item.takenAt,
-          captureTime: item.takenAt?.slice(11, 16),
-        } satisfies AlbumMedia));
+        let photos = 0;
+        let videos = 0;
+        const nextMedia = uniqueMedia.map((item): AlbumMedia => {
+          const label = item.mediaType === 'video' ? `第 ${++videos} 段视频` : `第 ${++photos} 张照片`;
+          const captureTime = item.takenAt?.slice(11, 16);
+          const [year, month, day] = item.takenAt?.slice(0, 10).split('-') ?? [];
+          return {
+            src: item.src,
+            width: item.width || 4,
+            height: item.height || 3,
+            alt: captureTime ? `${label}，拍摄于 ${captureTime}` : label,
+            mediaType: item.mediaType,
+            takenAt: item.takenAt,
+            captureTime,
+            caption: captureTime ? `拍摄于 ${year} 年 ${Number(month)} 月 ${Number(day)} 日 ${captureTime}` : undefined,
+          };
+        });
 
         if (!active) return;
         if (nextMedia.length === 0) {
@@ -249,6 +258,7 @@ export default function DailyRecordPhotos() {
                     className="dailyRecordVideo"
                     src={photo.src}
                     poster={videoPosterUrl(photo.src)}
+                    aria-label={photo.alt}
                     controls
                     preload="metadata"
                     playsInline
@@ -264,8 +274,9 @@ export default function DailyRecordPhotos() {
                     key={`${photo.src}:${itemRetries[photo.src] ?? 0}`}
                     className="react-photo-album--image"
                     src={photo.src}
-                    alt={photo.alt}
-                    data-caption={photo.captureTime && `拍摄于 ${photo.captureTime}`}
+                    alt=""
+                    data-photo-label={photo.alt}
+                    data-caption={photo.caption}
                     loading={index < 2 ? 'eager' : 'lazy'}
                     decoding="async"
                     fetchPriority={index === 0 ? 'high' : 'auto'}
@@ -277,11 +288,16 @@ export default function DailyRecordPhotos() {
                     onError={() => markMediaError(photo.src)}
                   />
                 )}
-                {itemPhases[photo.src] === 'loading' ? (
-                  <span className="dailyRecordMediaMessage" role="status">加载中…</span>
-                ) : null}
-                {photo.takenAt && (
-                  <time className="dailyRecordMediaTime" dateTime={photo.takenAt} aria-label={`拍摄于 ${photo.captureTime}`}>
+                {photo.mediaType === 'photo' && itemPhases[photo.src] === 'loaded' && (
+                  <button
+                    type="button"
+                    className="dailyRecordOpenPhoto"
+                    aria-label={`放大${photo.alt}`}
+                    aria-haspopup="dialog"
+                  />
+                )}
+                {photo.takenAt && itemPhases[photo.src] === 'loaded' && (
+                  <time className="dailyRecordMediaTime" dateTime={photo.takenAt} aria-hidden="true">
                     <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none"
                       stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
                       {photo.mediaType === 'video' ? (
@@ -301,7 +317,8 @@ export default function DailyRecordPhotos() {
                 )}
                 {itemPhases[photo.src] === 'error' ? (
                   <button
-                    className="dailyRecordMediaMessage dailyRecordMediaMessage--error"
+                    className="dailyRecordMediaMessage"
+                    aria-label={`${photo.alt}，加载失败，重试`}
                     type="button"
                     onClick={(event) => {
                       event.stopPropagation();

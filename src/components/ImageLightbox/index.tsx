@@ -285,7 +285,7 @@ export default function ImageLightbox() {
       width: image.naturalWidth || image.width,
       height: image.naturalHeight || image.height,
       msrc: image.currentSrc || image.src,
-      alt: image.alt || '',
+      alt: image.dataset.photoLabel || image.alt || '',
     }));
     lightbox.loadAndOpen(targetIndex, slides);
   }, []);
@@ -489,8 +489,9 @@ export default function ImageLightbox() {
         return;
       }
 
-      const frame = target.closest<HTMLElement>('.markdownImageFrame');
-      const image = target instanceof HTMLImageElement ? target : frame?.querySelector<HTMLImageElement>('img');
+      const frame = target.closest<HTMLElement>('.markdownImageFrame, .dailyRecordOpenPhoto');
+      const container = frame?.closest('.dailyRecordMediaFrame') ?? frame;
+      const image = target instanceof HTMLImageElement ? target : container?.querySelector<HTMLImageElement>('img');
       if (!image || image.closest('button, [role="button"]')) {
         return;
       }
@@ -514,7 +515,9 @@ export default function ImageLightbox() {
       }
 
       const pageImages = Array.from(markdownRoot.querySelectorAll('img')).filter(
-        (image) => !image.closest('button, [role="button"]') && image.width > 48 && image.height > 48,
+        (image) => image.closest('.dailyRecordMediaFrame')
+          ? !image.closest('.dailyRecordMediaFrame--error')
+          : !image.closest('button, [role="button"]') && image.width > 48 && image.height > 48,
       );
       const targetIndex = pageImages.indexOf(image);
       if (targetIndex < 0) {

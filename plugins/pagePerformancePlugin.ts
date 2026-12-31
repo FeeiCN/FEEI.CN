@@ -13,7 +13,7 @@ export default function pagePerformancePlugin(): Plugin {
       const cache = config.experiments?.cache as {version?: string} | undefined;
       if (cache?.version) {
         const hash = createHash('sha256');
-        for (const file of ['link_intent_loader.cjs', 'search_worker_loader.cjs', 'markdown_dependencies_loader.cjs']) {
+        for (const file of ['link_intent_loader.cjs', 'search_worker_loader.cjs', 'markdown_dependencies_loader.cjs', 'inline_png_loader.cjs']) {
           hash.update(readFileSync(path.resolve(__dirname, '../scripts', file)));
         }
         if (process.env.FEEI_SPLIT_BUILD === 'true') {
@@ -37,10 +37,16 @@ export default function pagePerformancePlugin(): Plugin {
         enforce: 'pre' as const,
         use: [path.resolve(__dirname, '../scripts/markdown_dependencies_loader.cjs')],
       };
-      if (isServer) return {module: {rules: [markdownRule]}};
+      const imageRule = {
+        test: /\.mdx?$/,
+        include: path.resolve(__dirname, '../docs'),
+        enforce: 'post' as const,
+        use: [{loader: path.resolve(__dirname, '../scripts/inline_png_loader.cjs'), options: {isServer}}],
+      };
+      if (isServer) return {module: {rules: [markdownRule, imageRule]}};
       return {
         module: {
-          rules: [markdownRule, {
+          rules: [markdownRule, imageRule, {
             test: /[\\/]@docusaurus[\\/]core[\\/]lib[\\/]client[\\/]exports[\\/]Link\.js$/,
             enforce: 'pre',
             use: [path.resolve(__dirname, '../scripts/link_intent_loader.cjs')],

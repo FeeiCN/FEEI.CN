@@ -64,3 +64,66 @@ test('music metadata bypasses cached responses from before CORS was enabled', ()
   assert.ok(lyrics.length > 0);
   assert.ok(lyrics.every(track => new URL(track.lrc).searchParams.get('v') === version));
 });
+
+test('published image sizes are selected without losing the original or existing attributes', () => {
+  const photo = {type: 'image', url: '/media/202606首尔/highway-to-seoul.png', data: {hProperties: {title: '首尔'}}};
+  const regular = {type: 'image', url: '/media/other.png'};
+  const link = {type: 'link', url: photo.url};
+  remarkStaticMedia()({type: 'root', children: [photo, regular, link]});
+  assert.equal(photo.url, 'https://feei.cn/media/202606首尔/highway-to-seoul.w960.webp');
+  const props = photo.data.hProperties;
+  assert.equal(props['data-original'], 'https://feei.cn/media/202606首尔/highway-to-seoul.png');
+  assert.equal(props.title, '首尔');
+  assert.equal(props.srcSet, photo.url.replace('w960', 'w480') + ' 480w, ' + photo.url + ' 960w');
+  assert.deepEqual([props.width, props.height], [960, 1280]);
+  assert.equal(link.url, props['data-original']);
+  assert.equal(regular.url, 'https://feei.cn/media/other.png');
+  assert.equal(regular.data, undefined);
+});
+
+test('embedded PDF and its download bypass page URL normalization', () => {
+  const nodes = [['iframe', 'src'], ['a', 'href']].map(([name, attr]) => ({
+    type: 'mdxJsxFlowElement', name, attributes: [{name: attr, value: '/media/files/slides.pdf'}],
+  }));
+  const link = {type: 'mdxJsxTextElement', name: 'a', attributes: [{name: 'href', value: '/about/'}]};
+  remarkStaticMedia()({type: 'root', children: [...nodes, link]});
+  for (const item of nodes) assert.equal(item.attributes[0].value, 'https://feei.cn/media/files/slides.pdf');
+  const html = {type: 'html', value: '<iframe src="/media/files/slides.pdf"></iframe><a href="/media/files/slides.pdf">下载</a>'};
+  remarkStaticMedia()(html);
+  assert.equal(html.value, '<iframe src="https://feei.cn/media/files/slides.pdf"></iframe><a href="https://feei.cn/media/files/slides.pdf">下载</a>');
+  assert.equal(link.attributes[0].value, '/about/');
+});
+
+test('historical links are updated without modifying code samples', () => {
+  const url = 'https://feei.cn/recruiting/';
+  const link = {type: 'link', url};
+  const sample = {type: 'code', value: url};
+  remarkStaticMedia()({type: 'root', children: [link, sample]});
+  assert.equal(link.url, 'https://talent.antgroup.com/');
+  assert.equal(sample.value, url);
+});
+
+test('large inline PNGs are emitted once by the client and use the same SSR address', () => {
+  const compile = jiti(path.join(siteDir, 'scripts/inline_png_loader.cjs'));
+  const files = [];
+  const bytes = Buffer.concat([Buffer.from('89504e470d0a1a0a', 'hex'), Buffer.alloc(4200)]);
+  const url = 'data:image/png;base64,' + bytes.toString('base64');
+  const source = 'img({src: "' + url + '", alt: "' + url + '"})';
+  const run = (input, isServer) => compile.call({getOptions: () => ({isServer}), emitFile: (...args) => files.push(args)}, input);
+  const js = run(source, false);
+  assert.equal(run(source, true), js);
+  assert.equal(files.length, 1);
+  assert.match(files[0][0], /^assets\/images\/inline-[a-f0-9]{24}\.png$/);
+  assert.deepEqual(files[0][1], bytes);
+  assert.equal(js, source.replace(url, '/' + files[0][0]));
+  const small = source.replace(url, 'data:image/png;base64,iVBORw0KGgoAAA==');
+  assert.equal(run(small, false), small);
+});
+
+test('Markdown file images use a small inline budget without changing unrelated modules', () => {
+  const compile = jiti(path.join(siteDir, 'scripts/inline_png_loader.cjs'));
+  const request = '!/node_modules/url-loader/dist/cjs.js?limit=10000&name=assets/images/[name]-[contenthash].[ext]!./figure.png';
+  assert.equal(compile(request), request.replace('limit=10000', 'limit=2048'));
+  const other = request.replace('assets/images', 'assets/files');
+  assert.equal(compile(other), other);
+});

@@ -282,8 +282,8 @@ export default function ImageLightbox() {
     const slides = pageImages.map((image) => ({
       element: image,
       src: image.dataset.original || image.currentSrc || image.src,
-      width: image.naturalWidth || image.width,
-      height: image.naturalHeight || image.height,
+      width: (image.dataset.original && numberAttribute(image, 'width')) || image.naturalWidth || image.width,
+      height: (image.dataset.original && numberAttribute(image, 'height')) || image.naturalHeight || image.height,
       msrc: image.currentSrc || image.src,
       alt: image.dataset.photoLabel || image.alt || '',
     }));
@@ -505,6 +505,7 @@ export default function ImageLightbox() {
         const source = image.currentSrc || image.src;
         const url = new URL(source, window.location.href);
         url.searchParams.set('retry', String(Date.now()));
+        if (image.srcset) image.removeAttribute('srcset');
         image.src = url.toString();
         return;
       }

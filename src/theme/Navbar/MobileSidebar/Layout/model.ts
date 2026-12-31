@@ -56,7 +56,7 @@ function section(label: string, items: PropSidebarItem[], href?: string): Item {
   }
   if (href) {
     const title = /^\d{4}$/.test(label) ? '年度总结' : label.endsWith('月') ? '月度总结' : '概览';
-    children.unshift({label: title, href, icon: "book-open", overview: true});
+    children.unshift({label: title, href, icon: 'book-open', overview: true});
   }
   return {label, children, count: countArticles(items)};
 }
@@ -111,7 +111,7 @@ export function shortcuts(root: Item, recent: string[]) {
     if (item.date && item.date > latest) latest = item.date;
     if (item.href && recent.includes(item.href)) {
       const label = item.date ? `${item.date} · ${item.label}`
-        : parent && item.overview ? parent.label : item.label;
+        : parent && item.overview ? parent.label + (item.label === '概览' ? '' : item.label) : item.label;
       articles.set(item.href, {label, href: item.href});
     }
     item.children?.forEach(child => visit(child, item));

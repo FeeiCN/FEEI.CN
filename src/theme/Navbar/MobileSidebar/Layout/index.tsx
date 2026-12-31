@@ -35,7 +35,8 @@ function Navigation({version, pathname, close}: {version: Version; pathname: str
   }
   useLayoutEffect(() => {
     const el = list.current!;
-    const target = el.querySelector<HTMLElement>('[aria-current="page"], [data-selected]');
+    const target = el.querySelector<HTMLElement>('[data-selected]') ??
+      el.querySelector<HTMLElement>('[aria-current="page"]:not([data-recent] *)');
     el.scrollTop = frame.top ?? (target ? target.offsetTop - (el.clientHeight - target.offsetHeight) / 2 : 0);
     (target ?? el).focus({preventScroll: true});
   }, [frame]);
@@ -74,7 +75,7 @@ function Navigation({version, pathname, close}: {version: Version; pathname: str
       }}>
       {parent && <div className={styles.toolbar}>
         <button type="button" onClick={back} aria-label={`返回${parent.label}`}>←</button>
-        <strong aria-live="polite">{frame.item.label}</strong>
+        <strong aria-live="polite">{/^\d{4}$/.test(parent.label) && frame.item.label.endsWith('月') && `${parent.label}年`}{frame.item.label}</strong>
         {stack.length > 2 && <button type="button" onClick={() => setStack([{item: root}])}>主菜单</button>}
       </div>}
       <div className={styles.list} ref={list} key={stack.length} tabIndex={-1}>
@@ -98,7 +99,7 @@ function Navigation({version, pathname, close}: {version: Version; pathname: str
               {open && item.children.map(row)}
             </section>;
           })}
-          {!!history.length && <section className={styles.group}>
+          {!!history.length && <section className={styles.group} data-recent>
             <div className={styles.recent}>
               <strong>最近阅读</strong>
               <button type="button" className="clean-btn" aria-label="清空最近阅读" onClick={() => {

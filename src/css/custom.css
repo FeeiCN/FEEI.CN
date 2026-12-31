@@ -46,6 +46,14 @@ html {
   }
 }
 
+@media (max-width: 640px) {
+  .theme-doc-markdown p:has(> .katex) {
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
+    padding-block: 0.25em;
+  }
+}
+
 .katex-display {
   margin: 1rem 0;
   padding: 0.75em 0.15em;

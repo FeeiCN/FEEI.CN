@@ -18,6 +18,10 @@ Docusaurus 配置相关规则。
 
 不要为了形式上的层级，把单篇文章包装成“同名目录 + `index.md`”。
 
+## 导航与主题
+
+处理 navbar、sidebar、dropdown 和 active 状态时，优先检查 `src/theme/` 的主题覆盖或通用客户端逻辑。修改后界面没有变化，先确认开发服务已重新编译，必要时按[多会话本地开发](./仓库结构.md#多会话本地开发)重启 `npm run start`。
+
 ## 侧边栏
 
 `sidebars.ts` 主要使用基于目录结构的自动侧边栏，因此**移动文档会直接影响导航**。网络空间安全使用统一的 `securityEngineeringSidebar`，AI 内容随所属栏目生成导航，不设置独立 AI 顶栏或侧边栏。

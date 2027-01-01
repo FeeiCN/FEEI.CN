@@ -7,6 +7,10 @@ description: 处理 GitHub Issue 的来源材料，包括逐图提取文字和�
 
 把 GitHub Issue 中的观点沉淀到站内文档的流程。
 
+## Issue 指派
+
+在本仓库新建 Issue 时默认指派给 `FeeiCN`，自动化程序在创建请求中设置负责人。更新、复用或评论已有 Issue 时保留负责人，不批量补指派历史 Issue。指派只表示待审阅或处理，不代表执行承诺、批准或发布授权。
+
 ## 流程
 
 1. 用 `gh issue list` 或 `gh issue view <number> --comments --json number,title,author,body,comments,url` 读取待处理 issue。

@@ -521,7 +521,10 @@ async function checkArticleDetails(page, goto, width, dark) {
   await ready('/');
   await expect(page.getByText('从 2012 年开始记录', {exact: true}).first()).toBeVisible();
   await ready('/about/');
-  await expect(page.getByRole('link', {name: 'GitHub @FeeiCN'})).toHaveAttribute('href', profile);
+  const account = page.getByRole('link', {name: 'GitHub @FeeiCN'});
+  await expect(account).toHaveAttribute('href', profile);
+  await expect(account).toHaveText('@FeeiCN');
+  await expect(account).toHaveAttribute('title', '在 GitHub 上关注我');
   await expect(page.locator('.articleEnd .githubProfile')).toHaveCount(0);
   await expect(page.locator('article p').first()).toContainText('工作和生活在杭州');
   await expect(page.locator('article p').first().locator('span')).toHaveCSS('display', mobile ? 'block' : 'inline');

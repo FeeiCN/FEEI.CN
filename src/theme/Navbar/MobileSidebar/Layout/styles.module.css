@@ -113,6 +113,10 @@
 .row[data-current], .row[aria-current] {color: var(--ifm-font-color-base);}
 .row[data-current] {font-weight: 500;}
 .row[aria-current] {font-weight: 600;}
+.row[aria-current] :global(.sidebarIcon),
+.row[aria-current] time,
+.row[aria-current] .year {color: var(--ifm-color-emphasis-1000);}
+.row[aria-current] :global(.sidebarIcon) [stroke-width] {stroke-width: 10%;}
 a.row:not([data-incident]) {
   flex-wrap: wrap;
   align-items: flex-start;
@@ -121,22 +125,12 @@ a.row:not([data-incident]) {
 a.row :global(.sidebarIcon) {margin-top: calc(12px - 0.5rem);}
 a.row > small, .row time {line-height: 24px;}
 a.row > small {font-weight: 400;}
-.currentMark {
-  flex: none;
-  width: 6px;
-  height: 6px;
-  margin-top: 9px;
-  margin-inline: calc(0.5rem - 3px);
-  border-radius: 50%;
-  background: currentColor;
-}
 .row[aria-current] .text > span, .group[data-recent] .text > span {display: block;}
 .row[aria-current] .text > span, a.row:has(> small) .text > span,
 .group[data-recent] .text > span, .text[data-standard] > span {text-wrap: balance;}
 .text[data-standard] > span {-webkit-line-clamp: 3;}
 .text[data-standard] > small {display: block; margin-top: 2px; line-height: 18px;}
 .row[data-incident] {
-  position: relative;
   align-items: baseline;
   padding: 7px 10px 7px 12px;
   gap: 7px;
@@ -150,17 +144,6 @@ a.row > small {font-weight: 400;}
   color: var(--feei-text-secondary);
   font-size: 13px;
 }
-.row[data-incident][aria-current]::before {
-  content: '';
-  position: absolute;
-  top: 16px;
-  left: 1px;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: currentColor;
-}
-.row[aria-current] time, .row[aria-current] .year {color: inherit;}
 @keyframes enter {
   from {opacity: 0; transform: translateX(10px);}
 }

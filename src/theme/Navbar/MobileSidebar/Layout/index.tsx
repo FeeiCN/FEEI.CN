@@ -50,7 +50,6 @@ function Navigation({version, pathname, close}: {version: Version; pathname: str
     const content = <>
       {item.incident ? <span className={styles.year}>{period && period[1].replace(/[—–-]/, '–\n')}</span> :
         item.date ? <time dateTime={item.date}>{item.date.slice(-2)}</time> :
-        current && item.icon ? <span className={styles.currentMark} aria-hidden /> :
         <SidebarIcon icon={item.icon} disableHover />}
       <span className={styles.text} data-standard={number ? true : undefined}>
         <span>{name}</span>{number && <small>{number}</small>}

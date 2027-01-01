@@ -122,50 +122,88 @@ export function buildIndex(dir, refresh = false) {
   return docs;
 }
 
-const normalize = text => text.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+const fold = text => text.normalize('NFKC').toLowerCase();
+const normalize = text => fold(text).replace(/[^\p{L}\p{N}]/gu, '');
+const segmenter = new Intl.Segmenter('zh-CN', {granularity: 'word'});
+const stopWords = new Set(`如何 什么 怎么 怎样 是否 帮我 一下 一份 自己 可以 准备 一个 哪些 我的 有没有
+  这个 这些 已经 还是 现在 我们 哪个 从哪 第一次 怎么办 请问 做了 还有 哪里 能不能 多少 为什么 做的 觉得 很多 没有 不知道`.split(/\s+/));
 
 function queryTerms(query) {
-  const parts = query.normalize('NFKC').toLowerCase().match(/[\p{Script=Han}]+|[a-z0-9]+/gu) ?? [];
-  const terms = new Set();
-  for (const part of parts) {
-    if (part.length < 2) continue;
-    terms.add(part);
-    if (/^\p{Script=Han}/u.test(part)) {
-      for (let i = 0; i < part.length - 1; i++) terms.add(part.slice(i, i + 2));
+  const terms = new Map();
+  // “一个人”“几个人”不表示个人信息或个人贡献。
+  const text = fold(query).replace(/[一二三四五六七八九十两几每\d]+个人/g, ' ');
+  let previous = '';
+  for (const {segment, isWordLike} of segmenter.segment(text)) {
+    if (!isWordLike || stopWords.has(segment) || /^\d{1,3}$/.test(segment)) {
+      previous = '';
+      continue;
     }
+    if (segment.length > 1) terms.set(segment, 1);
+    // 保留分词器拆开的短词（如“转正”），不跨标点或停用词拼接。
+    if (previous && (segment.length === 1 || previous.length === 1)) {
+      const pair = previous.at(-1) + segment[0];
+      if (/^\p{Script=Han}{2}$/u.test(pair) && !stopWords.has(pair) && !terms.has(pair)) {
+        terms.set(pair, previous.length === 1 && segment.length === 1 ? 0.8 : 0.4);
+      }
+    }
+    previous = segment;
   }
-  const common = new Set(['如何', '什么', '怎么', '怎样', '是否', '帮我', '一下', '一份', '自己', '可以', '准备', '一个', '哪些', '我的', '有没有']);
-  return [...terms].filter(term => !common.has(term));
+  return terms;
 }
 
 export function search(docs, query, limit = 5) {
   const terms = queryTerms(query);
-  if (!terms.length) return [];
+  if (!terms.size) return [];
   const text = normalize(query);
-  function match(field) {
-    const value = normalize(field);
-    if (!value) return 0;
-    const hits = terms.filter(term => value.includes(term)).length;
-    if (!hits) return 0;
-    if (text === value) return hits + 8;
-    if (value.includes(text) || (value.length >= 2 && text.includes(value))) return hits + 4;
-    return hits;
+  const frequency = new Map();
+  const candidates = [];
+  for (const doc of docs) {
+    const fields = [];
+    const seen = new Set();
+    function collect(key, field, weight) {
+      const value = fold(field);
+      const hits = [];
+      for (const term of terms.keys()) {
+        if (!value.includes(term)) continue;
+        if (/^[a-z0-9]+$/.test(term) && !value.match(/[a-z0-9]+/g)?.includes(term)) continue;
+        hits.push(term);
+        seen.add(term);
+      }
+      if (hits.length) fields.push({key, field, weight, hits});
+    }
+    collect('title', doc.title, 1.6);
+    collect('description', doc.description, 1);
+    doc.scenarios.forEach(s => collect('scenario', s, 2));
+    doc.questions.forEach(q => collect('question', q, 1.5));
+    doc.sections.forEach(s => collect('heading', s.title, 1.2));
+    for (const term of seen) frequency.set(term, (frequency.get(term) ?? 0) + 1);
+    if (fields.length) candidates.push({doc, fields});
   }
-  function best(fields) {
-    return fields.map(field => ({field, weight: match(field)})).filter(r => r.weight > 0)
-      .sort((a, b) => b.weight - a.weight)[0];
+  // 低频词更能区分文章。同一词在多个字段反复出现，只取最强的一次。
+  for (const [term, n] of frequency) {
+    terms.set(term, terms.get(term) * (1 + Math.log((docs.length + 1) / (n + 1))));
   }
-  return docs.map(doc => {
-    const scenario = best(doc.scenarios);
-    const question = best(doc.questions);
-    const heading = best(doc.sections.map(h => h.title));
-    const score = 6 * (scenario?.weight ?? 0) + 3 * (question?.weight ?? 0) +
-      4 * match(doc.title) + 2 * (heading?.weight ?? 0) + match(doc.description);
+  return candidates.map(({doc, fields}) => {
+    const best = {};
+    const weights = new Map();
+    let bonus = 0;
+    for (const {key, field, weight, hits} of fields) {
+      const value = normalize(field);
+      const phrase = value === text ? 12 : value.includes(text) ? 5 : 0;
+      bonus = Math.max(bonus, phrase * weight);
+      let score = phrase;
+      for (const term of hits) {
+        score += terms.get(term);
+        weights.set(term, Math.max(weights.get(term) ?? 0, terms.get(term) * weight));
+      }
+      if (!best[key] || best[key].score < score) best[key] = {field, score};
+    }
+    const score = [...weights.values()].reduce((sum, n) => sum + n, bonus);
     return {score, result: {
       slug: doc.slug, title: doc.title, description: doc.description, snapshot: doc.snapshot,
-      scenario: scenario?.field, question: question?.field, heading: heading?.field,
+      scenario: best.scenario?.field, question: best.question?.field, heading: best.heading?.field,
     }};
-  }).filter(row => row.score > 0).sort((a, b) => b.score - a.score)
+  }).sort((a, b) => b.score - a.score)
     .slice(0, limit).filter((row, _, top) => row.score >= top[0].score * 0.12).map(row => row.result);
 }
 

@@ -58,6 +58,25 @@ test('场景与问题优先，检索和目录不返回正文，原文按标题�
   assert.throws(() => readSection(dir, doc, '200'), /不匹配/);
 });
 
+test('口语里的数量不触发个人信息，英文缩写按完整单词匹配', t => {
+  const {dir, write} = fixture(t);
+  write(work + '预防.md', '---\nslug: /prevention\nquestions: [救火和预防算谁的贡献]\n---\n# 团队分工');
+  write(security + '个人.md', '---\nslug: /privacy\n---\n# 个人信息保护\n## 个人邮箱 Mail');
+  const docs = buildIndex(dir);
+  const slugs = q => search(docs, q).map(d => d.slug);
+  assert.deepEqual(slugs('一个人救火，另一个人做预防'), ['/prevention']);
+  assert.deepEqual(slugs('个人信息'), ['/privacy']);
+  assert.deepEqual(slugs('ＡＩ'), []);
+  assert.deepEqual(slugs('请问能不能帮我一下'), []);
+});
+
+test('同一个词反复出现，不能压过同时命中多个关键条件的经验', t => {
+  const {dir, write} = fixture(t);
+  write(work + '反复.md', '---\nslug: /repeat\nscenarios: [项目]\nquestions: [项目怎么做]\n---\n# 项目\n## 项目');
+  write(work + '取舍.md', '---\nslug: /choice\nquestions: [项目何时止损]\n---\n# 取舍');
+  assert.equal(search(buildIndex(dir), '这个项目要不要止损')[0].slug, '/choice');
+});
+
 test('只索引指定专题，跳过日记、非公开材料、片段与软链接', t => {
   const {dir, write} = fixture(t);
   const hidden = '---\nslug: /hidden\ntitle: 不应索引\n---\n';
@@ -114,5 +133,59 @@ test('真实任务能区分角色并从不同专题找到风险分析与汇报�
   const combined = slugs('帮我准备一份下周向 CTO 汇报安全风险的 PPT');
   for (const slug of ['/security-effectiveness', '/communication-and-expression', '/security-organization']) {
     assert.ok(combined.includes(slug), slug);
+  }
+});
+
+const scenarios = [
+  ['决策', '两个方案拿不定主意', '/decision-rules'],
+  ['决策', '这个项目已经做了半年，继续投还是现在停？', '/decision-making'],
+  ['决策', '已经花了这么多钱，团队舍不得放弃，该不该再加预算？', '/decision-making'],
+  ['绩效', '给团队成员打绩效', '/managing-people'],
+  ['绩效', '一个人总在救火，另一个人把隐患提前处理了，年底怎么评？', '/truth-seeking-in-organizations'],
+  ['绩效', '同事提前避免了事故，平时没什么动静，考核时怎么证明他的价值？', '/truth-seeking-in-organizations'],
+  ['面试', '面试官怎么追问项目贡献', '/sig/judgment'],
+  ['面试', '候选人说自己把告警降了一半，我下一句问什么？', '/sig'],
+  ['面试', '应聘的人把团队的成果都写在了简历里，怎样问出他到底做了哪部分？', '/sig/judgment'],
+  ['PPT', '做汇报 PPT', '/communication-and-expression'],
+  ['PPT', '明天跟老板讲 AI 帮我们省了多少人，第一页该放什么？', '/communication-and-expression', '/truth-seeking-in-organizations'],
+  ['PPT', '只有五分钟跟领导争取两个人，开头该说什么？', '/communication-and-expression'],
+  ['风险', '安全风险汇报', '/security-effectiveness'],
+  ['风险', '上月 10 条过了 8 条，本月 12 条过了 9 条，能说安全变差了吗？', '/security-effectiveness'],
+  ['风险', '换了一批检查项，达标率比以前低了，能直接比较吗？', '/security-effectiveness'],
+  ['规划', '制定季度工作规划', '/set-high-goals'],
+  ['规划', '下季度人手只够做两件事，哪些先做，哪些往后放？', '/set-high-goals'],
+  ['规划', '今年想做的事情太多，资源有限，怎么给目标排优先级？', '/set-high-goals'],
+];
+
+test('同一任务用关键词或直接描述处境，前三篇里都能找到需要的文章', t => {
+  const docs = buildIndex(path.resolve(import.meta.dirname, '..'));
+  const misses = [];
+  let first = 0;
+  for (const [task, query, ...expected] of scenarios) {
+    const top = search(docs, query, 3).map(d => d.slug);
+    if (top[0] === expected[0]) first++;
+    if (!expected.every(slug => top.includes(slug))) misses.push({task, query, top, expected});
+  }
+  t.diagnostic(`首篇命中 ${first}/${scenarios.length}，前三篇命中 ${scenarios.length - misses.length}/${scenarios.length}`);
+  assert.deepEqual(misses, []);
+});
+
+test('只记得处境时，能从检索结果经目录读到判断依据', () => {
+  const root = path.resolve(import.meta.dirname, '..');
+  const docs = buildIndex(root);
+  for (const [query, slug, heading, evidence] of [
+    ['前期投入已经收不回来，后面还值不值得接着做？', '/decision-making', '比较未来代价', /退出成本/],
+    ['每天打卡写日记，怎样把它们用来复盘', '/life-os', '复盘', /时间尺度/],
+    ['怎么把平时记的笔记变成以后用得上的知识', '/knowledge-consolidation', '查询入口', /按问题和对象/],
+    ['候选人说告警减半，这个数怎么核实', '/sig', '怎么用这本指南', /误报/],
+    ['提前排除隐患也算贡献吗', '/truth-seeking-in-organizations', '善战者', /效果是否经过验证/],
+  ]) {
+    const top = search(docs, query, 3);
+    const hit = top.find(d => d.slug === slug);
+    assert.ok(hit, query + ' → ' + top.map(d => d.slug).join(', '));
+    const doc = docs.find(d => d.slug === hit.slug);
+    const [section] = outline(docs, doc, heading).sections;
+    assert.ok(section, slug + ' ' + heading);
+    assert.match(readSection(root, doc, String(section.line)).text, evidence);
   }
 });

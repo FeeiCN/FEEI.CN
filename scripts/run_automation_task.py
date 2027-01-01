@@ -160,14 +160,15 @@ class CodexExecutor:
         log_dir = Path(os.environ.get('RUNNER_TEMP', '/tmp'))
         self.attempts[phase] = self.attempts.get(phase, 0) + 1
         attempt = self.attempts[phase]
-        review_only = phase in ('verify-range', 'format-public', 'review-public', 'challenge', 'adjudicate')
+        review_only = phase in ('format-public', 'review-public', 'challenge', 'adjudicate')
+        offline = phase == 'verify-range'
         model = None
         if phase == 'challenge':
             model = 'gpt-6.1-sol' if os.environ['OPENAI_MODEL'] != 'gpt-6.1-sol' else 'gpt-6-astra'
         run_codex(prompt, output=result_path, schema=schema_path, cwd=ROOT,
                   timeout=min(remaining - reserved, phase_limit),
-                  permissions=None if review_only else os.environ['AUTOMATION_PERMISSION_CONFIG'],
-                  search='disabled' if review_only and phase != 'challenge' else 'live',
+                  permissions=None if review_only or offline else os.environ['AUTOMATION_PERMISSION_CONFIG'],
+                  search='disabled' if offline or (review_only and phase != 'challenge') else 'live',
                   model=model, allow_shell=not review_only,
                   exclude=['AUTOMATION_*'], stage=phase, attempt=attempt,
                   stdout_log=log_dir / f'automation-{phase}-{attempt}.log',

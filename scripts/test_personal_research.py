@@ -347,6 +347,17 @@ class PersonalResearchTests(unittest.TestCase):
             self.assertNotIn('--location', run.call_args.args[0])
             self.assertEqual(set(run.call_args.kwargs['env']), {'PATH'})
 
+    def test_primary_offline_calculation_allows_only_read_only_local_tools(self):
+        self.out.mkdir()
+        def respond(prompt, **options):
+            self.assertTrue(options['allow_shell'])
+            self.assertIsNone(options['permissions'])
+            self.assertEqual(options['search'], 'disabled')
+            options['output'].write_text(json.dumps(self.checks))
+
+        with patch.object(runner, 'run_codex', side_effect=respond):
+            runner.CodexExecutor(self.out)('verify-range', 'calculate', research.CHECKS)
+
     def test_first_prototype_needs_only_frozen_evidence_and_independent_replay(self):
         history = [{'html_url': 'first', 'body': '研究实验 · `tsmc-guidance` · 来源'}]
         state = ledger.rebuild(history, '2027-01-01')

@@ -5,8 +5,34 @@ import os
 from pathlib import Path
 import subprocess
 import sys
+import time
 
 from codex_runner import validate_shape
+
+
+class StartUnavailable(RuntimeError):
+    pass
+
+
+def turn_failure(error, evidence):
+    # Never copy server messages, URLs, tool output or additionalDetails into receipts.
+    info = (error or {}).get('codexErrorInfo')
+    name = next(iter(info), None) if isinstance(info, dict) else info
+    network = ('httpConnectionFailed', 'responseStreamConnectionFailed',
+               'responseStreamDisconnected', 'responseTooManyFailedAttempts')
+    if name not in (*network, 'serverOverloaded', 'internalServerError', 'unauthorized', 'badRequest',
+                    'rateLimitExceeded', 'usageLimitExceeded', 'contextWindowExceeded', 'sandboxError'):
+        name = 'other'
+    evidence['error_code'] = name
+    code = info[name].get('httpStatusCode') if name in network and isinstance(info, dict) else None
+    if type(code) is int and 100 <= code <= 599:
+        evidence['http_status'] = code
+    transient = (name in ('serverOverloaded', 'internalServerError') or
+                 (name in network and code in (None, 500, 502, 503, 504)))
+    if (transient and evidence['turns'] == 0 and evidence.get('tokens') == 0
+            and not evidence.get('work_started') and evidence['status'] in ('active', 'blocked')):
+        raise StartUnavailable('模型服务暂时不可用，尚未执行任务')
+    raise ValueError('目标回合执行失败')
 
 
 def drive(reader, writer, request, evidence):
@@ -23,7 +49,7 @@ def drive(reader, writer, request, evidence):
         if status not in ('active', 'complete', 'blocked', 'paused', 'budgetLimited', 'usageLimited'):
             raise ValueError('无法识别目标状态')
         evidence.update(status=status, tokens=int(goal['tokensUsed']), seconds=int(goal['timeUsedSeconds']))
-        if status not in ('active', 'complete'):
+        if status not in ('active', 'complete') and not (turn and status == 'blocked'):
             raise ValueError('目标未完成')
 
     thread = turn = candidate = None
@@ -40,6 +66,7 @@ def drive(reader, writer, request, evidence):
             if (method != 'item/tool/call' or params['tool'] != 'submit_goal_result'
                     or not turn or params['threadId'] != thread or params['turnId'] != turn):
                 raise ValueError('拒绝非本轮提交或未授权的请求')
+            evidence['work_started'] = True
             candidate = None
             try:
                 validate_shape(params['arguments'], request['schema'])
@@ -57,11 +84,17 @@ def drive(reader, writer, request, evidence):
                 continue
             if method == 'turn/started':
                 turn = params['turn']['id']
+            elif method == 'item/started':
+                evidence['work_started'] = True
             elif method == 'thread/goal/updated':
                 observe(params['goal'])
             elif method == 'turn/completed':
-                if not turn or params['turn']['id'] != turn or params['turn']['status'] != 'completed':
-                    raise ValueError('目标回合执行失败')
+                if not turn or params['turn']['id'] != turn:
+                    raise ValueError('目标回合不匹配')
+                if params['turn']['status'] == 'failed':
+                    turn_failure(params['turn'].get('error'), evidence)
+                if params['turn']['status'] != 'completed' or evidence['status'] == 'blocked':
+                    raise ValueError('目标回合没有完成')
                 turn = None
                 completed += 1
                 evidence['turns'] = completed
@@ -102,18 +135,26 @@ def drive(reader, writer, request, evidence):
 def main():
     request = json.load(sys.stdin)
     directory = Path(request['directory'])
-    home = directory / 'home'
-    home.mkdir(mode=0o700)
     evidence = {}
     try:
-        with subprocess.Popen(sys.argv[1:], env={**os.environ, 'CODEX_HOME': str(home)},
-                              stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True) as server:
+        for attempt in (1, 2):
+            home = directory / f'home-{attempt}'
+            home.mkdir(mode=0o700)
             try:
-                result = drive(server.stdout, server.stdin, request, evidence)
-            finally:
-                server.stdin.close()
-                server.terminate()
-        (directory / 'candidate.json').write_text(result, encoding='utf-8')
+                with subprocess.Popen(sys.argv[1:], env={**os.environ, 'CODEX_HOME': str(home)},
+                                      stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True) as server:
+                    try:
+                        result = drive(server.stdout, server.stdin, request, evidence)
+                    finally:
+                        server.stdin.close()
+                        server.terminate()
+                (directory / 'candidate.json').write_text(result, encoding='utf-8')
+                break
+            except StartUnavailable:
+                if attempt == 2:
+                    raise
+                evidence = {'startup_retry': evidence}
+                time.sleep(10)
     finally:
         (directory / 'evidence.json').write_text(json.dumps(evidence), encoding='utf-8')
 

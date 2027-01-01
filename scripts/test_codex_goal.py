@@ -69,6 +69,44 @@ class NativeGoalTests(unittest.TestCase):
             self.drive(self.submit, self.event('completed'), self.event('inProgress', 'next'),
                        self.state(4, 'complete'))
 
+    def test_only_confirmed_transient_failures_before_work_are_retryable(self):
+        blocked = {'method': 'thread/goal/updated', 'params': {
+            'threadId': 'thread', 'goal': {**self.state(3, 'blocked')['result']['goal'], 'tokensUsed': 0}}}
+        failed = self.event('failed')
+        for code in (401, 403, 429, 503):
+            failed['params']['turn']['error'] = {
+                'codexErrorInfo': {'httpConnectionFailed': {'httpStatusCode': code}},
+                'message': 'private details', 'additionalDetails': 'private details'}
+            self.evidence = {}
+            with self.assertRaises(codex_goal.StartUnavailable if code == 503 else ValueError):
+                self.drive(blocked, failed)
+            self.assertEqual(self.evidence['http_status'], code)
+            self.assertNotIn('private', json.dumps(self.evidence))
+        with self.assertRaises(ValueError):
+            self.drive(self.submit, blocked, failed)
+        self.evidence = {}
+        with self.assertRaises(ValueError):
+            self.drive(failed)  # The initial state already has usage.
+        with self.assertRaises(ValueError):
+            self.drive(blocked, self.event('completed'))
+
+    def test_startup_recovery_is_bounded_and_keeps_first_error(self):
+        with tempfile.TemporaryDirectory() as folder:
+            request = {**self.request, 'directory': folder}
+            def fail(*args):
+                args[-1].update(status='blocked', turns=0, error_code='serverOverloaded')
+                raise codex_goal.StartUnavailable()
+            with patch.object(codex_goal.sys, 'stdin', io.StringIO(json.dumps(request))), \
+                    patch.object(codex_goal.subprocess, 'Popen'), patch.object(codex_goal.time, 'sleep') as wait, \
+                    patch.object(codex_goal, 'drive', side_effect=fail) as drive:
+                with self.assertRaises(codex_goal.StartUnavailable):
+                    codex_goal.main()
+            wait.assert_called_once_with(10)
+            self.assertEqual(drive.call_count, 2)
+            evidence = json.loads((Path(folder) / 'evidence.json').read_text())
+            self.assertEqual(evidence['startup_retry']['error_code'], 'serverOverloaded')
+            self.assertFalse((Path(folder) / 'candidate.json').exists())
+
     def test_refuses_replaced_goal_unrelated_tool_and_permission_drift(self):
         for key in ('threadId', 'objective'):
             changed = self.state(4, 'complete')
@@ -92,6 +130,7 @@ class NativeGoalTests(unittest.TestCase):
                 self.assertIn(section, objective)
                 self.assertIn('submit_goal_result', objective)
                 self.assertLessEqual(len(objective), 4000)
+            self.assertIn('同一候选', goals.objective(section, 'improve', 2))
             for phase in ('review-0', 'goal-review'):
                 self.assertIsNone(goals.objective(section, phase))
         self.assertIsNone(goals.objective(goals.target('security-event-research', tasks.prompt), 'draft'))

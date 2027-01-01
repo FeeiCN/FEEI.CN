@@ -289,7 +289,9 @@ def run_codex(prompt, *, output, timeout, cwd=ROOT, schema=None, permissions=Non
         goal = record.get('native_goal')
         if goal:
             print(f"[codex] native_goal={goal['status']}; turns={goal['turns']}; "
-                  f"tokens={goal.get('tokens', 0)}", file=sys.stderr, flush=True)
+                  f"tokens={goal.get('tokens', 0)}; startup_retry={'startup_retry' in goal}; "
+                  f"error={goal.get('error_code', 'none')}; http={goal.get('http_status', '-')}",
+                  file=sys.stderr, flush=True)
         summary = os.environ.get('GITHUB_STEP_SUMMARY')
         if summary:
             with open(summary, 'a', encoding='utf-8') as stream:

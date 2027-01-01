@@ -178,7 +178,7 @@ class CodexExecutor:
         model = None
         if phase in ('challenge', 'challenge-range'):
             model = 'gpt-6.1-sol' if os.environ['OPENAI_MODEL'] != 'gpt-6.1-sol' else 'gpt-6-astra'
-        objective = goals.objective(self.target, phase)
+        objective = goals.objective(self.target, phase, attempt)
         if objective:
             output_path(self.out, 'goal-task.md').write_text(prompt, encoding='utf-8')
         run_codex(prompt, output=result_path, schema=schema_path, cwd=ROOT, native_goal=objective,

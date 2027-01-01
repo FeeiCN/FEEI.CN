@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
+import {healthExportBatches} from './health_sync_ranges.mjs';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const args = parseArgs(process.argv.slice(2));
@@ -18,19 +19,9 @@ fs.mkdirSync(healthRoot, {recursive: true});
 if (!args.pushOnly) pullRemote();
 if (args.pullOnly) process.exit(0);
 
-const today = localDate(new Date());
-let exportArgs;
-if (args.date) {
-  exportArgs = ['--date', args.date];
-} else if (args.year) {
-  exportArgs = ['--year', args.year, '--end-date', args.endDate ?? (args.year === today.slice(0, 4) ? today : `${args.year}-12-31`)];
-  if (args.startDate) exportArgs.push('--start-date', args.startDate);
-} else {
-  const startDate = args.startDate ?? shiftDate(today, -6);
-  exportArgs = ['--year', today.slice(0, 4), '--start-date', startDate, '--end-date', args.endDate ?? today];
+for (const exportArgs of healthExportBatches(args, localDate(new Date()))) {
+  run(process.execPath, [path.join(repoRoot, 'scripts/export_health_year_from_mcp.mjs'), ...exportArgs, '--target', healthRoot]);
 }
-
-run(process.execPath, [path.join(repoRoot, 'scripts/export_health_year_from_mcp.mjs'), ...exportArgs, '--target', healthRoot]);
 run(process.execPath, [path.join(repoRoot, 'scripts/build_health_sync_status.mjs'), healthRoot]);
 pushRemote();
 
@@ -87,12 +78,6 @@ function localDate(date) {
   return new Intl.DateTimeFormat('en-CA', {
     timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit',
   }).format(date);
-}
-
-function shiftDate(value, offset) {
-  const date = new Date(`${value}T12:00:00Z`);
-  date.setUTCDate(date.getUTCDate() + offset);
-  return date.toISOString().slice(0, 10);
 }
 
 function parseArgs(argv) {

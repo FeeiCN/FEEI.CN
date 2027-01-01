@@ -1,0 +1,145 @@
+.files {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .5rem 1rem;
+  margin: .5rem 0 1.25rem;
+  font-family: var(--ifm-font-family-base);
+}
+.files a { padding: .55rem 0; font-size: .9rem; }
+:global(.markdown) .files a[href]:first-child {
+  background: var(--ifm-font-color-base);
+  color: var(--ifm-background-color);
+  --ifm-link-hover-color: var(--ifm-background-color);
+  padding-inline: 1rem;
+  border-radius: .4rem;
+  text-decoration: none;
+}
+.files small { margin-left: auto; color: var(--ifm-color-emphasis-700); font-size: .86rem; }
+.resume {
+  container-type: inline-size;
+  --resume-link: #0066d9;
+  font-family: Arial, "PingFang SC", "Microsoft YaHei", sans-serif;
+  font-size: 1rem;
+}
+:global([data-theme='dark']) .resume { --resume-link: #83bdff; }
+.resume .sheet {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.resume .sheet :is(h1, h2, h3, p, ul, li) {
+  margin: 0;
+  font: inherit;
+  color: inherit;
+  letter-spacing: normal;
+}
+.resume .sheet header { text-align: center; margin-bottom: 1em; }
+.resume .sheet h1 { font-size: 1.6em; font-weight: bold; }
+.resume .sheet h2 {
+  margin: 1.25em 0 .85em;
+  padding-bottom: .4em;
+  border-bottom: 1px solid #00968b;
+  font-size: 1.15em;
+  font-weight: bold;
+}
+.resume .sheet h3 {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0 1em;
+  margin-bottom: .4em;
+}
+.resume .sheet h3 b { white-space: nowrap; }
+.resume .sheet ul + h3 { margin-top: 1.5em; }
+.resume .sheet ul { padding-left: 1.35em; }
+.resume .sheet p + ul, .resume .sheet li + li, .resume .sheet + .sheet { margin-top: .5em; }
+.resume .sheet header a { white-space: nowrap; }
+.resume .sheet a[href]:not([href^="tel:"]):not([href^="#"]) {
+  color: var(--resume-link);
+  text-decoration-color: currentColor;
+  text-underline-offset: .1em;
+}
+.resume .sheet sup { font-size: .67em; line-height: 0; }
+.resume .sheet footer { margin-top: 2em; font-size: .9em; }
+.resume .sheet footer::before {
+  content: "";
+  display: block;
+  width: 10em;
+  border-top: 1px solid currentColor;
+  margin-bottom: .65em;
+}
+
+/* 桌面和 PDF 共用 A4 比例，窄屏连续阅读。 */
+@container (min-width: 690px) {
+  .resume .sheet {
+    min-height: calc(100cqi * 842 / 595);
+    padding: 12.1% 9% 12.1% 9.53%;
+    box-shadow: 0 0 0 1px var(--feei-border);
+    font-size: calc(100cqi * 10.5 / 595);
+    line-height: 1.145;
+    text-autospace: no-autospace;
+    text-spacing-trim: space-all;
+  }
+  .resume .sheet + .sheet { margin-top: 1.5rem; }
+  .resume .sheet header { font-size: 1.143em; line-height: 1.4; margin-bottom: 1.22em; }
+  .resume .sheet h1 { font-size: 1.5em; }
+  .resume .sheet h1 + p { margin-top: .25em; }
+  .resume .sheet header p + p { margin-top: .45em; }
+  .resume .sheet header + p { text-indent: 2em; line-height: 1.43; }
+  .resume .sheet h2 {
+    font-size: 1.143em;
+    line-height: 1.4;
+    margin: 1.25em 0 1.7em;
+    padding-bottom: .72em;
+  }
+  .resume .sheet h3, .resume .sheet h3 + p {
+    font-size: 1.048em;
+    line-height: 1.4;
+  }
+  .resume .sheet h3 { margin-bottom: .8em; }
+  .resume .sheet h3 span { font-size: .91em; }
+  .resume .sheet h3 strong { font-size: 1.1em; }
+  .resume .sheet ul + h3 { margin-top: 1.94em; }
+  .resume .sheet ul { padding-left: 2.095em; }
+  .resume .sheet p + ul { margin-top: .8em; }
+  .resume .sheet li { list-style: none; }
+  .resume .sheet li::before { content: "•"; display: inline-block; width: 2.095em; margin-left: -2.095em; }
+  .resume .sheet + .sheet li + li { margin-top: .18em; }
+  .resume .sheet + .sheet > ul:first-child > li:first-child { letter-spacing: -.014em; }
+  .resume .sheet + .sheet h2 { margin-bottom: .8em; }
+  .resume .sheet + .sheet h2:last-of-type { margin-bottom: 1.35em; }
+  .resume .sheet + .sheet ul + h3 { margin-top: 1.45em; }
+  .resume .sheet h2 + ul { font-size: 1.048em; line-height: 1.6; padding-left: 2em; }
+  .resume .sheet h2 + ul:last-of-type { padding-left: .82em; line-height: 1.46; }
+  .resume .sheet h2 + ul:last-of-type li { margin: 0; }
+  .resume .sheet h2 + ul:last-of-type li::before { width: .82em; margin-left: -.82em; }
+  .resume .sheet li ul { padding-left: .9em; }
+  .resume .sheet li li::before { content: "○"; }
+  .resume .sheet footer { margin-top: auto; font-size: .952em; line-height: 1.4; }
+  .resume .sheet a[href^="tel:"]:not(:hover) { text-decoration: none; }
+}
+
+@page resume {
+  size: A4;
+  margin: 0;
+}
+
+@media print {
+  .resume {
+    page: resume;
+    width: 210mm;
+    color: #000;
+    --resume-link: #0066d9;
+    print-color-adjust: exact;
+  }
+  .resume .sheet {
+    box-sizing: border-box;
+    min-height: 0;
+    height: 296.8mm;
+    box-shadow: none;
+  }
+  .resume .sheet + .sheet { margin: 0; break-before: page; }
+  .resume :global(.hash-link) { display: none; }
+}

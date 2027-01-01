@@ -1,15 +1,7 @@
-import {useEffect, useState} from 'react';
+import type {ReactNode} from 'react';
 import styles from '@site/src/css/about.module.css';
 
-export default function ResumePreview({version}: {version: string}) {
-  const [desktop, setDesktop] = useState(false);
-  useEffect(() => {
-    const screen = window.matchMedia('(min-width: 997px)');
-    const update = () => setDesktop(screen.matches);
-    update();
-    screen.addEventListener('change', update);
-    return () => screen.removeEventListener('change', update);
-  }, []);
+export default function ResumePreview({version, children}: {version: string; children: ReactNode}) {
   const file = 'https://feei.cn/media/files/about/feei-resume-' + version.replaceAll('-', '');
   return <>
     <div className={styles.files}>
@@ -17,6 +9,6 @@ export default function ResumePreview({version}: {version: string}) {
       <a href={file + '.pages'} download>下载 Pages</a>
       <small>版本 {version}</small>
     </div>
-    {desktop && <iframe className={styles.preview} loading="lazy" src={file + '.pdf'} title="吴飞飞简历 PDF" />}
+    <div className={styles.resume}>{children}</div>
   </>;
 }

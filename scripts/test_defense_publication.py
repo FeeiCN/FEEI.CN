@@ -35,6 +35,7 @@ class DefensePublicationTests(unittest.TestCase):
         })
         env.start()
         self.addCleanup(env.stop)
+        self.put(tasks.COMMON, (tasks.ROOT / tasks.COMMON).read_text())
         override = patch.object(tasks, 'ROOT', self.root)
         override.start()
         self.addCleanup(override.stop)

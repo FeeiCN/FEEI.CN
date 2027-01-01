@@ -89,7 +89,7 @@ def prompt(path, *, section=None):
     if path.is_absolute() or '..' in path.parts or not path.is_relative_to(BACKSTAGE):
         raise ValueError('提示词必须位于网站幕后目录')
     content = (ROOT / path).read_text()
-    if path != COMMON and path.is_relative_to(BACKSTAGE / 'SKILL') and path.suffix == '.md':
+    if section is None and path != COMMON and path.is_relative_to(BACKSTAGE / 'SKILL') and path.suffix == '.md':
         if re.match(r'\A---[ \t]*(?:\n|$)', content):
             front_matter = re.match(r'\A---[ \t]*\n.*?\n---[ \t]*(?:\n|$)', content, re.S)
             if not front_matter:
@@ -108,9 +108,14 @@ def prompt(path, *, section=None):
     return body
 
 
+def research_sources():
+    return (f'任务结果为 completed 时，sources 至少包含 {RESEARCH_MIN_SOURCES} 个本轮实际核验的不同 URL。'
+            '同一 URL 不重复计数，不用转载凑数。确实无法核足时返回 blocked 并说明缺口。')
+
+
 def task_prompt(t):
     task, delivery = t['id'], t['delivery']
-    sections = [delivery, 'personal-research' if task == personal_research.TASK else 'result']
+    sections = ['investigate', delivery, 'personal-research' if task == personal_research.TASK else 'result']
     if task in READING:
         sections.append('reading')
     if task == 'update-weight-wallpaper':
@@ -122,8 +127,7 @@ def task_prompt(t):
     parts = [prompt(COMMON)]
     parts.extend(prompt(COMMON, section=name) for name in sections)
     if task in RESEARCH:
-        parts.append(f'任务结果为 completed 时，sources 至少包含 {RESEARCH_MIN_SOURCES} 个本轮实际核验的不同 URL。'
-                     '同一 URL 不重复计数，不用转载凑数。确实无法核足时返回 blocked 并说明缺口。')
+        parts.append(research_sources())
     elif task in goals.NEW and task != 'site-improvement':
         parts.append('completed 和 no_update 均须在 sources 提供至少一个本轮核验的 URL。')
     parts.append(prompt(t['prompt_source']))
@@ -137,7 +141,7 @@ def check():
     if any(t['id'] in goals.GOALS for t in entries):
         if not goals.GOALS.issubset(t['id'] for t in entries):
             raise ValueError('长期目标缺少对应任务')
-        goals.instructions('site-experience', prompt)
+        goals.instructions('site-experience', prompt, review=True)
     for t in entries:
         if not isinstance(t['id'], str) or not re.fullmatch(r'[a-z][a-z0-9-]*', t['id']):
             raise ValueError('任务 ID 格式无效')
@@ -147,6 +151,7 @@ def check():
             raise ValueError(f"{t['id']}: 无效的交付类型")
         try:
             task_prompt(t)
+            goals.instructions(t['id'], prompt)
         except (ValueError, OSError) as error:
             raise ValueError(f"{t['workflow']}: {t['prompt_source']}: {error}") from error
         variable = 'AUTOMATION_' + t['id'].upper().replace('-', '_')

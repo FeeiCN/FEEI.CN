@@ -59,7 +59,7 @@ class AutomationWorkflowTests(unittest.TestCase):
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(automation.START + '\ninstructions\n' + automation.END)
         with (self.root / automation.COMMON).open('a') as shared:
-            for name in ('issue', 'result'):
+            for name in ('investigate', 'issue', 'result'):
                 shared.write(f'<!-- task-prompt:{name}:start -->{name}<!-- task-prompt:{name}:end -->')
 
     def workflow(self, task_id='example', delivery='issue', filename='example.yml'):

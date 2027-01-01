@@ -15,7 +15,7 @@ import personal_research
 import continuous_improvement as goals
 import defense_publication as defense
 from automation_tasks import (COMMON, ROOT, SCHEMA, WRITING_TASKS, goal_schema, prompt as read_prompt,
-                              reading_review_preflight, validate_result)
+                              reading_review_preflight, research_sources, validate_result)
 from conversation import source_preview
 
 
@@ -153,6 +153,22 @@ def stage_instructions(stage):
     return body
 
 
+def writing_instructions(task_id, base):
+    shared = [read_prompt(COMMON)]
+    if task_id == defense.TASK:
+        shared.append(stage_instructions('defense'))
+    elif task_id == 'ai-coding-rd-efficiency':
+        shared.append(stage_instructions('efficiency'))
+    review = [*shared, stage_instructions('review')]
+    if task_id == defense.TASK:
+        review.append(stage_instructions('defense-review'))
+    return {
+        'draft': base + '\n\n' + stage_instructions('draft'),
+        'review': '\n\n'.join(review),
+        'revise': '\n\n'.join([*shared, research_sources(), stage_instructions('revise')]),
+    }
+
+
 class CodexExecutor:
     def __init__(self, out, time_budget=TIME_BUDGET, target='', goal_session=None):
         self.goal_session = goal_session
@@ -235,7 +251,8 @@ def execute(task_id, out, executor):
         def check(candidate):
             validate_shape(candidate, schema)
             validate_result({'id': task_id}, candidate, out)
-        result = goals.execute(base, executor, schema, check)
+        review_prompt = read_prompt(COMMON) + goals.instructions(task_id, read_prompt, review=True)
+        result = goals.execute(base, executor, schema, check, review_prompt=review_prompt)
         save(out, 'result.json', result)
         return result
     if task_id == 'weekly-reading-review':
@@ -250,7 +267,7 @@ def execute(task_id, out, executor):
         save(out, 'result.json', result)
         return result
 
-    instructions = {stage: stage_instructions(stage) for stage in ('draft', 'review', 'revise')}
+    instructions = writing_instructions(task_id, base)
     automatic = task_id == defense.TASK
     goal = {
         'task_id': task_id, 'max_revisions': MAX_REVISIONS, 'time_budget_seconds': WRITING_TIME_BUDGET,
@@ -263,7 +280,7 @@ def execute(task_id, out, executor):
         'state': 'drafting', 'selected_version': None, 'stop_reason': '',
         'active_phase': None, 'phase_runs': [],
         'instructions_sha256': hashlib.sha256(
-            (base + json.dumps(instructions, ensure_ascii=False, sort_keys=True)).encode()).hexdigest(),
+            json.dumps(instructions, ensure_ascii=False, sort_keys=True).encode()).hexdigest(),
     }
     if automatic:
         goal['criteria'].append('有明确增量、归属准确、可公开，新文章确有必要且已有入口')
@@ -372,7 +389,7 @@ def execute(task_id, out, executor):
 
     checkpoint()
     try:
-        draft = call_phase('draft', base + '\n\n' + instructions['draft'],
+        draft = call_phase('draft', instructions['draft'],
                          DRAFT_SCHEMA)
         draft['result'] = with_files(draft['result'])
         validate_shape(draft, DRAFT_SCHEMA)
@@ -394,7 +411,7 @@ def execute(task_id, out, executor):
                 previous += f'本版编辑基线为 output/writing/draft-{parents[candidate]}.json，必须核对重要内容是否保留。'
             review, ready, validation_error = review_with_retry(
                 round_number,
-                base + '\n\n' + instructions['review'] + '\n' +
+                instructions['review'] + '\n' +
                 f'读取 output/writing/brief.json、output/writing/draft-{candidate}.json。'
                 f'返回 draft_sha256={digest(current)}。{previous}',
                 current,
@@ -418,7 +435,7 @@ def execute(task_id, out, executor):
                 candidate -= 1
             goal['state'] = 'revising'
             checkpoint()
-            revised = call_phase(f'revise-{round_number + 1}', base + '\n\n' + instructions['revise'] + '\n' +
+            revised = call_phase(f'revise-{round_number + 1}', instructions['revise'] + '\n' +
                                f'写作目标在 output/writing/brief.json；编辑基线为 output/writing/draft-{candidate}.json；'
                                f'本轮意见为 output/writing/review-{len(reviews) - 1}.json。{markup}', REVISION_SCHEMA)
             revised = with_files(revised)

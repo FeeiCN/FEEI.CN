@@ -197,6 +197,46 @@ class WritingLoopTests(unittest.TestCase):
         self.assertTrue((self.out / 'writing/review-1.json').is_file())
         self.assertIn('review-0.json', self.calls[2][1])
 
+    def test_stages_keep_task_criteria_without_restarting_selection(self):
+        for task in ('security-architecture-defense', 'ai-coding-rd-efficiency'):
+            with self.subTest(task=task):
+                phases = writing.writing_instructions(task, '调查和选题要求')
+                self.assertIn('调查和选题要求', phases['draft'])
+                for phase in ('review', 'revise'):
+                    self.assertNotIn('调查和选题要求', phases[phase])
+                    self.assertIn('仓库只读', phases[phase])
+                    self.assertIn('output/writing/goal.json', phases[phase])
+                    self.assertEqual('未经实测不能声称已提效' in phases[phase], task == 'ai-coding-rd-efficiency')
+                self.assertEqual('integration' in phases['review'], task == 'security-architecture-defense')
+                self.assertNotIn('integration', phases['revise'])
+                self.assertNotIn('result.files', phases['review'])
+                self.assertIn('findings 返回空数组', phases['review'])
+                self.assertNotIn('no_update', phases['revise'])
+
+    def test_withdrawn_cause_does_not_require_another_experiment(self):
+        original = copy.deepcopy(self.result)
+        original['report_markdown'] = original['report_markdown'].replace(
+            '有来源的完整初稿。', 'S3 删除请求返回 403，因此确认是法律保全导致。')
+        first = self.review(original, 'facts', 'blocking')
+        first['findings'][0].update(problem='现有证据不能区分拒绝原因', requested_change='撤回归因或补充对照',
+                                    acceptance='结论不超出证据范围')
+        revised = copy.deepcopy(original)
+        revised['report_markdown'] = revised['report_markdown'].replace('因此确认是法律保全导致', '原因未验证')
+        second = self.review(revised, 'facts', 'optional')
+        second['checks']['facts']['passed'] = True
+        second['findings'][0].update(problem='进一步研究可区分拒绝原因', requested_change='可补充开关对照',
+                                     acceptance='不影响当前结论')
+        result = self.execute(self.draft(original), first, revised, second)
+        self.assertEqual(result['status'], 'completed')
+        self.assertEqual([phase for phase, _ in self.calls], ['draft', 'review-0', 'revise-1', 'review-1'])
+        for _, text in self.calls[1:]:
+            self.assertNotIn('documented task instructions', text)
+            self.assertNotIn('S3', text)
+            self.assertNotIn('403', text)
+        self.assertIn('撤回归因后', self.calls[-1][1])
+        self.assertIn('review-0.json', self.calls[-1][1])
+        self.assertIn('draft-1.json', self.calls[-1][1])
+
     def test_limit_does_not_publish_unresolved_draft(self):
         first, second = copy.deepcopy(self.result), copy.deepcopy(self.result)
         first['report_markdown'] += '\n第一次修改。'

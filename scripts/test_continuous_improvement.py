@@ -49,6 +49,11 @@ class ContinuousImprovementTests(unittest.TestCase):
             self.assertEqual(text.count('## 本轮长期目标'), 1)
             self.assertIn('goal_progress', text)
             self.assertNotIn('<!-- goal:', text)
+            self.assertNotIn('<!-- task-prompt:', text)
+            self.assertEqual('artifacts 固定填空数组' in text, task in goals.NEW)
+            self.assertEqual('不添加 files 字段' in text, task == 'knowledge-base-governance')
+            self.assertEqual('初稿及每次修订后' in text, task in tasks.WRITING_TASKS)
+            self.assertEqual('候选由独立会话离线复核' in text, task not in tasks.WRITING_TASKS)
         self.assertEqual(len(schedules), len(goals.GOALS))
         self.assertEqual(goals.instructions('personal-research', tasks.prompt), '')
 
@@ -160,6 +165,12 @@ class ContinuousImprovementTests(unittest.TestCase):
                 if len(self.calls) > 1:
                     self.assertIn('补充反例', prompt)
                 return self.result
+            self.assertIn('本轮只做独立复核', prompt)
+            self.assertIn('禁止联网', prompt)
+            self.assertIn('仓库只读', prompt)
+            self.assertIn('本轮长期目标', prompt)
+            self.assertNotIn('submit_goal_result', prompt)
+            self.assertNotIn('选择一个值得做的问题', prompt)
             digest = re.search(r'candidate_sha256=([0-9a-f]+)', prompt)[1]
             return {'candidate_sha256': 'wrong' if wrong else digest, 'passed': decisions.pop(0),
                     'safe_to_publish': not unsafe, 'evidence': '补充反例'}

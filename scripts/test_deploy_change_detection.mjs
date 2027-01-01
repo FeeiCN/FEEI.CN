@@ -172,13 +172,18 @@ test('data is staged outside static and restored after interrupted deployments',
 test('parallelism respects CPU count and the available memory before the build', () => {
   const workflow = fs.readFileSync(new URL('../.github/workflows/deploy.yml', import.meta.url), 'utf8');
   const configure = workflow.match(/          split_build=true[\s\S]*?export DOCUSAURUS_SSG_WORKER_THREAD_COUNT=.*\n/)[0];
-  for (const [cpus, memory, expected] of [[8, 6500000, '6 4 true'], [8, 5000000, '4 2 false'], [1, 9000000, '1 1 true']]) {
+  for (const [cpus, memory, expected] of [
+    [8, 12582912, '8 8 true true'], [16, 16000000, '8 8 true true'],
+    [8, 12582911, '6 4 true false'], [6, 16000000, '6 4 true false'],
+    [8, 6500000, '6 4 true false'], [8, 5800000, '4 2 true false'],
+    [8, 5000000, '4 2 false false'], [1, 9000000, '1 1 true false'],
+  ]) {
     const result = spawnSync('bash', ['-euo', 'pipefail', '-c', `
       unset DOCUSAURUS_NO_PERSISTENT_CACHE
       cpus=${cpus}
       available_kib=${memory}
       ${configure}
-      echo "$RAYON_NUM_THREADS $DOCUSAURUS_SSG_WORKER_THREAD_COUNT $split_build"
+      echo "$RAYON_NUM_THREADS $DOCUSAURUS_SSG_WORKER_THREAD_COUNT $split_build $FEEI_PARALLEL_BUILD"
     `], {encoding: 'utf8'});
     assert.equal(result.status, 0, result.stderr);
     assert.equal(result.stdout.trim(), expected);
@@ -206,12 +211,16 @@ test('failed split builds retry in a clean staging directory and block publicati
     const result = spawnSync('bash', ['-euo', 'pipefail', '-c', `
       staging_dir="$PWD/test.tmp"
       split_build=${split}
+      FEEI_PARALLEL_BUILD=${split}
       build_resource_snapshot() { :; }
       run_build() {
         if [ "$1" = bash ]; then
           echo split >&2
           mkdir -p "$staging_dir"
           return ${first}
+        fi
+        if [ "$split_build" = true ]; then
+          [[ "$FEEI_PARALLEL_BUILD $RAYON_NUM_THREADS $DOCUSAURUS_SSG_WORKER_THREAD_COUNT" == "false 6 4" ]] || exit 11
         fi
         [ ! -e "$staging_dir" ] || exit 12
         [[ "$*" == *DOCUSAURUS_NO_PERSISTENT_CACHE=true*RESET_RSPACK_CACHE=true* ]] || exit 13
@@ -263,4 +272,50 @@ test('light checks require a known base and exclude renamed code, MDX and mixed 
   `], {cwd: root, encoding: 'utf8'});
   assert.equal(result.status, 0, result.stderr);
   assert.equal(result.stdout.trim(), 'light\nlight\nfull\nfull\nfull');
+});
+
+test('parallel compilers overlap, isolate metadata and both finish before rendering or fallback', t => {
+  const script = path.resolve('scripts/split_build.sh');
+  for (const failure of ['none', 'client', 'server']) {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'feei-parallel-'));
+    t.after(() => fs.rmSync(root, {recursive: true, force: true}));
+    const stub = (name, body) => fs.writeFileSync(path.join(root, name), '#!/bin/bash\nset -eu\n' + body, {mode: 0o755});
+    stub('unshare', '[[ "$1 $2 $3" == "--mount --propagation private" ]]; shift 3; exec "$@"');
+    stub('mount', '[[ "$1" == --bind && "$2" == "$FEEI_BUILD_METADATA/generated" && -d "$2" && "$3" == "$PWD/.docusaurus" ]]');
+    stub('node', `
+      out=$4
+      part=\${FEEI_COMPILER:-render}
+      if [[ "$part" == render ]]; then
+        test -f client.done && test -f server.done && test -s "$out/__server/server.bundle.js" || exit 10
+        echo html > "$out/index.html"
+        mv "$out/__server" rendered
+        exit 0
+      fi
+      echo "$FEEI_BUILD_METADATA" > "$part.start"
+      for i in {1..100}; do
+        if [[ -s client.start && -s server.start ]]; then break; fi
+        sleep 0.02
+      done
+      [[ -s client.start && -s server.start ]] || exit 11
+      if [[ $part == client ]]; then
+        mkdir -p "$out/assets/js"
+        echo manifest > .docusaurus/client-manifest.json
+      else
+        mkdir -p "$out/__server"
+        echo bundle > "$out/__server/server.bundle.js"
+      fi
+      touch "$part.done"
+      if [[ $FAIL == "$part" ]]; then exit 12; fi
+    `);
+    const result = spawnSync('bash', [script, path.join(root, 'out')], {cwd: root, encoding: 'utf8',
+      env: {...process.env, PATH: root + ':' + process.env.PATH, FEEI_PARALLEL_BUILD: 'true', FAIL: failure}});
+    assert.equal(result.status, failure === 'none' ? 0 : 12, result.stdout + result.stderr);
+    assert.equal(fs.existsSync(path.join(root, 'out/index.html')), failure === 'none');
+    const metadata = ['client', 'server'].map(part => {
+      assert.ok(fs.existsSync(path.join(root, part + '.done')));
+      return fs.readFileSync(path.join(root, part + '.start'), 'utf8').trim();
+    });
+    assert.notEqual(...metadata);
+    assert.ok(metadata.every(dir => !fs.existsSync(dir)));
+  }
 });

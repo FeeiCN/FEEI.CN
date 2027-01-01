@@ -8,19 +8,39 @@ trap 'rm -rf -- "$server" "$metadata"' EXIT
 export FEEI_BUILD_METADATA="$metadata"
 build() {
   local started=$SECONDS
-  node node_modules/@docusaurus/core/bin/docusaurus.mjs build --out-dir "$1"
+  local cli=(node node_modules/@docusaurus/core/bin/docusaurus.mjs build --out-dir "$1")
+  if [[ ${FEEI_COMPILER:-} == server && ${FEEI_PARALLEL_BUILD:-false} == true ]]; then
+    # Only the server sees this mount. The renderer needs the client's manifest.
+    FEEI_BUILD_METADATA="$metadata/server" unshare --mount --propagation private bash -ec '
+      mount --bind "$FEEI_BUILD_METADATA/generated" "$PWD/.docusaurus"
+      exec "$@"
+    ' _ "${cli[@]}" || return $?
+  else
+    "${cli[@]}" || return $?
+  fi
   echo "[split-timing] ${FEEI_COMPILER:-render} $((SECONDS - started))s"
 }
 export FEEI_SPLIT_BUILD=true
 export NODE_OPTIONS="--require=./scripts/split_compiler.cjs --require=./scripts/incremental_ssg.cjs"
 unset DOCUSAURUS_NO_PERSISTENT_CACHE DOCUSAURUS_SKIP_BUNDLING DOCUSAURUS_EXIT_AFTER_BUNDLING FEEI_COMPILER
 
-for part in client server; do
-  target=$out
-  if [[ $part = server ]]; then target=$server; fi
-  echo "[split-build] $part"
-  FEEI_COMPILER=$part DOCUSAURUS_EXIT_AFTER_BUNDLING=true build "$target"
-done
+if [[ ${FEEI_PARALLEL_BUILD:-false} == true ]]; then
+  mkdir -p .docusaurus "$metadata/server/generated"
+  echo "[split-build] parallel client + server"
+  started=$SECONDS
+  FEEI_COMPILER=server DOCUSAURUS_EXIT_AFTER_BUNDLING=true build "$server" &
+  server_pid=$!
+  status=0
+  FEEI_COMPILER=client DOCUSAURUS_EXIT_AFTER_BUNDLING=true build "$out" || status=$?
+  wait "$server_pid" || status=$?
+  if (( status != 0 )); then exit "$status"; fi
+  echo "[split-timing] combined $((SECONDS - started))s"
+else
+  echo "[split-build] client"
+  FEEI_COMPILER=client DOCUSAURUS_EXIT_AFTER_BUNDLING=true build "$out"
+  echo "[split-build] server"
+  FEEI_COMPILER=server DOCUSAURUS_EXIT_AFTER_BUNDLING=true build "$server"
+fi
 test -s "$server/__server/server.bundle.js"
 test -s .docusaurus/client-manifest.json
 test -d "$out/assets/js"

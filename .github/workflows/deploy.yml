@@ -344,15 +344,20 @@ jobs:
           if [ "${available_kib:-0}" -lt 5632000 ]; then
             split_build=false
           fi
+          export FEEI_PARALLEL_BUILD=false
           rayon_limit=6
           ssg_limit=4
-          if [ "${available_kib:-0}" -lt 6291456 ]; then
+          if [ "$cpus" -ge 8 ] && [ "${available_kib:-0}" -ge 12582912 ]; then
+            export FEEI_PARALLEL_BUILD=true
+            rayon_limit=8
+            ssg_limit=8
+          elif [ "${available_kib:-0}" -lt 6291456 ]; then
             rayon_limit=4
             ssg_limit=2
           fi
           export RAYON_NUM_THREADS=$((cpus < rayon_limit ? cpus : rayon_limit))
           export DOCUSAURUS_SSG_WORKER_THREAD_COUNT=$((cpus < ssg_limit ? cpus : ssg_limit))
-          echo "[build-resources] CPUs=$cpus available_kib=$available_kib split_build=$split_build"
+          echo "[build-resources] CPUs=$cpus available_kib=$available_kib split_build=$split_build parallel=$FEEI_PARALLEL_BUILD"
           echo "[build-resources] RAYON_NUM_THREADS=$RAYON_NUM_THREADS"
           echo "[build-resources] DOCUSAURUS_SSG_WORKER_THREAD_COUNT=$DOCUSAURUS_SSG_WORKER_THREAD_COUNT"
           free -h || true
@@ -376,6 +381,9 @@ jobs:
           if [ "$split_build" = true ] && run_build bash scripts/split_build.sh "$staging_dir"; then
             echo "[split-build] complete"
           else
+            if [ "${FEEI_PARALLEL_BUILD:-false}" = true ]; then
+              export FEEI_PARALLEL_BUILD=false RAYON_NUM_THREADS=6 DOCUSAURUS_SSG_WORKER_THREAD_COUNT=4
+            fi
             echo "[split-build] using uncached build"
             rm -rf -- "$staging_dir"
             if ! run_build env DOCUSAURUS_NO_PERSISTENT_CACHE=true RESET_RSPACK_CACHE=true NODE_OPTIONS="--require=./scripts/incremental_ssg.cjs" npm run build -- --out-dir "$staging_dir"; then

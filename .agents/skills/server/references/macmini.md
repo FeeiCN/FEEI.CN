@@ -9,6 +9,8 @@
 
 ## 状态与负载
 
+登录后，用户级 LaunchAgent `cn.feei.site-probe` 每 15 分钟用 HTTPS 访问主站首页。`macmini-status.sh` 从 `~/Library/Application Support/feei-site-probe/summary.json` 读取近 7 天的成功请求 TTFB 第 75 百分位和失败数。机器休眠或用户没有登录时可能缺测。与[公网服务器的采样](feei.md#系统与日常检查)对照时先看样本数和距最后采样的秒数。
+
 [只读巡检脚本](../scripts/macmini-status.sh)检查唤醒时间、负载、CPU 空闲率、交换空间、磁盘余量、桌面和后台进程启动时间，并在远端访问 Netdata。检查时保留休眠、FileVault 和服务配置。
 
 - **负载偏高**时，在远端用 `iostat -w 2 -c 6` 查看后五次采样，配合 `ps -Acr -o pid,%cpu,time,comm | head -12` 区分持续占用与短时启动。Netdata 的历史负载可在 Mac mini 本机查询 `curl --noproxy '*' -fsS --max-time 5 'http://127.0.0.1:19999/api/v1/data?chart=system.load&after=-900&points=30&format=json'`。按返回的时间和字段名读数，缺失的数据不能按零处理。

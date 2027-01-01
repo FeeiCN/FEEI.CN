@@ -40,7 +40,15 @@ curl --noproxy '*' -sS --max-time 4 -o /dev/null -w 'Netdata load API HTTP %{htt
     'http://127.0.0.1:19999/api/v1/data?chart=system.load&after=-60&points=1&format=json' \
     || echo 'Netdata load API unavailable'
 /usr/bin/python3 -I - <<'PY'
-import datetime, json, pathlib
+import datetime, json, pathlib, time
+
+try:
+    probe = json.loads((pathlib.Path.home() / 'Library/Application Support/feei-site-probe/summary.json').read_text())
+    fields = ('status', 'samples', 'failures', 'last_ttfb_ms', 'p75_ttfb_ms', 'alarm')
+    print('public-via-mini', 'age_s', int(time.time() - probe['time']),
+          {k: probe[k] for k in fields if isinstance(probe.get(k), (int, float, bool))})
+except (OSError, ValueError, KeyError, TypeError, AttributeError):
+    print('public-via-mini unavailable')
 
 base = pathlib.Path.home() / 'Library/Application Support/feei-backup'
 for file, fields in (

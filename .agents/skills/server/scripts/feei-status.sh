@@ -1,10 +1,13 @@
 #!/bin/sh
-# Only query the FEEI.CN origin and existing local monitoring state.
+# Compare the public HTTPS response with the origin and local monitoring state.
 set -eu
 if [ "$#" -ne 0 ]; then
     echo "Usage: ${0##*/}" >&2
     exit 2
 fi
+curl -sS --max-time 10 -o /dev/null -H 'Accept-Encoding: br, gzip' \
+    -w 'public feei.cn status=%{http_code} HTTP/%{http_version} TTFB_s=%{time_starttransfer} bytes=%{size_download}\n' \
+    https://feei.cn/ || echo 'Public check failed. Checking origin separately.'
 exec /usr/bin/ssh -T -o BatchMode=yes -o StrictHostKeyChecking=yes -o UpdateHostKeys=no \
     -o ConnectTimeout=8 -o ForwardAgent=no -o ClearAllForwardings=yes \
     -o ServerAliveInterval=10 -o ServerAliveCountMax=2 \
@@ -29,7 +32,8 @@ current = Path('/data/wufeifei.com-site/current')
 rev = current.resolve().name
 print('release:', rev if re.fullmatch(r'[0-9a-f]{40,64}', rev) and current.is_dir() else 'check current link')
 units = ['sshd', 'nginx', 'crond', 'feei-firewall', 'feei-health.timer',
-         'feei-cache-assets.path', 'feei-cache-assets.timer', 'feei-media', 'feei-media-intake.path']
+         'feei-cache-assets.path', 'feei-cache-assets.timer', 'feei-media', 'feei-media-intake.path',
+         'feei-photo-sizes.timer', 'feei-security-check.timer', 'feei-site-probe.timer']
 for unit in units:
     r = subprocess.run(['systemctl', 'is-active', unit], timeout=5, capture_output=True, text=True)
     print(unit, r.stdout.strip() or 'unknown')
@@ -53,7 +57,11 @@ def summary(label, path, keys):
     except (OSError, ValueError, TypeError, KeyError, AttributeError):
         print(label, 'status missing or unreadable')
 
-summary('health', '/run/feei-health/state.json', ['cpu_pct', 'available_mib'])
+summary('health', '/run/feei-health/state.json', ['cpu_pct', 'available_mib', 'manual_renewal_stage'])
+summary('public-via-server', '/var/lib/feei-site-probe/summary.json',
+        ['status', 'samples', 'failures', 'last_ttfb_ms', 'p75_ttfb_ms', 'alarm'])
+summary('security', '/var/lib/feei-security/status.json',
+        ['packages', 'advisories', 'important', 'overdue', 'kernel_pending', 'managed_heic', 'unmanaged_media_tools'])
 summary('intake', '/data/feei-media/control/status.json', ['pending', 'oldest', 'errors', 'moved'])
 summary('media', '/data/feei-media/state/health.json',
         ['indexed', 'queued', 'oldest', 'retry', 'held', 'index_errors', 'missing_watches', 'worker_error'])

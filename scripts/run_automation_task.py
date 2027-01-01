@@ -149,6 +149,8 @@ class CodexExecutor:
         reserved = PHASE_TIMEOUTS['review'] if phase.startswith('revise-') else 0
         if phase == 'research':
             reserved = 300
+        elif phase == 'format-public':
+            reserved = 150
         if remaining <= 0:
             raise WritingBudgetError(phase, remaining, reserved)
         if remaining <= reserved:
@@ -160,7 +162,7 @@ class CodexExecutor:
         log_dir = Path(os.environ.get('RUNNER_TEMP', '/tmp'))
         self.attempts[phase] = self.attempts.get(phase, 0) + 1
         attempt = self.attempts[phase]
-        review_only = phase == 'review-public'
+        review_only = phase in ('format-public', 'review-public')
         run_codex(prompt, output=result_path, schema=schema_path, cwd=ROOT,
                   timeout=min(remaining - reserved, phase_limit),
                   permissions=None if review_only else os.environ['AUTOMATION_PERMISSION_CONFIG'],
@@ -457,6 +459,9 @@ def main():
 if __name__ == '__main__':
     try:
         main()
+    except personal_research.Rejected as error:
+        print(f'[personal-research] stopped={error}', file=sys.stderr)
+        sys.exit(1)
     except Exception as error:
         print(f'任务执行失败：{type(error).__name__}；阶段日志保留在 runner 临时目录', file=sys.stderr)
         sys.exit(1)

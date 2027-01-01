@@ -123,6 +123,24 @@ class PersonalResearchTests(unittest.TestCase):
 
         with patch.object(runner, 'run_codex', side_effect=respond):
             self.assertEqual(executor('review-public', 'review', research.CHECKS), self.checks)
+            self.assertEqual(executor('format-public', 'format', research.CHECKS), self.checks)
+
+    def test_format_retry_precedes_review_but_sensitive_text_is_not_retried(self):
+        context = {'history_errors': []}
+        malformed = copy.deepcopy(self.candidate)
+        malformed['items'][0]['evidence'] = '复算 guidance.py'
+        executor = Mock(side_effect=[malformed, self.candidate, self.checks])
+        result = research.execute('prepare', context, executor)
+        self.assertEqual(result['candidate'], self.candidate)
+        self.assertEqual([c.args[0] for c in executor.call_args_list],
+                         ['research', 'format-public', 'review-public'])
+        with self.assertRaises(research.FormatError):
+            research.execute('prepare', context, Mock(return_value=malformed))
+        malformed['items'][0]['evidence'] = '个人持仓'
+        executor = Mock(return_value=malformed)
+        with self.assertRaisesRegex(research.Rejected, '^sensitive_text$'):
+            research.execute('prepare', context, executor)
+        self.assertEqual(executor.call_count, 1)
 
     def test_incomplete_history_and_blocked_results_are_private(self):
         self.prepare(errors=['历史获取失败'])

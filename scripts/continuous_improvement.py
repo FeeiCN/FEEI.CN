@@ -7,9 +7,10 @@ from pathlib import Path
 import re
 import subprocess
 import sys
+from urllib.parse import unquote, urlparse
 import zipfile
 
-NEW = {'decision-support', 'site-experience', 'agent-improvement'}
+NEW = {'decision-support', 'site-experience', 'agent-improvement', 'site-improvement'}
 GOALS = NEW | {'ai-coding-rd-efficiency', 'security-architecture-defense', 'knowledge-base-governance'}
 WORKFLOW = '.github/workflows/continuous-improvement.yml'
 SKILLS = Path('docs/05-吴飞飞/01-关于/关于FEEI.CN/SKILL')
@@ -111,6 +112,32 @@ def checkpoint(task, meta):
     return True
 
 
+def validate_site_sources(sources, root):
+    repo = os.environ['GITHUB_REPOSITORY'].lower()
+    commit = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=root, text=True).strip()
+    prefix = f'/{repo}/blob/{commit}/'
+    local = external = False
+    for source in sources:
+        url = urlparse(source)
+        host = (url.hostname or '').lower().rstrip('.')
+        path = unquote(url.path)
+        if not host or url.username is not None or any(c.isspace() for c in source):
+            raise ValueError('无效的来源 URL')
+        if host in {'github.com', 'www.github.com', 'raw.githubusercontent.com'} and (
+                path.lower() + '/').startswith(f'/{repo}/'):
+            if host == 'github.com' and path.lower().startswith(prefix):
+                name = path[len(prefix):]
+                file = root / name
+                if (name.startswith(('docs/', 'src/', 'plugins/', 'config/', 'scripts/', 'tests/', 'test/'))
+                        and '..' not in Path(name).parts and file.is_file() and not file.is_symlink()
+                        and file.resolve().is_relative_to(root.resolve())):
+                    local = True
+        elif host not in {'feei.cn', 'wufeifei.com'} and not host.endswith(('.feei.cn', '.wufeifei.com')):
+            external = True
+    if not local or not external:
+        raise ValueError('站点改进须同时提供外部原始来源和本次提交中的具体文件')
+
+
 def validate(task, result, root):
     if (not isinstance(result.get('files'), list) or result['artifacts']
             or (result['status'] != 'completed' and result['files'])):
@@ -119,6 +146,8 @@ def validate(task, result, root):
         raise ValueError('长期进度摘要过长')
     if result['status'] != 'blocked' and not result['sources']:
         raise ValueError('持续优化缺少实际核验来源')
+    if task == 'site-improvement' and result['status'] != 'blocked':
+        validate_site_sources(result['sources'], root)
     for item in result['files']:
         name = item['path']
         path = root / name
@@ -153,6 +182,7 @@ def execute(base, executor, schema, check):
                 '无效的来源 URL': 'invalid_url',
                 '无更新结果必须记录实际检查的来源': 'missing_source',
                 '持续优化缺少实际核验来源': 'missing_source',
+                '站点改进须同时提供外部原始来源和本次提交中的具体文件': 'missing_site_evidence',
                 '长期进度摘要过长': 'long_summary',
                 '结果字段不符合 schema': 'invalid_schema',
                 '模型结果包含空字符串': 'empty_text',

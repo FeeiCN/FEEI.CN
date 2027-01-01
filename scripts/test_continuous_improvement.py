@@ -36,7 +36,7 @@ class ContinuousImprovementTests(unittest.TestCase):
                                  'deduplication_reason': '首次检查'}}
         self.commit = 'a' * 40
 
-    def test_six_distinct_goals_use_registered_schedules_and_only_one_prompt(self):
+    def test_distinct_goals_use_registered_schedules_and_only_one_prompt(self):
         tasks.check()
         catalog = {t['id']: t for t in tasks.tasks()}
         registered = issues.registered_tasks()
@@ -49,13 +49,71 @@ class ContinuousImprovementTests(unittest.TestCase):
             self.assertEqual(text.count('## 本轮长期目标'), 1)
             self.assertIn('goal_progress', text)
             self.assertNotIn('<!-- goal:', text)
-        self.assertEqual(len(schedules), 6)
+        self.assertEqual(len(schedules), len(goals.GOALS))
         self.assertEqual(goals.instructions('personal-research', tasks.prompt), '')
 
     def test_bad_goal_registry_cannot_run(self):
         for text in ['## 缺失', '## X\n<!-- goal:site-experience -->\nY\n' * 2]:
             with self.assertRaises(ValueError):
                 goals.instructions('site-experience', lambda _: text)
+
+    def test_site_improvement_uses_weekly_slot_and_only_public_peer_titles(self):
+        task = next(t for t in tasks.tasks() if t['id'] == 'site-improvement')
+        self.assertEqual(task['schedule'], ['17 2 * * 0'])
+        self.assertEqual(task['workflow'], goals.WORKFLOW)
+        workflow = tasks.yaml.safe_load((tasks.ROOT / goals.WORKFLOW).read_text())
+        dispatch = workflow[True]['workflow_dispatch']['inputs']
+        self.assertIn(task['id'], dispatch['goal']['options'])
+        self.assertIs(dispatch['preview']['default'], True)
+        peer = {'title': '返回原位置', 'html_url': 'https://github.com/owner/site/issues/3',
+                'updated_at': '2027-01-01', 'state': 'open', 'body': '不复制正文', 'comments': ['不复制评论']}
+        def read(repo, name, comment_limit=10):
+            if name != task['id']:
+                self.assertEqual(comment_limit, 0)
+            return {'issues': [] if name == task['id'] else [peer], 'scope': 'partial',
+                    'comments_scope': 'empty', 'errors': ['读取不完整']}
+
+        for slot, week in [('2027-01-03T02:17:00+00:00', 1), ('2027-01-16T16:00:00+00:00', 3),
+                           ('2027-02-07T02:17:00+00:00', 6)]:
+            (self.out / 'schedule-check.json').write_text(json.dumps({'slot': slot}))
+            with patch.object(issues, 'read_task_history', side_effect=read), \
+                    patch.object(goals, 'history', return_value=[]), \
+                    patch.object(tasks.subprocess, 'check_output', return_value=self.commit):
+                tasks.prepare(task, self.out)
+            context = json.loads((self.out / 'context.md').read_text())
+            self.assertEqual(context['research_week'], week)
+            related = context['related_proposals']
+            self.assertEqual(related['site-experience']['recent'][0]['title'], peer['title'])
+            self.assertEqual(related['knowledge-base-governance']['errors'], ['读取不完整'])
+            self.assertNotIn('不复制', str(related))
+            self.assertNotIn('personal-research', related)
+            self.assertIn('--output-cache', (self.out / 'prompt.md').read_text())
+
+    def test_site_improvement_requires_external_and_current_repository_evidence(self):
+        self.task['id'] = 'site-improvement'
+        local = f'https://github.com/owner/site/blob/{self.commit}/scripts/automation_tasks.py#L10'
+        external = 'https://github.com/example/other/issues/1'
+        with patch.object(goals.subprocess, 'check_output', return_value=self.commit):
+            for status in ['completed', 'no_update']:
+                self.result['status'] = status
+                for invalid in [[external], [local], [local, 'https://feei.cn/about/'],
+                                [local, 'https://github.com/owner/site/issues/9'],
+                                [external, local.replace(self.commit, 'main')],
+                                [external, local.replace('automation_tasks.py', 'absent.md')]]:
+                    with self.subTest(status=status, sources=invalid), self.assertRaisesRegex(ValueError, '外部原始来源'):
+                        tasks.validate_result(self.task, {**self.result, 'sources': invalid}, self.out)
+                self.result['sources'] = [external, local]
+                tasks.validate_result(self.task, self.result, self.out)
+            self.deliver().assert_not_called()
+            self.result['status'] = 'completed'
+            self.assertEqual(self.run_goal([True]), self.result)
+            self.assertEqual(self.calls, ['improve', 'goal-review'])
+            self.deliver(repeated=True).assert_not_called()
+            self.assertIn('待审阅', self.deliver().call_args.args)
+            self.result['files'] = [{'path': 'src/A.tsx', 'content': 'candidate\n'}]
+            with self.assertRaisesRegex(ValueError, '超出目标范围'):
+                tasks.validate_result(self.task, self.result, self.out)
+        tasks.validate_result(self.task, {**self.result, 'status': 'blocked', 'sources': [], 'files': []}, self.out)
 
     def test_cold_start_without_issue_can_prepare_and_load_prior_silent_run(self):
         history = {'issues': [], 'scope': 'empty', 'comments_scope': 'empty', 'errors': []}
@@ -157,7 +215,10 @@ class ContinuousImprovementTests(unittest.TestCase):
         os.environ['GOAL_PREVIEW'] = 'true'
         for task_id in goals.NEW:
             self.task['id'] = task_id
-            self.deliver().assert_not_called()
+            self.result['sources'] = ['https://example.org/original',
+                                      f'https://github.com/owner/site/blob/{self.commit}/scripts/automation_tasks.py']
+            with patch.object(goals.subprocess, 'check_output', return_value=self.commit):
+                self.deliver().assert_not_called()
             self.assertFalse((self.root / 'goal-record').exists())
         self.result['status'] = 'blocked'
         for task_id in ('knowledge-base-governance', 'ai-coding-rd-efficiency'):

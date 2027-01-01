@@ -170,6 +170,22 @@ test('缓存随新增、修订、隐藏、移动和删除更新，损坏后可�
   assert.throws(() => buildIndex(dir), /bad.md.*questions/);
 });
 
+test('只读研究的索引、搜索、目录和原文都只使用 output 缓存', t => {
+  const {dir, write} = fixture(t);
+  const script = fs.realpathSync(write('scripts/experience.mjs', fs.readFileSync(path.join(import.meta.dirname, 'experience.mjs'))));
+  fs.symlinkSync(path.resolve(import.meta.dirname, '../node_modules'), path.join(dir, 'node_modules'), 'dir');
+  write(work + '复测.md', '---\nslug: /retest\n---\n# 复测方法\n## 对照实验\n比较相同条件下的结果。');
+  const run = (...args) => JSON.parse(execFileSync(process.execPath, [script, ...args, '--output-cache'], {encoding: 'utf8'}));
+  assert.equal(run('index').cache, 'output/experience-index.json');
+  const index = path.join(dir, 'output/experience-index.json');
+  const before = fs.statSync(index).ino;
+  assert.equal(run('search', '复测方法')[0].slug, '/retest');
+  assert.equal(run('outline', '/retest').sections[0].title, '对照实验');
+  assert.match(run('read', '/retest', '对照实验').text, /相同条件/);
+  assert.equal(fs.statSync(index).ino, before);
+  assert.equal(fs.existsSync(path.join(dir, cache)), false);
+});
+
 test('真实任务能区分角色并从不同专题找到风险分析与汇报方法', () => {
   const docs = buildIndex(path.resolve(import.meta.dirname, '..'));
   const slugs = q => search(docs, q).map(d => d.slug);

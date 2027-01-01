@@ -9,9 +9,9 @@ import {toString} from 'mdast-util-to-string';
 const script = fileURLToPath(import.meta.url);
 const root = path.dirname(path.dirname(script));
 const sources = ['docs/01-网络安全', 'docs/02-人生系统'];
-const cache = 'scripts/cache/experience-index.json';
+const defaultCache = 'scripts/cache/experience-index.json';
 const version = 2;
-const usage = '用法：npm run -s experience -- index | search <问题> [--angle 角度]... [--limit 5] [--expect slug] | outline <slug> [标题关键词] | read <slug> [章节标题或起始行]';
+const usage = '用法：npm run -s experience -- [--output-cache] index | search <问题> [--angle 角度]... [--limit 5] [--expect slug] | outline <slug> [标题关键词] | read <slug> [章节标题或起始行]';
 
 function* files(dir, relative) {
   const base = path.join(dir, relative);
@@ -80,7 +80,7 @@ function metadata(source, file) {
   };
 }
 
-export function buildIndex(dir, refresh = false) {
+export function buildIndex(dir, refresh = false, cache = defaultCache) {
   const target = path.join(dir, cache);
   let previous;
   if (!refresh) {
@@ -273,21 +273,22 @@ export function readSection(dir, doc, key) {
 
 function main() {
   const {positionals: [action, ...args], values} = parseArgs({allowPositionals: true, options: {
-    limit: {type: 'string'}, angle: {type: 'string', multiple: true}, expect: {type: 'string'},
+    'output-cache': {type: 'boolean'}, limit: {type: 'string'}, angle: {type: 'string', multiple: true}, expect: {type: 'string'},
   }});
+  const cache = values['output-cache'] ? 'output/experience-index.json' : defaultCache;
   if (action !== 'search' && (values.angle || values.expect !== undefined)) throw new Error(usage);
   if (action === 'index' && !args.length) {
-    const docs = buildIndex(root, true);
+    const docs = buildIndex(root, true, cache);
     return {cache, documents: docs.length, sections: docs.reduce((n, doc) => n + doc.sections.length, 0)};
   }
   if (action === 'search' && args.length) {
     const limit = Number(values.limit ?? 5);
     if (!Number.isInteger(limit) || limit < 1 || limit > 20) throw new Error('--limit 取值为 1 到 20。');
     if (values.angle?.some(s => !s.trim()) || values.expect?.trim() === '') throw new Error(usage);
-    return search(buildIndex(root), args.join(' '), limit, {angles: values.angle, expect: values.expect});
+    return search(buildIndex(root, false, cache), args.join(' '), limit, {angles: values.angle, expect: values.expect});
   }
   if (['outline', 'read'].includes(action) && [1, 2].includes(args.length)) {
-    const docs = buildIndex(root);
+    const docs = buildIndex(root, false, cache);
     const matches = docs.filter(doc => doc.slug === args[0] || doc.file === args[0]);
     if (matches.length !== 1) throw new Error('未找到唯一文章，请用 search 确认 slug 或指定索引中的文件路径。');
     return action === 'outline' ? outline(docs, matches[0], args[1]) : readSection(root, matches[0], args[1]);

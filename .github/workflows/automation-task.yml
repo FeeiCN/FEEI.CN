@@ -121,6 +121,12 @@ jobs:
           python3 scripts/codex_runner.py install
           codex --version
 
+      - name: 准备站点改进研究的经验索引
+        if: inputs.task_id == 'site-improvement' && steps.freshness.outputs.expired != 'true'
+        run: |
+          npm ci --ignore-scripts --prefer-offline --no-audit --no-fund
+          node scripts/experience.mjs index --output-cache
+
       - name: Install wallpaper fonts
         if: ${{ inputs.task_id == 'update-weight-wallpaper' && steps.freshness.outputs.expired != 'true' }}
         timeout-minutes: 5
@@ -224,7 +230,7 @@ jobs:
           if-no-files-found: error
           overwrite: true
       - name: 保存已复核的目标成果
-        if: steps.deliver.outcome == 'success' && contains(fromJSON('["decision-support","site-experience","agent-improvement"]'), inputs.task_id)
+        if: steps.deliver.outcome == 'success' && contains(fromJSON('["decision-support","site-experience","agent-improvement","site-improvement"]'), inputs.task_id)
         uses: actions/upload-artifact@v4
         with:
           name: ${{ inputs.task_id }}-${{ github.run_id }}
@@ -234,7 +240,7 @@ jobs:
           if-no-files-found: error
           retention-days: 30
       - name: Save public research result
-        if: ${{ always() && inputs.task_id != 'update-weight-wallpaper' && inputs.task_id != 'personal-research' && !contains(fromJSON('["decision-support","site-experience","agent-improvement"]'), inputs.task_id) }}
+        if: ${{ always() && inputs.task_id != 'update-weight-wallpaper' && inputs.task_id != 'personal-research' && !contains(fromJSON('["decision-support","site-experience","agent-improvement","site-improvement"]'), inputs.task_id) }}
         uses: actions/upload-artifact@v4
         with:
           name: ${{ inputs.task_id }}-${{ github.run_id }}

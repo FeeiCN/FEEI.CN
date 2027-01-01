@@ -8,7 +8,7 @@ from pathlib import Path
 import re
 import subprocess
 import sys
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from concurrent.futures import ThreadPoolExecutor
 import gzip
 from urllib.error import HTTPError, URLError
@@ -286,6 +286,19 @@ def prepare(t, out):
         context['source_base'] = f'https://github.com/{repo}/blob/{commit}/'
     if t['id'] in goals.GOALS:
         context['goal_progress'] = goals.history(repo, t)
+    if t['id'] == 'site-improvement':
+        slot = (context['schedule_check'] or {}).get('slot') or context['time_utc']
+        day = datetime.fromisoformat(slot).astimezone(ZoneInfo(context['timezone'])).date()
+        context['research_week'] = 1 + max(0, (day - date(2027, 1, 3)).days // 7)
+        context['related_proposals'] = {}
+        for peer in ('site-experience', 'knowledge-base-governance', 'agent-improvement',
+                     'decision-support', 'ai-coding-rd-efficiency'):
+            history = read_task_history(repo, peer, comment_limit=0)
+            context['related_proposals'][peer] = {
+                'scope': history['scope'], 'errors': history['errors'],
+                'recent': [{k: item[k] for k in ('title', 'html_url', 'state', 'updated_at')}
+                           for item in history['issues'][:10]],
+            }
     if t['id'] == 'daily-personal-record':
         context['target_date'] = os.environ.get('PERSONAL_DATE') or datetime.now(ZoneInfo('Asia/Shanghai')).date().isoformat()
         context['daily_issue'] = os.environ.get('PERSONAL_ISSUE') or None

@@ -136,7 +136,7 @@ class NativeGoalTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.drive(self.submit, self.event('completed'), self.state(4, 'complete'))
 
-    def test_six_targets_use_native_work_and_separate_exec_reviews(self):
+    def test_all_targets_use_native_work_and_separate_exec_reviews(self):
         for task in goals.GOALS:
             section = goals.target(task, tasks.prompt)
             phases = ('draft', 'revise-1', 'revise-2') if task in tasks.WRITING_TASKS else ('improve',)

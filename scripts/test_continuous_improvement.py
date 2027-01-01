@@ -1,0 +1,167 @@
+import hashlib
+import io
+import json
+import os
+from pathlib import Path
+import re
+import tempfile
+import unittest
+from unittest.mock import patch
+import zipfile
+
+import automation_tasks as tasks
+import continuous_improvement as goals
+import run_automation_task as runner
+import scheduled_issue_review as issues
+
+
+class ContinuousImprovementTests(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name).resolve()
+        self.out = self.root / 'output'
+        self.out.mkdir()
+        env = patch.dict(os.environ, {'GITHUB_REPOSITORY': 'owner/site', 'GITHUB_RUN_ID': '91',
+                                     'GITHUB_ACTIONS': 'true', 'RUNNER_TEMP': str(self.root),
+                                     'GITHUB_OUTPUT': str(self.root / 'outputs')}, clear=True)
+        env.start()
+        self.addCleanup(env.stop)
+        self.task = {'id': 'site-experience', 'workflow': goals.WORKFLOW, 'title': '站点体验优化',
+                     'schedule': ['17 2 * * 3'], 'delivery': 'issue',
+                     'prompt_source': str(goals.SKILLS / '站点体验优化.md')}
+        self.result = {'status': 'completed', 'report_markdown': '# 返回搜索结果\n\n模拟案例。',
+                       'sources': ['https://example.org/search'], 'files': [], 'artifacts': [],
+                       'audit': {'summary': '比较返回位置，下次复测窄屏', 'data_cutoff': '2027-01-01',
+                                 'deduplication_reason': '首次检查'}}
+        self.commit = 'a' * 40
+
+    def test_six_distinct_goals_use_registered_schedules_and_only_one_prompt(self):
+        tasks.check()
+        catalog = {t['id']: t for t in tasks.tasks()}
+        registered = issues.registered_tasks()
+        schedules = set()
+        for task in goals.GOALS:
+            self.assertEqual(registered[task], catalog[task]['workflow'])
+            self.assertEqual(len(catalog[task]['schedule']), 1)
+            schedules.add(catalog[task]['schedule'][0])
+            text = goals.instructions(task, tasks.prompt)
+            self.assertEqual(text.count('## 本轮长期目标'), 1)
+            self.assertIn('goal_progress', text)
+            self.assertNotIn('<!-- goal:', text)
+        self.assertEqual(len(schedules), 6)
+        self.assertEqual(goals.instructions('personal-research', tasks.prompt), '')
+
+    def test_bad_goal_registry_cannot_run(self):
+        for text in ['## 缺失', '## X\n<!-- goal:site-experience -->\nY\n' * 2]:
+            with self.assertRaises(ValueError):
+                goals.instructions('site-experience', lambda _: text)
+
+    def test_cold_start_without_issue_can_prepare_and_load_prior_silent_run(self):
+        history = {'issues': [], 'scope': 'empty', 'comments_scope': 'empty', 'errors': []}
+        for past in [[], [{'status': 'no_update', 'summary': '下次复查'}]]:
+            with patch.object(issues, 'read_task_history', return_value=history), \
+                    patch.object(goals, 'history', return_value=past), \
+                    patch.object(tasks.subprocess, 'check_output', return_value=self.commit):
+                tasks.prepare(self.task, self.out)
+            context = json.loads((self.out / 'context.md').read_text())
+            self.assertEqual(context['goal_progress'], past)
+            self.assertEqual(context['history'], [])
+            prompt = (self.out / 'prompt.md').read_text()
+            self.assertIn('本轮长期目标 · 站点体验', prompt)
+            self.assertNotIn('本轮长期目标 · 个人决策质量', prompt)
+            self.assertEqual(json.loads((self.out / 'schema.json').read_text()), runner.WRITING_SCHEMA)
+
+    def run_goal(self, decisions, unsafe=False, wrong=False):
+        (self.out / 'prompt.md').write_text('goal')
+        self.calls = []
+        def execute(phase, prompt, schema):
+            self.calls.append(phase)
+            if phase == 'improve':
+                if len(self.calls) > 1:
+                    self.assertIn('补充反例', prompt)
+                return self.result
+            digest = re.search(r'candidate_sha256=([0-9a-f]+)', prompt)[1]
+            return {'candidate_sha256': 'wrong' if wrong else digest, 'passed': decisions.pop(0),
+                    'safe_to_publish': not unsafe, 'evidence': '补充反例'}
+        return runner.execute(self.task['id'], self.out, execute)
+
+    def test_revision_is_reviewed_again_before_delivery(self):
+        self.assertEqual(self.run_goal([False, True]), self.result)
+        self.assertEqual(self.calls, ['improve', 'goal-review'] * 2)
+        self.assertEqual(json.loads((self.out / 'result.json').read_text()), self.result)
+
+    def test_no_release_on_mismatched_unsafe_or_rejected_result(self):
+        for decisions, options in [([True], {'wrong': True}), ([True], {'unsafe': True}), ([False, False], {})]:
+            with self.assertRaises(ValueError):
+                self.run_goal(decisions, **options)
+            self.assertFalse((self.out / 'result.json').exists())
+            self.assertEqual(len(self.calls), 2 if options else 4)
+
+    def test_scope_and_status(self):
+        for task, name in [('site-experience', 'src/Button.tsx'), ('agent-improvement', 'scripts/test_example.py')]:
+            self.result['files'] = [{'path': name, 'content': 'candidate\n'}]
+            tasks.validate_result({'id': task}, self.result, self.out)
+            with self.assertRaises(ValueError):
+                tasks.validate_result({'id': 'decision-support'}, self.result, self.out)
+        for name in ['.github/workflows/check.yml', 'AGENTS.md', 'static/data/index.json',
+                     'scripts/continuous_improvement.py', str(goals.SKILLS / '长期目标.md')]:
+            self.result['files'][0]['path'] = name
+            with self.assertRaises(ValueError):
+                tasks.validate_result({'id': 'agent-improvement'}, self.result, self.out)
+        self.result['files'][0]['path'] = 'src/A.tsx'
+        self.result['status'] = 'no_update'
+        with self.assertRaises(ValueError):
+            self.run_goal([])
+
+    def deliver(self, repeated=False):
+        meta = {'task_id': self.task['id'], 'delivery_repository': 'owner/site', 'run_url': 'https://github.com/owner/site/actions/runs/91',
+                'prompt_sha256': 'b' * 64, 'commit': self.commit}
+        if repeated:
+            data = {'report': self.result['report_markdown'], 'files': []}
+            meta['report_fingerprints'] = [hashlib.sha256(json.dumps(data, sort_keys=True, ensure_ascii=False).encode()).hexdigest()]
+        (self.out / 'result.json').write_text(json.dumps(self.result))
+        (self.root / 'goal-input.json').write_text(json.dumps(meta))
+        (self.out / 'metadata.json').write_text('{}')
+        with patch.object(tasks, 'gh', return_value='https://github.com/owner/site/issues/27') as api:
+            tasks.deliver(self.task, self.out)
+        return api
+
+    def test_preview_neither_publishes_nor_advances_goal(self):
+        os.environ['GOAL_PREVIEW'] = 'true'
+        self.deliver().assert_not_called()
+        self.assertFalse((self.root / 'goal-record').exists())
+
+    def test_review_issue_is_automatic_and_exact_repeat_is_silent(self):
+        self.deliver(repeated=True).assert_not_called()
+        api = self.deliver()
+        self.assertEqual(api.call_args.args[:2], ('issue', 'create'))
+        self.assertIn('待审阅', api.call_args.args)
+        self.assertIn('owner', api.call_args.args)
+        self.assertIn('goal_record=true', (self.root / 'outputs').read_text())
+
+    def test_silent_progress_round_trip_and_origin_check(self):
+        self.result['status'] = 'no_update'
+        self.deliver().assert_not_called()
+        record = (self.root / 'goal-record/progress.json').read_bytes()
+        self.assertNotIn('report_markdown', json.loads(record))
+        self.assertEqual(json.loads(record)['status'], 'no_update')
+        stream = io.BytesIO()
+        with zipfile.ZipFile(stream, 'w') as archive:
+            archive.writestr('progress.json', record)
+        artifact = {'name': 'goal-site-experience', 'workflow_run': {'id': 91}, 'expired': False,
+                    'id': 7, 'size_in_bytes': len(record), 'created_at': '2027-01-01'}
+        listing = json.dumps({'artifacts': [artifact]})
+        run = {'path': goals.WORKFLOW, 'head_branch': 'main', 'event': 'schedule',
+               'head_repository': {'full_name': 'owner/site'}, 'status': 'completed'}
+        os.environ['GITHUB_RUN_ID'] = '92'
+        with patch.object(goals, 'api', side_effect=[listing, json.dumps(run), stream.getvalue()]):
+            self.assertEqual(goals.history('owner/site', self.task), [json.loads(record)])
+        for changed in [{'head_branch': 'other'}, {'event': 'pull_request'}, {'path': 'other.yml'},
+                        {'head_repository': {'full_name': 'other/site'}}]:
+            with patch.object(goals, 'api', side_effect=[listing, json.dumps({**run, **changed})]):
+                self.assertEqual(goals.history('owner/site', self.task), [])
+        artifact['workflow_run']['id'] = 93
+        with patch.object(goals, 'api', side_effect=[json.dumps({'artifacts': [artifact]}), json.dumps(run), stream.getvalue()]):
+            with self.assertRaises(ValueError):
+                goals.history('owner/site', self.task)

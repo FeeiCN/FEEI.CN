@@ -12,6 +12,9 @@ on:
       delivery:
         required: true
         type: string
+      preview:
+        type: boolean
+        default: false
       personal_date:
         required: false
         default: ''
@@ -52,6 +55,7 @@ jobs:
     outputs:
       prompt_source: ${{ inputs.prompt_source }}
     env:
+      GOAL_PREVIEW: ${{ inputs.preview }}
       TASK_ID: ${{ inputs.task_id }}
       TASK_PROMPT_SOURCE: ${{ inputs.prompt_source }}
       TASK_DELIVERY: ${{ inputs.delivery }}
@@ -70,14 +74,18 @@ jobs:
         /scripts/*.py
         /scripts/research/
         /docs/05-吴飞飞/01-关于/关于FEEI.CN/SKILL/
+      DECISION_PATHS: |
+        /docs/02-人生系统/02-事业有成/03-拿到结果/
+        /docs/02-人生系统/02-事业有成/05-管理团队/04-善决策.md
+        /docs/02-人生系统/02-事业有成/05-管理团队/05-决策的实操清单.md
     steps:
       - uses: actions/checkout@v4
         with:
           path: feei.cn
           ref: main
           persist-credentials: false
-          fetch-depth: ${{ inputs.task_id == 'personal-research' && 1 || 100 }}
-          sparse-checkout: ${{ inputs.task_id == 'personal-research' && env.RESEARCH_PATHS || '' }}
+          fetch-depth: ${{ (inputs.task_id == 'personal-research' || inputs.task_id == 'decision-support') && 1 || 100 }}
+          sparse-checkout: ${{ inputs.task_id == 'decision-support' && format('{0}{1}', env.RESEARCH_PATHS, env.DECISION_PATHS) || inputs.task_id == 'personal-research' && env.RESEARCH_PATHS || '' }}
           sparse-checkout-cone-mode: false
       - name: 开始任务状态
         uses: ./feei.cn/.github/actions/workflow-status
@@ -126,6 +134,7 @@ jobs:
         run: |
           python3 scripts/automation_tasks.py check
           python3 -m unittest discover -s scripts -p test_run_automation_task.py
+          python3 -m unittest discover -s scripts -p test_continuous_improvement.py
           if [ "$TASK_ID" = personal-research ]; then
             python3 -m unittest discover -s scripts -p test_personal_research.py
           fi
@@ -182,12 +191,32 @@ jobs:
         with:
           phase: delivering
       - name: Validate and deliver result
+        id: deliver
         if: ${{ inputs.task_id != 'update-weight-wallpaper' && steps.freshness.outputs.expired != 'true' }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 scripts/automation_tasks.py deliver --task "$TASK_ID"
+      - name: 保存长期目标进度
+        if: always() && steps.deliver.outputs.goal_record == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: goal-${{ inputs.task_id }}
+          path: ${{ runner.temp }}/goal-record/progress.json
+          retention-days: 30
+          if-no-files-found: error
+          overwrite: true
+      - name: 保存已复核的目标成果
+        if: steps.deliver.outcome == 'success' && contains(fromJSON('["decision-support","site-experience","agent-improvement"]'), inputs.task_id)
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ inputs.task_id }}-${{ github.run_id }}
+          path: |
+            feei.cn/output/report.md
+            feei.cn/output/metadata.json
+          if-no-files-found: error
+          retention-days: 30
       - name: Save public research result
-        if: ${{ always() && inputs.task_id != 'update-weight-wallpaper' && inputs.task_id != 'personal-research' }}
+        if: ${{ always() && inputs.task_id != 'update-weight-wallpaper' && inputs.task_id != 'personal-research' && !contains(fromJSON('["decision-support","site-experience","agent-improvement"]'), inputs.task_id) }}
         uses: actions/upload-artifact@v4
         with:
           name: ${{ inputs.task_id }}-${{ github.run_id }}

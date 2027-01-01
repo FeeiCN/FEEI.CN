@@ -7,12 +7,12 @@ from pathlib import Path
 import subprocess
 import sys
 import time
-from copy import deepcopy
 
 from codex_runner import run_codex
 import personal_research
-from automation_tasks import COMMON, ROOT, SCHEMA, WRITING_TASKS, reading_review_preflight, validate_result
-from conversation import FILE_SCHEMA, source_preview
+import continuous_improvement as goals
+from automation_tasks import COMMON, ROOT, SCHEMA, WRITING_TASKS, goal_schema, reading_review_preflight, validate_result
+from conversation import source_preview
 
 
 MAX_REVISIONS = 2
@@ -35,9 +35,7 @@ def object_schema(properties):
 
 TEXT = {'type': 'string'}
 BRIEF_SCHEMA = object_schema({key: TEXT for key in ('reader', 'question', 'takeaway', 'scope')})
-WRITING_SCHEMA = deepcopy(SCHEMA)
-WRITING_SCHEMA['properties']['files'] = {'type': 'array', 'items': FILE_SCHEMA}
-WRITING_SCHEMA['required'].append('files')
+WRITING_SCHEMA = goal_schema()
 DRAFT_SCHEMA = object_schema({'brief': BRIEF_SCHEMA, 'result': WRITING_SCHEMA})
 FINDING_SCHEMA = object_schema({
     'id': TEXT,
@@ -149,6 +147,8 @@ class CodexExecutor:
         reserved = PHASE_TIMEOUTS['review'] if phase.startswith('revise-') else 0
         reserved = {'research': 780, 'verify-range': 780, 'format-public': 630, 'review-public': 480,
                     'challenge': 180, 'challenge-range': 180}.get(phase, reserved)
+        if phase == 'improve':
+            reserved = 300
         if remaining <= 0:
             raise WritingBudgetError(phase, remaining, reserved)
         if remaining <= reserved:
@@ -156,12 +156,12 @@ class CodexExecutor:
         schema_path = save(self.out, 'stage-schema.json', schema)
         result_path = output_path(self.out, 'stage-result.json')
         result_path.unlink(missing_ok=True)
-        phase_limit = PHASE_TIMEOUTS.get(phase.split('-')[0], TIME_BUDGET)
+        phase_limit = {'improve': 600, 'goal-review': 300}.get(phase, PHASE_TIMEOUTS.get(phase.split('-')[0], TIME_BUDGET))
         log_dir = Path(os.environ.get('RUNNER_TEMP', '/tmp'))
         self.attempts[phase] = self.attempts.get(phase, 0) + 1
         attempt = self.attempts[phase]
         review_only = phase in ('format-public', 'review-public', 'challenge', 'challenge-range', 'adjudicate')
-        offline = phase == 'verify-range'
+        offline = phase in ('verify-range', 'goal-review')
         model = None
         if phase in ('challenge', 'challenge-range'):
             model = 'gpt-6.1-sol' if os.environ['OPENAI_MODEL'] != 'gpt-6.1-sol' else 'gpt-6-astra'
@@ -204,6 +204,13 @@ def execute(task_id, out, executor):
         envelope = personal_research.execute(base, context, executor)
         result = personal_research.public_result(envelope, context['time_utc'], context['research'])
         save(out, 'result.json', envelope)
+        return result
+    if task_id in goals.NEW:
+        def check(candidate):
+            validate_shape(candidate, WRITING_SCHEMA)
+            validate_result({'id': task_id}, candidate, out)
+        result = goals.execute(base, executor, WRITING_SCHEMA, check)
+        save(out, 'result.json', result)
         return result
     if task_id == 'weekly-reading-review':
         result = reading_review_preflight(out)

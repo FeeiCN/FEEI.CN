@@ -18,6 +18,7 @@ from zoneinfo import ZoneInfo
 
 import yaml
 import personal_research
+import continuous_improvement as goals
 
 ROOT = Path(__file__).resolve().parents[1]
 BACKSTAGE = Path('docs/05-吴飞飞/01-关于/关于FEEI.CN')
@@ -47,6 +48,12 @@ SCHEMA = {
 }
 
 
+def goal_schema():
+    from conversation import FILE_SCHEMA
+    return {**SCHEMA, 'required': [*SCHEMA['required'], 'files'],
+            'properties': {**SCHEMA['properties'], 'files': {'type': 'array', 'items': FILE_SCHEMA}}}
+
+
 def gh(*args):
     return subprocess.check_output(['gh', *args], text=True, stderr=subprocess.PIPE)
 
@@ -60,11 +67,14 @@ def tasks():
                 continue
             inputs = job.get('with', {})
             trigger = workflow.get('on', workflow.get(True, {}))
+            schedule = [item['cron'] for item in trigger.get('schedule', [])]
+            if inputs.get('task_id') in goals.NEW:
+                schedule = [cron for cron in schedule if f"github.event.schedule == '{cron}'" in job.get('if', '')]
             entries.append({
-                'id': inputs.get('task_id'), 'title': workflow.get('name'),
+                'id': inputs.get('task_id'), 'title': job.get('name', workflow.get('name')),
                 'prompt_source': inputs.get('prompt_source'),
                 'delivery': inputs.get('delivery'),
-                'schedule': [item['cron'] for item in trigger.get('schedule', [])],
+                'schedule': schedule,
                 'workflow': str(path.relative_to(ROOT)), 'condition': job.get('if', ''),
                 'manual': 'workflow_dispatch' in trigger,
             })
@@ -97,6 +107,10 @@ def check():
     if not entries or len({t['id'] for t in entries}) != len(entries):
         raise ValueError('任务 ID 为空或重复')
     prompt(COMMON)
+    if any(t['id'] in goals.GOALS for t in entries):
+        if not goals.GOALS.issubset(t['id'] for t in entries):
+            raise ValueError('长期目标缺少对应任务')
+        goals.instructions('site-experience', prompt)
     for t in entries:
         if not isinstance(t['id'], str) or not re.fullmatch(r'[a-z][a-z0-9-]*', t['id']):
             raise ValueError('任务 ID 格式无效')
@@ -110,13 +124,19 @@ def check():
         allowed = ["${{ vars." + variable + " == 'true' }}"]
         if t['id'] == 'daily-personal-record':
             allowed.append("${{ vars." + variable + " == 'true' && needs.prepare.outputs.ready == 'true' }}")
+        if t['id'] in goals.NEW:
+            if t['workflow'] != goals.WORKFLOW or len(t['schedule']) != 1:
+                raise ValueError('持续优化调度必须唯一')
+            allowed = ["${{ vars." + variable + " == 'true' && github.ref == 'refs/heads/main' && "
+                       f"(github.event.schedule == '{t['schedule'][0]}' || "
+                       f"(github.event_name == 'workflow_dispatch' && github.actor == github.repository_owner && inputs.goal == '{t['id']}')) " + "}}"]
         if t['condition'] not in allowed:
             raise ValueError(f"{t['id']}: 缺少对应的启用开关")
         if not t['schedule'] or not t['manual']:
             raise ValueError(f"{t['id']}: 缺少定时或手动触发入口")
         if t['delivery'] != 'issue':
             raise ValueError(f"{t['id']}: 无效的交付类型")
-    print(f'通过：{len(entries)} 个 workflow 的任务配置、文档提示词与启用开关有效')
+    print(f'通过：{len(entries)} 项任务的配置、文档提示词与启用开关有效')
 
 
 def destination(t):
@@ -252,12 +272,14 @@ def prepare(t, out):
         'reply_to': reply_to,
         'schedule_check': json.loads((out / 'schedule-check.json').read_text()) if (out / 'schedule-check.json').exists() else None,
     }
+    if t['id'] in goals.GOALS:
+        context['goal_progress'] = goals.history(repo, t)
     if t['id'] == 'daily-personal-record':
         context['target_date'] = os.environ.get('PERSONAL_DATE') or datetime.now(ZoneInfo('Asia/Shanghai')).date().isoformat()
         context['daily_issue'] = os.environ.get('PERSONAL_ISSUE') or None
     if t['id'] == personal_research.TASK:
         context['research'] = personal_research.plan(context['time_utc'], previous)
-    else:
+    elif t['id'] != 'decision-support':
         context['repository_activity'] = subprocess.check_output(
             ['git', 'log', '-25', '--format=%h %aI %s'], cwd=ROOT, text=True)
     if t['id'] in PERSONAL:
@@ -273,8 +295,11 @@ def prepare(t, out):
     (out / 'context.md').write_text(json.dumps(context, ensure_ascii=False, indent=2))
     (out / 'history.json').write_text(json.dumps(previous, ensure_ascii=False))
     text = prompt(COMMON) + '\n\n' + prompt(t['prompt_source'])
+    text += goals.instructions(t['id'], prompt)
     (out / 'prompt.md').write_text(text)
     schema = personal_research.CANDIDATE if t['id'] == personal_research.TASK else SCHEMA
+    if t['id'] in goals.NEW:
+        schema = goal_schema()
     (out / 'schema.json').write_text(json.dumps(schema))
     meta = {
         'task_id': t['id'], 'prompt_source': t['prompt_source'],
@@ -290,6 +315,8 @@ def prepare(t, out):
                                 re.findall(r'<!-- report-sha256:([a-f0-9]{64}) -->', issue.get('body') or '')],
     }
     (out / 'metadata.json').write_text(json.dumps(meta, ensure_ascii=False, indent=2))
+    if t['id'] in goals.NEW and os.environ.get('GITHUB_ACTIONS') == 'true':
+        (Path(os.environ['RUNNER_TEMP']) / 'goal-input.json').write_text(json.dumps(meta))
     if t['id'] in PERSONAL:
         collect_personal_data(t, out)
     print(f"{t['id']}: 文档提示词已读取，历史结果 {len(previous)} 条")
@@ -420,6 +447,8 @@ def validate_result(t, result, out):
         if not target.is_file() or target.stat().st_size == 0 or (ROOT / path).is_symlink():
             raise ValueError('交付附件不存在、为空或是链接')
         files.append(target)
+    if t['id'] in goals.NEW:
+        goals.validate(t['id'], result, ROOT)
     if t['id'] in WRITING_TASKS and status == 'completed':
         validate_research_draft(report, result.get('files'))
     if t['id'] == 'daily-reading-selection' and status == 'completed':
@@ -464,7 +493,12 @@ def issue_title(report, fallback, files=None):
 
 def deliver(t, out):
     result = json.loads((out / 'result.json').read_text())
-    meta = json.loads((out / 'metadata.json').read_text())
+    if t['id'] in goals.NEW and os.environ.get('GITHUB_ACTIONS') == 'true':
+        meta = json.loads((Path(os.environ['RUNNER_TEMP']) / 'goal-input.json').read_text())
+        if meta['task_id'] != t['id'] or any((out / name).is_symlink() for name in ('report.md', 'metadata.json', 'result.json')):
+            raise ValueError('目标任务或交付路径发生变化')
+    else:
+        meta = json.loads((out / 'metadata.json').read_text())
     if t['id'] == personal_research.TASK:
         agenda = personal_research.plan(meta['prepared_at'], json.loads((out / 'history.json').read_text()))
         result = personal_research.public_result(result, meta['prepared_at'], agenda)
@@ -528,6 +562,8 @@ def deliver(t, out):
         body += '\n可直接提问，或说明“数据同步了，再做一次”，使用当前固定模板重做壁纸。\n'
     elif t['id'] in READING:
         body += '\n可直接聊原文、说哪里没懂或不同意，也可以告诉我读后的想法；推荐不会记为已读，阅读反馈不代表批准写入网站。\n'
+    elif t['id'] in goals.NEW:
+        body += '\n本轮只交付复核结果，可在此补充公开反馈。没有自动改动网站。\n'
     elif t['id'] == personal_research.TASK:
         body += '\n只在此补充适合公开的证据或更正。研究结果不构成交易建议。\n'
     else:
@@ -548,7 +584,12 @@ def deliver(t, out):
     elif status == 'completed' and t['id'] in REVIEW:
         from scheduled_issue_review import seal_report
         body = seal_report(body, issue_title(report, t['title']), meta['commit'])
-    if status != 'no_update' and not duplicated and not expired:
+    preview = t['id'] in goals.NEW and os.getenv('GOAL_PREVIEW') == 'true'
+    if preview:
+        meta['delivery_status'] = 'preview'
+    if t['id'] in goals.NEW and len(body.encode('utf-8')) > 65000:
+        raise ValueError('结果超过交付上限')
+    if status != 'no_update' and not duplicated and not expired and not preview:
         if t['id'] == 'update-weight-wallpaper' and status == 'completed':
             artifact_id = os.environ.get('WALLPAPER_ARTIFACT_ID', '')
             run_id = os.environ.get('GITHUB_RUN_ID', '')
@@ -567,7 +608,7 @@ def deliver(t, out):
             url = f"https://github.com/{repo}/issues/{reply_to['issue']}"
         else:
             task_label = f"任务：{t['title']}"
-            state_label = '待补充' if status == 'blocked' else ('待审阅' if t['id'] in REVIEW else '已交付')
+            state_label = '待补充' if status == 'blocked' else ('待审阅' if t['id'] in REVIEW or t['id'] in goals.NEW else '已交付')
             for name, color in [(task_label, 'd4c5f9'), (state_label, 'fbca04' if status == 'blocked' else 'c2e0c6')]:
                 gh('label', 'create', name, '--repo', repo, '--color', color, '--force')
             url = gh('issue', 'create', '--repo', repo, '--title', issue_title(report, t['title'], result.get('files')),
@@ -581,10 +622,15 @@ def deliver(t, out):
     meta['audit'] = result['audit']
     meta['sources'] = result['sources']
     meta['source_count'] = len(set(result['sources']))
+    if goals.checkpoint(t['id'], meta):
+        with open(os.environ['GITHUB_OUTPUT'], 'a') as handle:
+            handle.write('goal_record=true\n')
     (out / 'metadata.json').write_text(json.dumps(meta, ensure_ascii=False, indent=2))
     summary = os.environ.get('GITHUB_STEP_SUMMARY')
     if summary:
         with open(summary, 'a') as f:
+            if preview:
+                f.write('仅预览，未发 Issue 或保存长期进度。\n\n')
             f.write(f"任务 `{t['id']}`：`{status}`。提示词摘要 `{meta['prompt_sha256'][:12]}`。\n")
             f.write(f"\n{result['audit']['summary']}\n\n数据截止：{result['audit']['data_cutoff']}。"
                     f"核验来源：{meta['source_count']} 个。历史：{meta.get('history_count', 0)} 条。\n\n"

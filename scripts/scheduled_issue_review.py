@@ -63,9 +63,8 @@ def registered_tasks():
         text = path.read_text()
         if 'uses: ./.github/workflows/automation-task.yml' not in text:
             continue
-        match = re.search(r'^\s+task_id: ([a-z][a-z0-9-]*)\s*$', text, re.M)
-        if match:
-            result[match[1]] = str(path.relative_to(ROOT))
+        for task in re.findall(r'^\s+task_id: ([a-z][a-z0-9-]*)\s*$', text, re.M):
+            result[task] = str(path.relative_to(ROOT))
     return result
 
 

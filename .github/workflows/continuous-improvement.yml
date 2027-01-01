@@ -1,0 +1,76 @@
+name: 长期目标持续优化
+
+on:
+  workflow_dispatch:
+    inputs:
+      goal:
+        description: 选择一个长期目标
+        required: true
+        type: choice
+        options:
+          - decision-support
+          - site-experience
+          - agent-improvement
+      preview:
+        description: 只验证，不发 Issue 或更新长期进度
+        type: boolean
+        default: true
+  schedule:
+    - cron: "17 2 * * 1"
+    - cron: "17 2 * * 3"
+    - cron: "17 2 * * 5"
+
+permissions:
+  actions: read
+  contents: read
+  issues: write
+
+jobs:
+  decision-support:
+    name: 个人决策支持
+    if: >-
+      ${{ vars.AUTOMATION_DECISION_SUPPORT == 'true' && github.ref == 'refs/heads/main' &&
+      (github.event.schedule == '17 2 * * 1' ||
+      (github.event_name == 'workflow_dispatch' && github.actor == github.repository_owner && inputs.goal == 'decision-support')) }}
+    concurrency:
+      group: automation-decision-support
+      cancel-in-progress: false
+    uses: ./.github/workflows/automation-task.yml
+    with:
+      task_id: decision-support
+      prompt_source: docs/05-吴飞飞/01-关于/关于FEEI.CN/SKILL/个人决策支持.md
+      delivery: issue
+      preview: ${{ inputs.preview == true }}
+    secrets: inherit
+  site-experience:
+    name: 站点体验优化
+    if: >-
+      ${{ vars.AUTOMATION_SITE_EXPERIENCE == 'true' && github.ref == 'refs/heads/main' &&
+      (github.event.schedule == '17 2 * * 3' ||
+      (github.event_name == 'workflow_dispatch' && github.actor == github.repository_owner && inputs.goal == 'site-experience')) }}
+    concurrency:
+      group: automation-site-experience
+      cancel-in-progress: false
+    uses: ./.github/workflows/automation-task.yml
+    with:
+      task_id: site-experience
+      prompt_source: docs/05-吴飞飞/01-关于/关于FEEI.CN/SKILL/站点体验优化.md
+      delivery: issue
+      preview: ${{ inputs.preview == true }}
+    secrets: inherit
+  agent-improvement:
+    name: Agent持续优化
+    if: >-
+      ${{ vars.AUTOMATION_AGENT_IMPROVEMENT == 'true' && github.ref == 'refs/heads/main' &&
+      (github.event.schedule == '17 2 * * 5' ||
+      (github.event_name == 'workflow_dispatch' && github.actor == github.repository_owner && inputs.goal == 'agent-improvement')) }}
+    concurrency:
+      group: automation-agent-improvement
+      cancel-in-progress: false
+    uses: ./.github/workflows/automation-task.yml
+    with:
+      task_id: agent-improvement
+      prompt_source: docs/05-吴飞飞/01-关于/关于FEEI.CN/SKILL/Agent持续优化.md
+      delivery: issue
+      preview: ${{ inputs.preview == true }}
+    secrets: inherit

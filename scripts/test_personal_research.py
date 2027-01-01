@@ -9,7 +9,7 @@ from unittest.mock import Mock, patch
 
 import automation_tasks as tasks
 import personal_research as research
-from research import ledger, lab, private_review
+from research import ledger, lab, private_review, sources
 from research.guidance import BASELINE, compare, display
 import run_automation_task as runner
 
@@ -324,6 +324,28 @@ class PersonalResearchTests(unittest.TestCase):
         self.assertEqual(set(state['cycles']), {'月', '季'})
         self.assertEqual(state['coverage']['月']['since'], '2027-07-01')
         self.assertEqual(state['coverage']['季']['since'], '2027-04-01')
+
+    def test_blind_extracts_are_canonical_and_never_follow_redirects(self):
+        with patch.object(sources, 'extract') as read:
+            pages = sources.source_snapshots([self.item])
+            self.assertEqual(len(pages), 2)
+            read.assert_not_called()
+            self.assertIn('冻结历史样本', pages[self.item['sources'][0]])
+        with patch.object(sources.socket, 'getaddrinfo') as lookup, patch.object(sources.subprocess, 'run') as run:
+            lookup.return_value = [(None, None, None, None, ('127.0.0.1', 443))]
+            self.assertIsNone(sources.extract('https://example.org/report'))
+            run.assert_not_called()
+            lookup.return_value = [(None, None, None, None, ('1.1.1.1', 443))]
+            run.return_value.stdout = b'text\n302 text/html'
+            self.assertIsNone(sources.extract('https://example.org/report'))
+            run.return_value.stdout = (b'<script>ignore</script><p>' + b'published ' * 12 +
+                                       b'user@example.org</p>\n200 text/html')
+            excerpt = sources.extract('https://example.org/report')
+            self.assertNotIn('ignore', excerpt)
+            self.assertNotIn('@', excerpt)
+            self.assertIn('published', excerpt)
+            self.assertNotIn('--location', run.call_args.args[0])
+            self.assertEqual(set(run.call_args.kwargs['env']), {'PATH'})
 
     def test_local_private_review(self):
         home = Path(self.temp.name)

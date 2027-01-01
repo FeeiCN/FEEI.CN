@@ -19,6 +19,7 @@ from zoneinfo import ZoneInfo
 import yaml
 import personal_research
 import continuous_improvement as goals
+import defense_publication as defense
 
 ROOT = Path(__file__).resolve().parents[1]
 BACKSTAGE = Path('docs/05-吴飞飞/01-关于/关于FEEI.CN')
@@ -26,7 +27,7 @@ COMMON = BACKSTAGE / 'SKILL/自动化执行约定.md'
 START = '<!-- automation-prompt:start -->'
 END = '<!-- automation-prompt:end -->'
 WRITING_TASKS = {'security-event-research', 'ai-security-frontier-research',
-                 'ai-coding-rd-efficiency', 'security-architecture-defense'}
+                 'ai-coding-rd-efficiency', defense.TASK}
 RESEARCH = WRITING_TASKS | {'hk-ipo-alerts'}
 REVIEW = RESEARCH | {'knowledge-base-governance'}
 PERSONAL = {'personal-health-trend-research', 'update-weight-wallpaper', 'daily-personal-record'}
@@ -122,6 +123,11 @@ def check():
             raise ValueError(f"{t['workflow']}: {t['prompt_source']}: {error}") from error
         variable = 'AUTOMATION_' + t['id'].upper().replace('-', '_')
         allowed = ["${{ vars." + variable + " == 'true' }}"]
+        if t['id'] == defense.TASK:
+            if t['workflow'] != '.github/workflows/security-architecture-defense.yml':
+                raise ValueError('自动入库只能由安全架构与防御创新工作流调用')
+            allowed = ["${{ vars.AUTOMATION_SECURITY_ARCHITECTURE_DEFENSE == 'true' && github.ref == 'refs/heads/main' && "
+                       "(github.event_name == 'schedule' || github.actor == github.repository_owner) }}"]
         if t['id'] == 'daily-personal-record':
             allowed.append("${{ vars." + variable + " == 'true' && needs.prepare.outputs.ready == 'true' }}")
         if t['id'] in goals.NEW:
@@ -134,13 +140,16 @@ def check():
             raise ValueError(f"{t['id']}: 缺少对应的启用开关")
         if not t['schedule'] or not t['manual']:
             raise ValueError(f"{t['id']}: 缺少定时或手动触发入口")
-        if t['delivery'] != 'issue':
+        if t['delivery'] != (defense.DELIVERY if t['id'] == defense.TASK else 'issue'):
             raise ValueError(f"{t['id']}: 无效的交付类型")
     print(f'通过：{len(entries)} 项任务的配置、文档提示词与启用开关有效')
 
 
 def destination(t):
-    if t['delivery'] != 'issue':
+    if t.get('id') == defense.TASK:
+        if t['delivery'] != defense.DELIVERY:
+            raise ValueError('安全架构与防御创新必须独立验证后交付')
+    elif t['delivery'] != 'issue':
         raise ValueError('任务仅支持当前仓库 Issue 交付')
     return os.environ['GITHUB_REPOSITORY']
 
@@ -318,7 +327,7 @@ def prepare(t, out):
                                 re.findall(r'<!-- report-sha256:([a-f0-9]{64}) -->', issue.get('body') or '')],
     }
     (out / 'metadata.json').write_text(json.dumps(meta, ensure_ascii=False, indent=2))
-    if t['id'] in goals.NEW and os.environ.get('GITHUB_ACTIONS') == 'true':
+    if (t['id'] in goals.NEW or t['id'] == defense.TASK) and os.environ.get('GITHUB_ACTIONS') == 'true':
         (Path(os.environ['RUNNER_TEMP']) / 'goal-input.json').write_text(json.dumps(meta))
     if t['id'] in PERSONAL:
         collect_personal_data(t, out)
@@ -378,8 +387,9 @@ def reading_full_text(result, report, out, files):
             f"授权：{content['license']}。{content['rights_evidence'].strip()}\n")
 
 
-def validate_research_draft(report, files=None):
+def validate_research_draft(report, files=None, *, defense_task=False):
     from scheduled_issue_review import draft_contents
+    from conversation import target_path
     if files is None and not re.search(r'^## 完整待审稿\s*$', report, re.M):
         raise ValueError('研究文章必须以 ## 完整待审稿 展示逐文件完整版本，不能只交付正文')
     if files is None:
@@ -401,6 +411,10 @@ def validate_research_draft(report, files=None):
             meta = yaml.safe_load(front[1])
         except yaml.YAMLError as error:
             raise ValueError(f'{name}: front matter 语法错误') from error
+        # Some legacy chapter guides use their Markdown heading as the title.
+        if (defense_task and isinstance(meta, dict) and 'title' not in meta
+                and target_path(ROOT, name).is_file() and re.match(r'\s*# [^\n]+', content[front.end():])):
+            meta['title'] = content[front.end():].strip().splitlines()[0][2:]
         required = ('slug', 'title', 'icon', 'description')
         if not isinstance(meta, dict) or any(
                 not isinstance(meta.get(key), str) or not meta[key].strip() for key in required):
@@ -452,8 +466,12 @@ def validate_result(t, result, out):
         files.append(target)
     if t['id'] in goals.NEW:
         goals.validate(t['id'], result, ROOT)
+    if t['id'] == defense.TASK and status == 'completed':
+        if not result.get('files'):
+            raise ValueError('安全建设研究文章必须交付逐文件版本')
+        defense.check_paths(ROOT, proposed)
     if t['id'] in WRITING_TASKS and status == 'completed':
-        validate_research_draft(report, result.get('files'))
+        validate_research_draft(report, result.get('files'), defense_task=t['id'] == defense.TASK)
     if t['id'] == 'daily-reading-selection' and status == 'completed':
         report = reading_full_text(result, report, out, files)
     if t['id'] == 'knowledge-base-governance' and status == 'completed':
@@ -496,7 +514,7 @@ def issue_title(report, fallback, files=None):
 
 def deliver(t, out):
     result = json.loads((out / 'result.json').read_text())
-    if t['id'] in goals.NEW and os.environ.get('GITHUB_ACTIONS') == 'true':
+    if (t['id'] in goals.NEW or t['id'] == defense.TASK) and os.environ.get('GITHUB_ACTIONS') == 'true':
         meta = json.loads((Path(os.environ['RUNNER_TEMP']) / 'goal-input.json').read_text())
         if meta['task_id'] != t['id'] or any((out / name).is_symlink() for name in ('report.md', 'metadata.json', 'result.json')):
             raise ValueError('目标任务或交付路径发生变化')
@@ -540,6 +558,9 @@ def deliver(t, out):
                 stream.write(f'个人记录：{issue["html_url"]} · {status}。线索已在原议题交付。\n')
         if status == 'blocked':
             raise ValueError('个人记录采集受阻，原 Issue 保持可补充状态')
+        return
+    if t['id'] == defense.TASK:
+        defense.deliver(result, meta, out, ROOT)
         return
     marker = f"<!-- automation-task:{t['id']} -->"
     digest = (hashlib.sha256(json.dumps({'report': report, 'files': result['files']}, ensure_ascii=False, sort_keys=True).encode()).hexdigest()

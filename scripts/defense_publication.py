@@ -1,0 +1,220 @@
+"""Seal a reviewed defense draft, build it read-only, then publish the identical files."""
+import argparse
+from datetime import datetime
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+from zoneinfo import ZoneInfo
+
+import conversation as core
+import issue_conversation as delivery
+
+TASK = 'security-architecture-defense'
+DELIVERY = 'security-docs'
+SECURITY = Path('docs/01-网络安全/01-网络空间安全')
+SYSTEM = SECURITY / '03-安全体系'
+CHAPTERS = {SYSTEM / name for name in (
+    '02-风险发现治理', '03-风险防御对抗', '03-风险防御对抗/AI系统安全', '04-安全实战检验', '05-安全框架研究')}
+EXISTING = {SECURITY / name for name in (
+    '安全体系设计.md', '安全效果与持续演进.md', '02-安全组织/AI风险治理.md')}
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def git(root, *args):
+    return subprocess.check_output(['git', *args], cwd=root, text=True).strip()
+
+
+def check_paths(root, files):
+    if not 1 <= len(files) <= 2:
+        raise ValueError('每轮只更新一篇安全专题，或新增一篇并补充对应入口')
+    for name in files:
+        path = Path(name)
+        if (path.parent not in CHAPTERS and path not in EXISTING
+                or not re.fullmatch(r'\w[\w .、（）()-]*\.md', path.name)
+                or path.name.startswith('_') or not (root / path.parent).is_dir()):
+            raise ValueError('自动写入只接受安全建设指定目录内的普通 Markdown 文件')
+        core.target_path(root, name)
+
+
+def check_scope(root, draft):
+    files = core.files_mapping(draft['files'])
+    check_paths(root, files)
+    if core.baselines(root, files) != draft['baseline']:
+        raise ValueError('目标文件已变化，需要在新基线上重新审稿')
+    if any(draft['baseline'][k] == digest for k, digest in draft['file_hashes'].items()):
+        raise ValueError('稿件包含无变化的文件')
+    new = [Path(k) for k, v in draft['baseline'].items() if v is None]
+    if new:
+        article = new[0]
+        guide = article.parent / (article.parent.name + '.md')
+        if (len(new) != 1 or article.parent not in CHAPTERS or article == guide
+                or str(guide) not in files):
+            raise ValueError('新文章须同时补充所属目录的既有导读页')
+    elif len(files) != 1:
+        raise ValueError('补入原文时只更新一篇')
+    return files
+
+
+def check_content(root, files, today):
+    import yaml
+
+    for name, text in files.items():
+        if re.search(r'-----BEGIN [^-]*PRIVATE KEY-----|\b(?:github_pat_|gh[pousr]_|sk-)[A-Za-z0-9_-]{16,}', text):
+            raise ValueError('稿件可能含敏感信息')
+        path = root / name
+        front, body = text.split('\n---\n', 1)
+        meta = yaml.safe_load(front[4:])
+        if not isinstance(meta, dict) or not front.startswith('---\n') or not body.strip():
+            raise ValueError('稿件缺少文件头或正文')
+        if ('mdx' in meta or 'sidebar_badge' in meta or '@include' in text
+                or re.search(r'(?i)^(?:import|export)\s|<[/!?a-zA-Z]|\b(?:javascript|vbscript|data)\s*:', text, re.M)):
+            raise ValueError('自动发布仅限普通 Markdown，不支持演讲、嵌入代码、HTML 或外部文件包含')
+        if path.exists():
+            original = path.read_text()
+            old_front, old_body = original.split('\n---\n', 1)
+            if front != old_front or body.strip() == old_body.strip():
+                raise ValueError('原文须保留完整文件头且有实质变化')
+            headings = set(re.findall(r'^#{1,6} .+$', old_body, re.M))
+            if not headings.issubset(body.splitlines()):
+                raise ValueError('自动融入须保留原有章节')
+        else:
+            if (set(meta) - {'slug', 'title', 'sidebar_label', 'icon', 'description', 'published_at'}
+                    or not re.fullmatch(r'/[a-z0-9]+(?:-[a-z0-9]+)*', meta.get('slug', ''))
+                    or str(meta.get('published_at')) != today
+                    or not re.fullmatch(r'[a-z0-9-]+', meta.get('icon', ''))
+                    or not (root / 'src/components/ItsHoverIcon/icons' / (meta['icon'] + '.tsx')).is_file()):
+                raise ValueError('新文章的英文地址、图标、首次发布日期或元数据无效')
+            guide = path.parent / (path.parent.name + '.md')
+            link = '](' + meta['slug'] + ')'
+            if link not in files[str(guide.relative_to(root))] or link in guide.read_text():
+                raise ValueError('导读页必须新增指向文章稳定地址的链接')
+
+
+def seal(result, meta, out, root):
+    from run_automation_task import MAX_REVISIONS, digest, review_ready
+
+    writing = out / 'writing'
+    goal = json.loads((writing / 'goal.json').read_text())
+    index = goal['selected_version']
+    if (goal['task_id'] != TASK or goal['state'] != 'ready' or type(index) is not int
+            or not 0 <= index <= MAX_REVISIONS or meta['commit'] != git(root, 'rev-parse', 'HEAD')):
+        raise ValueError('安全研究稿未通过独立审稿或执行版本已变化')
+    candidate = json.loads((writing / f'draft-{index}.json').read_text())
+    review = json.loads((writing / f'review-{index}.json').read_text())
+    if (candidate['status'] != 'completed' or digest(candidate) != digest(result)
+            or candidate['sources'] != result['sources']
+            or not review_ready(review, candidate, TASK) or result['artifacts']):
+        raise ValueError('交接版本与审稿结果不一致')
+    files = core.files_mapping(result['files'])
+    check_paths(root, files)
+    draft = core.draft_version(TASK, result['files'], core.git_baselines(meta['commit'], files, root), meta['commit'])
+    check_scope(root, draft)
+    today = datetime.fromisoformat(meta['prepared_at']).astimezone(ZoneInfo('Asia/Shanghai')).date().isoformat()
+    check_content(root, files, today)
+    directory = Path(os.environ['RUNNER_TEMP']) / 'defense'
+    directory.mkdir()
+    payload = json.dumps({'run': os.environ['GITHUB_RUN_ID'], 'attempt': os.environ['GITHUB_RUN_ATTEMPT'],
+                          'draft': draft}, ensure_ascii=False).encode()
+    (directory / 'draft.json').write_bytes(payload)
+    return hashlib.sha256(payload).hexdigest()
+
+
+def deliver(result, meta, out, root):
+    import continuous_improvement as goals
+    from run_automation_task import digest
+
+    status = result['status']
+    duplicate = status == 'completed' and digest(result) in meta['report_fingerprints']
+    if duplicate:
+        status = 'no_update'
+    if status == 'completed':
+        checksum = seal(result, meta, out, root)
+        with open(os.environ['GITHUB_OUTPUT'], 'a') as stream:
+            stream.write(f'defense_digest={checksum}\n')
+    meta.update(status=status, duplicate=duplicate, audit=result['audit'], sources=result['sources'],
+                delivery_status='pending_validation' if status == 'completed' else status)
+    (out / 'metadata.json').write_text(json.dumps(meta, ensure_ascii=False, indent=2))
+    (out / 'report.md').write_text(result['report_markdown'])
+    if goals.checkpoint(TASK, meta):
+        with open(os.environ['GITHUB_OUTPUT'], 'a') as stream:
+            stream.write('goal_record=true\n')
+    label = {'completed': '审稿通过，等待构建验证', 'no_update': '没有实质增量', 'blocked': '本轮受阻'}[status]
+    with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as stream:
+        stream.write(f'安全架构与防御创新 · {label}。未创建 Issue。\n')
+    if status == 'blocked':
+        raise ValueError('安全建设研究受阻，未提交文稿')
+
+
+def stage(root, directory):
+    payload = (directory / 'draft.json').read_bytes()
+    if hashlib.sha256(payload).hexdigest() != os.environ['DEFENSE_DIGEST']:
+        raise ValueError('交接文件摘要不符')
+    envelope = json.loads(payload)
+    if envelope['run'] != os.environ['GITHUB_RUN_ID'] or git(root, 'status', '--porcelain'):
+        raise ValueError('运行来源或工作区状态异常')
+    draft = core.validate_draft(TASK, envelope['draft'])
+    files = check_scope(root, draft)
+    delivery.apply_files({}, draft, root)
+    delivery.verify_written(draft, root)
+    git(root, '--literal-pathspecs', 'add', '--', *files)
+    staged = set(git(root, 'diff', '--cached', '--name-only', '-z').rstrip('\0').split('\0'))
+    if staged != set(files):
+        raise ValueError('暂存文件与审稿范围不同')
+    git(root, 'diff', '--cached', '--check')
+    return draft
+
+
+def verify_entry(root, draft):
+    new = next((key for key, before in draft['baseline'].items() if before is None), None)
+    if not new:
+        return
+    guide = next(key for key in draft['baseline'] if key != new)
+
+    def page(name):
+        slug = re.search(r"""(?m)^slug:\s*['"]?(/[\w-]+)['"]?\s*$""", (root / name).read_text())
+        if not slug:
+            raise ValueError('无法确认构建页面地址')
+        return slug[1], root / 'build' / slug[1][1:] / 'index.html'
+
+    slug, article = page(new)
+    _, index = page(guide)
+    body = re.search(r'<article\b[^>]*>(.*?)</article>', index.read_text(), re.S)
+    if (not article.is_file() or not body
+            or not re.search(r"""<a\b[^>]*\bhref=['"]?""" + re.escape(slug) + r"""/?['"\s>]""", body[1])):
+        raise ValueError('构建结果缺少新文章或导读正文链接')
+
+
+def run(mode, root, directory):
+    base = git(root, 'rev-parse', 'HEAD')
+    if mode == 'publish' and os.environ['CHECKED_BASE'] != base:
+        raise ValueError('推送版本与验证基线不同')
+    draft = stage(root, directory)
+    if mode == 'verify':
+        subprocess.run(['node', 'scripts/test_ai_navigation.mjs'], cwd=root, check=True)
+        delivery.build(root, directory)
+        verify_entry(root, draft)
+        delivery.verify_written(draft, root)
+        with open(os.environ['GITHUB_OUTPUT'], 'a') as stream:
+            stream.write(f'base={base}\n')
+        return
+    if mode != 'publish' or os.environ['GITHUB_REF'] != 'refs/heads/main':
+        raise ValueError('仅允许在 main 上执行已验证的发布')
+    git(root, '-c', 'user.name=github-actions[bot]',
+        '-c', 'user.email=41898282+github-actions[bot]@users.noreply.github.com',
+        'commit', '-m', '完善安全架构与防御实践')
+    # Never rebase after verification. A concurrent main update requires a new build.
+    git(root, 'push', 'origin', 'HEAD:refs/heads/main')
+    commit = git(root, 'rev-parse', 'HEAD')
+    with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as stream:
+        stream.write(f"已推送 [`{commit[:9]}`](https://github.com/{os.environ['GITHUB_REPOSITORY']}/commit/{commit})，待网站检查与部署。\n")
+        for name in draft['file_hashes']:
+            stream.write(f'- `{name}`\n')
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser()
+    parser.add_argument('mode', choices=('verify', 'publish'))
+    run(parser.parse_args().mode, ROOT, Path(os.environ['RUNNER_TEMP']) / 'defense')

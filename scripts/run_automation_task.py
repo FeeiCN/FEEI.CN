@@ -11,6 +11,7 @@ import time
 from codex_runner import run_codex
 import personal_research
 import continuous_improvement as goals
+import defense_publication as defense
 from automation_tasks import COMMON, ROOT, SCHEMA, WRITING_TASKS, goal_schema, reading_review_preflight, validate_result
 from conversation import source_preview
 
@@ -37,19 +38,24 @@ TEXT = {'type': 'string'}
 BRIEF_SCHEMA = object_schema({key: TEXT for key in ('reader', 'question', 'takeaway', 'scope')})
 WRITING_SCHEMA = goal_schema()
 DRAFT_SCHEMA = object_schema({'brief': BRIEF_SCHEMA, 'result': WRITING_SCHEMA})
-FINDING_SCHEMA = object_schema({
-    'id': TEXT,
-    'category': {'type': 'string', 'enum': list(CHECKS)},
-    'priority': {'type': 'string', 'enum': ['blocking', 'improve', 'optional']},
-    **{key: TEXT for key in ('location', 'problem', 'requested_change', 'acceptance')},
-})
-REVIEW_SCHEMA = object_schema({
-    'draft_sha256': TEXT,
-    'checks': object_schema({key: object_schema({'passed': {'type': 'boolean'}, 'evidence': TEXT})
-                             for key in CHECKS}),
-    'findings': {'type': 'array', 'items': FINDING_SCHEMA},
-    'summary': TEXT,
-})
+
+
+def review_schema(task_id):
+    keys = (*CHECKS, 'integration') if task_id == defense.TASK else CHECKS
+    finding = object_schema({
+        'id': TEXT,
+        'category': {'type': 'string', 'enum': list(keys)},
+        'priority': {'type': 'string', 'enum': ['blocking', 'improve', 'optional']},
+        **{key: TEXT for key in ('location', 'problem', 'requested_change', 'acceptance')},
+    })
+    return object_schema({
+        'draft_sha256': TEXT,
+        'checks': object_schema({key: object_schema({'passed': {'type': 'boolean'}, 'evidence': TEXT})
+                                 for key in keys}),
+        'findings': {'type': 'array', 'items': finding},
+        'summary': TEXT,
+    })
+
 
 class ReviewValidationError(ValueError):
     def __init__(self, code, message, review):
@@ -109,10 +115,15 @@ def with_files(result):
     return {**result, 'files': [{'path': name, 'content': content} for name, content in contents.items()]}
 
 
-def prepare_review_copy(result):
+def prepare_review_copy(result, task_id=None):
     if result['status'] != 'completed':
         return result
     result = json.loads(json.dumps(result))
+    if task_id == defense.TASK:
+        from conversation import files_mapping
+        files = files_mapping(result['files'])
+        result['files'] = [{'path': path, 'content': text} for path, text in files.items()]
+        return result
     lines = result['report_markdown'].splitlines(keepends=True)
     for index, line in enumerate(lines):
         if line.startswith('# '):
@@ -182,19 +193,19 @@ class CodexExecutor:
         return value
 
 
-def review_ready(review, candidate):
-    validate_shape(review, REVIEW_SCHEMA)
+def review_ready(review, candidate, task_id=None):
+    validate_shape(review, review_schema(task_id))
     if review['draft_sha256'] != digest(candidate):
         raise ReviewValidationError('review_draft_hash_mismatch', '审稿意见没有绑定当前稿件', review)
     identifiers = [item['id'] for item in review['findings']]
     if len(set(identifiers)) != len(identifiers):
         raise ReviewValidationError('review_finding_id_duplicate', '审稿问题 ID 重复', review)
-    for key in CHECKS:
+    for key in review['checks']:
         if not review['checks'][key]['passed'] and not any(
                 item['category'] == key and item['priority'] != 'optional' for item in review['findings']):
             raise ReviewValidationError('review_failed_check_missing_finding',
                                         '未通过的检查缺少具体修改意见', review)
-    return (all(review['checks'][key]['passed'] for key in CHECKS)
+    return (all(check['passed'] for check in review['checks'].values())
             and not any(item['priority'] != 'optional' for item in review['findings']))
 
 
@@ -226,10 +237,12 @@ def execute(task_id, out, executor):
         return result
 
     instructions = {stage: stage_instructions(stage) for stage in ('draft', 'review', 'revise')}
+    automatic = task_id == defense.TASK
     goal = {
         'task_id': task_id, 'max_revisions': MAX_REVISIONS, 'time_budget_seconds': WRITING_TIME_BUDGET,
         'phase_timeout_seconds': PHASE_TIMEOUTS,
-        'objective': '形成回答一个明确问题、证据可追溯、清楚易读的完整待审稿；不写入网站',
+        'objective': ('对照原文选择有实质增量的位置，形成可自动验证的安全建设文稿，模型只读仓库'
+                      if automatic else '形成回答一个明确问题、证据可追溯、清楚易读的完整待审稿；不写入网站'),
         'criteria': ['关键事实有来源且不超出证据', '机制与推导完整',
                      '术语、例子与段落服务读者理解', '保留作者观点、重要细节、引用与适用边界'],
         'state': 'drafting', 'selected_version': None, 'stop_reason': '',
@@ -237,6 +250,8 @@ def execute(task_id, out, executor):
         'instructions_sha256': hashlib.sha256(
             (base + json.dumps(instructions, ensure_ascii=False, sort_keys=True)).encode()).hexdigest(),
     }
+    if automatic:
+        goal['criteria'].append('有明确增量、归属准确、可公开，新文章确有必要且已有入口')
     versions, reviews, parents = [], [], [None]
     deadline = getattr(executor, 'deadline', time.monotonic() + WRITING_TIME_BUDGET)
     brief = None
@@ -257,7 +272,8 @@ def execute(task_id, out, executor):
         goal.update(state=state, stop_reason=reason, selected_version=selected)
         result = json.loads(json.dumps(result))
         if state == 'ready':
-            result['audit']['summary'] += f'；完成 {len(reviews)} 次模型审稿、{len(versions) - 1} 轮修订，等待本人确认。'
+            next_step = '等待独立构建验证' if automatic else '等待本人确认'
+            result['audit']['summary'] += f'；完成 {len(reviews)} 次模型审稿、{len(versions) - 1} 轮修订，{next_step}。'
         checkpoint()
         save(out, 'result.json', result)
         return result
@@ -279,9 +295,9 @@ def execute(task_id, out, executor):
     def review_with_retry(round_number, prompt, current):
         phase = f'review-{round_number}'
         for validation_attempt in (1, 2):
-            review = call_phase(phase, prompt, REVIEW_SCHEMA)
+            review = call_phase(phase, prompt, review_schema(task_id))
             try:
-                ready = review_ready(review, current)
+                ready = review_ready(review, current, task_id)
                 return review, ready, None
             except ReviewValidationError as error:
                 invalid_path = f'writing/review-{round_number}-invalid-{validation_attempt}.json'
@@ -345,7 +361,7 @@ def execute(task_id, out, executor):
                          DRAFT_SCHEMA)
         draft['result'] = with_files(draft['result'])
         validate_shape(draft, DRAFT_SCHEMA)
-        brief, result = draft['brief'], prepare_review_copy(draft['result'])
+        brief, result = draft['brief'], prepare_review_copy(draft['result'], task_id)
         validate_result({'id': task_id}, result, out)
         versions.append(result)
         checkpoint()
@@ -374,7 +390,8 @@ def execute(task_id, out, executor):
             reviews.append(review)
             checkpoint()
             if ready:
-                return finish(current, 'ready', '当前稿件通过具体问题复核，等待本人审阅', candidate)
+                reason = '已通过审稿，等待独立构建验证' if automatic else '当前稿件通过具体问题复核，等待本人审阅'
+                return finish(current, 'ready', reason, candidate)
             if round_number == MAX_REVISIONS:
                 break
 
@@ -388,7 +405,7 @@ def execute(task_id, out, executor):
                                f'本轮意见为 output/writing/review-{len(reviews) - 1}.json。', WRITING_SCHEMA)
             revised = with_files(revised)
             validate_shape(revised, WRITING_SCHEMA)
-            revised = prepare_review_copy(revised)
+            revised = prepare_review_copy(revised, task_id)
             validate_result({'id': task_id}, revised, out)
             versions.append(revised)
             parents.append(candidate)

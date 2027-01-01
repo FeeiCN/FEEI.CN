@@ -1,0 +1,255 @@
+import copy
+import json
+import os
+from pathlib import Path
+import subprocess
+import tempfile
+import unittest
+from unittest.mock import patch
+
+import yaml
+
+import automation_tasks as tasks
+import defense_publication as defense
+import run_automation_task as writing
+
+
+class DefensePublicationTests(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.folder = Path(temp.name).resolve()
+        self.root = self.folder / 'research'
+        self.root.mkdir()
+        self.out = self.folder / 'output'
+        self.out.mkdir()
+        (self.out / 'prompt.md').write_text('按本次测试设置生成审稿结果')
+        self.package = self.folder / 'defense'
+        self.outputs = self.folder / 'outputs'
+        self.summary = self.folder / 'summary'
+        env = patch.dict(os.environ, {
+            'GITHUB_ACTIONS': 'true', 'GITHUB_REF': 'refs/heads/main', 'GITHUB_RUN_ID': '13',
+            'GITHUB_RUN_ATTEMPT': '1', 'GITHUB_REPOSITORY': 'owner/example',
+            'GITHUB_OUTPUT': str(self.outputs), 'GITHUB_STEP_SUMMARY': str(self.summary),
+            'RUNNER_TEMP': str(self.folder),
+        })
+        env.start()
+        self.addCleanup(env.stop)
+        override = patch.object(tasks, 'ROOT', self.root)
+        override.start()
+        self.addCleanup(override.stop)
+        self.gh = patch.object(tasks, 'gh', side_effect=AssertionError('不应写 Issue'))
+        self.gh.start()
+        self.addCleanup(self.gh.stop)
+        chapter = defense.SYSTEM / '03-风险防御对抗'
+        self.article = str(chapter / '身份校验.md')
+        self.guide = str(chapter / '03-风险防御对抗.md')
+        self.old = '---\nslug: /identity\ntitle: 身份校验\nicon: lock-icon\ndescription: 检查身份\n---\n## 请求\n\n核对身份。\n'
+        self.intro = '---\nslug: /defense\nicon: lock-icon\ndescription: 安全建设\n---\n\n# 防御\n'
+        self.put(self.article, self.old)
+        self.put(self.guide, self.intro)
+        self.put('src/components/ItsHoverIcon/icons/lock-icon.tsx', 'icon')
+        self.put('scripts/test_ai_navigation.mjs', 'process.exit(0)')
+        self.git('init', '-q', '-b', 'main')
+        self.commit()
+        self.base = self.git('rev-parse', 'HEAD')
+        self.meta = {'task_id': defense.TASK, 'delivery_repository': 'owner/example',
+                     'prepared_at': '2026-12-31T18:00:00+00:00', 'commit': self.base,
+                     'report_fingerprints': []}
+        self.task = {'id': defense.TASK, 'delivery': defense.DELIVERY}
+        self.result = {
+            'status': 'completed', 'report_markdown': '补入原文的验收方法',
+            'sources': ['https://example.org/a', 'https://example.org/b'], 'artifacts': [],
+            'audit': {'summary': '已有身份检查缺少反例', 'data_cutoff': '2027-01-01', 'deduplication_reason': '新增反例'},
+            'files': [{'path': self.article, 'content': self.old + '拒绝已经过期的请求。\n'}],
+        }
+
+    def put(self, name, text):
+        path = self.root / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text)
+
+    def git(self, *args):
+        return defense.git(self.root, *args)
+
+    def commit(self):
+        self.git('add', '.')
+        self.git('-c', 'user.name=Test', '-c', 'user.email=test@example.org', 'commit', '-qm', 'base')
+
+    def review(self, result):
+        return {'draft_sha256': writing.digest(result), 'summary': '独立对照原文和来源',
+                'checks': {k: {'passed': True, 'evidence': '逐项核对'} for k in (*writing.CHECKS, 'integration')},
+                'findings': []}
+
+    def write(self, *responses):
+        draft = {'brief': {k: '测试' for k in writing.BRIEF_SCHEMA['required']}, 'result': self.result}
+        queue = iter((draft, *responses))
+        return writing.execute(defense.TASK, self.out, lambda *_: copy.deepcopy(next(queue)))
+
+    def deliver(self):
+        (self.folder / 'goal-input.json').write_text(json.dumps(self.meta))
+        tasks.deliver(self.task, self.out)
+        outputs = dict(line.split('=', 1) for line in self.outputs.read_text().splitlines())
+        self.assertEqual(outputs['goal_record'], 'true')
+        if 'defense_digest' in outputs:
+            os.environ['DEFENSE_DIGEST'] = outputs['defense_digest']
+        return outputs
+
+    def prepare(self):
+        self.write(self.review(self.result))
+        self.assertIn('defense_digest', self.deliver())
+
+    def add_article(self):
+        self.result['files'] = [
+            {'path': str(Path(self.article).with_name('撤销.md')),
+             'content': "---\nslug: /revoke\ntitle: 撤销\nicon: lock-icon\ndescription: 审批撤销\npublished_at: '2027-01-01'\n---\n检查旧会话。\n"},
+            {'path': self.guide, 'content': self.intro + '\n用[权限回收](/revoke)核对旧会话。\n'},
+        ]
+
+    def test_reviewed_edit_is_the_only_change_pushed_to_local_main(self):
+        self.prepare()
+        remote = self.folder / 'remote.git'
+        self.git('clone', '-q', '--bare', '.', str(remote))
+        self.git('remote', 'add', 'origin', str(remote))
+        verify = self.folder / 'verify'
+        self.git('clone', '-q', str(remote), str(verify))
+        with patch.object(defense.delivery, 'build') as build:
+            defense.run('verify', verify, self.package)
+            build.assert_called_once()
+            self.assertIn('base=' + self.base, self.outputs.read_text())
+            os.environ['CHECKED_BASE'] = self.base
+            defense.run('publish', self.root, self.package)
+            build.assert_called_once()
+        self.assertEqual(self.git('--git-dir', str(remote), 'rev-parse', 'main'), self.git('rev-parse', 'HEAD'))
+        self.assertEqual(self.git('diff', '--name-only', '-z', 'HEAD^', 'HEAD'), self.article + '\0')
+        self.assertEqual((self.root / self.article).read_text(), self.result['files'][0]['content'])
+        self.assertIn('已推送', self.summary.read_text())
+
+    def test_new_article_requires_existing_guide_and_shanghai_date(self):
+        self.add_article()
+        self.prepare()
+        defense.stage(self.root, self.package)
+        for item in self.result['files']:
+            self.assertEqual((self.root / item['path']).read_text(), item['content'])
+
+    def test_missing_or_sidebar_only_entry_fails_verification(self):
+        self.add_article()
+        self.prepare()
+        draft = defense.stage(self.root, self.package)
+        self.put('build/revoke/index.html', '<article>正文</article>')
+        index = 'build/defense/index.html'
+        self.put(index, '<aside><a href="/revoke">侧栏</a></aside><article>导读</article>')
+        with self.assertRaisesRegex(ValueError, '导读正文'):
+            defense.verify_entry(self.root, draft)
+        self.put(index, '<article><a href="/revoke">导读</a></article>')
+        defense.verify_entry(self.root, draft)
+
+    def test_build_warning_does_not_authorize_a_push(self):
+        self.prepare()
+        with patch.object(defense.delivery, 'build', side_effect=ValueError('生产构建失败或存在警告')), \
+                self.assertRaisesRegex(ValueError, '警告'):
+            defense.run('verify', self.root, self.package)
+        self.assertNotIn('base=', self.outputs.read_text())
+        self.assertEqual(self.git('rev-parse', 'HEAD'), self.base)
+
+    def test_unreviewed_duplicate_and_blocked_never_publish(self):
+        (self.out / 'writing').mkdir()
+        (self.out / 'writing/goal.json').write_text(json.dumps({'task_id': defense.TASK, 'state': 'drafting', 'selected_version': None}))
+        (self.out / 'result.json').write_text(json.dumps(self.result))
+        with self.assertRaisesRegex(ValueError, '独立审稿'):
+            self.deliver()
+        self.meta['report_fingerprints'] = [writing.digest(self.result)]
+        self.assertNotIn('defense_digest', self.deliver())
+        for status in ['no_update', 'blocked']:
+            (self.out / 'result.json').write_text(json.dumps({**self.result, 'status': status, 'files': []}))
+            if status == 'blocked':
+                with self.assertRaisesRegex(ValueError, '受阻'):
+                    self.deliver()
+            else:
+                self.assertNotIn('defense_digest', self.deliver())
+        self.assertFalse(self.package.exists())
+
+    def test_only_the_revised_and_reviewed_version_is_eligible(self):
+        first = self.review(self.result)
+        first['checks']['integration']['passed'] = False
+        first['findings'] = [dict(id='A', category='integration', priority='blocking',
+                                  location='第一段', problem='重复', requested_change='补充遗漏', acceptance='核验反例')]
+        revised = copy.deepcopy(self.result)
+        revised['files'][0]['content'] += '验证撤销后旧会话的行为。\n'
+        self.write(first, revised, self.review(revised))
+        self.deliver()
+        self.assertEqual(json.loads((self.package / 'draft.json').read_text())['draft']['files'], revised['files'])
+
+    def test_tampered_review_or_substituted_content_fails(self):
+        self.write(self.review(self.result))
+        review = self.out / 'writing/review-0.json'
+        valid = review.read_text()
+        bad = json.loads(valid)
+        del bad['checks']['integration']
+        review.write_text(json.dumps(bad))
+        with self.assertRaises(ValueError):
+            self.deliver()
+        review.write_text(valid)
+        self.result['files'][0]['content'] += '未审内容。'
+        (self.out / 'result.json').write_text(json.dumps(self.result))
+        with self.assertRaisesRegex(ValueError, '审稿结果'):
+            self.deliver()
+
+    def test_different_base_or_changed_target_or_corrupted_artifact_stops(self):
+        self.prepare()
+        os.environ['CHECKED_BASE'] = '0' * 40
+        with self.assertRaisesRegex(ValueError, '验证基线'):
+            defense.run('publish', self.root, self.package)
+        self.put(self.article, self.old + '其他人的修改')
+        self.commit()
+        with self.assertRaisesRegex(ValueError, '已变化'):
+            defense.stage(self.root, self.package)
+        (self.package / 'draft.json').write_text('{}')
+        with self.assertRaisesRegex(ValueError, '摘要不符'):
+            defense.stage(self.root, self.package)
+
+    def test_no_branch_update_if_remote_changes_after_build(self):
+        self.prepare()
+        remote = self.folder / 'remote.git'
+        self.git('clone', '-q', '--bare', '.', str(remote))
+        self.git('remote', 'add', 'origin', str(remote))
+        other = self.folder / 'other'
+        self.git('clone', '-q', str(remote), str(other))
+        defense.git(other, '-c', 'user.name=Test', '-c', 'user.email=test@example.org', 'commit', '-qm', 'another', '--allow-empty')
+        defense.git(other, 'push', '-q', 'origin', 'main')
+        os.environ['CHECKED_BASE'] = self.base
+        with self.assertRaises(subprocess.CalledProcessError):
+            defense.run('publish', self.root, self.package)
+        self.assertEqual(self.git('--git-dir', str(remote), 'rev-parse', 'main'), defense.git(other, 'rev-parse', 'HEAD'))
+
+    def test_reject_unsafe_paths_partial_guides_and_metadata_changes(self):
+        self.add_article()
+        new, guide = self.result['files']
+        for files in ([new], [dict(new, path='scripts/change.py')], [dict(new, path=self.article + 'x')],
+                      [new, dict(guide, content=self.intro + '没有链接')],
+                      [dict(new, content=new['content'].replace('2027-01-01', '2026-12-31')), guide],
+                      [dict(guide, path=self.article, content=self.old)],
+                      [dict(guide, path=self.article, content=self.old.replace('/identity', '/renamed'))],
+                      [dict(guide, path=self.article, content=self.old + '<script>alert(0)</script>')],
+                      [dict(guide, path=self.article, content=self.old + '<!-- @include file -->')]):
+            with self.subTest(path=files[0]['path']), self.assertRaises(ValueError):
+                proposed = defense.core.files_mapping(files)
+                draft = defense.core.draft_version(defense.TASK, files, defense.core.baselines(self.root, proposed), self.base)
+                defense.check_scope(self.root, draft)
+                defense.check_content(self.root, proposed, '2027-01-01')
+
+    def test_only_dedicated_publisher_can_write(self):
+        config = yaml.safe_load((defense.ROOT / '.github/workflows/security-architecture-defense.yml').read_text())
+        self.assertEqual(config['permissions'], {'actions': 'read', 'contents': 'read', 'issues': 'read'})
+        self.assertEqual(config['jobs']['run']['with']['delivery'], defense.DELIVERY)
+        self.assertEqual(config['jobs']['publish']['permissions'], {'contents': 'write'})
+        self.assertEqual(config['jobs']['publish']['needs'], ['run', 'verify'])
+        self.assertNotIn('npm ', str(config['jobs']['publish']))
+        self.assertNotIn('permissions', config['jobs']['verify'])
+        for other in ('security-event-research', 'ai-security-frontier-research'):
+            with self.assertRaises(ValueError):
+                tasks.destination({'id': other, 'delivery': defense.DELIVERY})
+
+
+if __name__ == '__main__':
+    unittest.main()

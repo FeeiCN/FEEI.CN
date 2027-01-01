@@ -8,7 +8,7 @@ on:
 permissions:
   actions: read
   contents: read
-  issues: write
+  issues: read
 
 concurrency:
   group: automation-security-architecture-defense
@@ -16,10 +16,113 @@ concurrency:
 
 jobs:
   run:
-    if: ${{ vars.AUTOMATION_SECURITY_ARCHITECTURE_DEFENSE == 'true' }}
+    if: ${{ vars.AUTOMATION_SECURITY_ARCHITECTURE_DEFENSE == 'true' && github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || github.actor == github.repository_owner) }}
     uses: ./.github/workflows/automation-task.yml
     with:
       task_id: security-architecture-defense
       prompt_source: docs/05-吴飞飞/01-关于/关于FEEI.CN/SKILL/安全架构与防御研究.md
-      delivery: issue
-    secrets: inherit
+      delivery: security-docs
+    secrets:
+      OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+      OPENAI_BASE_URL: ${{ secrets.OPENAI_BASE_URL }}
+
+  verify:
+    needs: run
+    if: needs.run.outputs.defense_digest != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      base: ${{ steps.verify.outputs.base }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: ./.github/actions/workflow-status
+        continue-on-error: true
+        with:
+          phase: preparing
+          task: defense-verify
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: defense-${{ github.run_id }}-${{ needs.run.outputs.defense_digest }}
+          path: ${{ runner.temp }}/defense
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '20'
+          package-manager-cache: false
+      - run: npm ci --prefer-offline --no-audit --no-fund
+      - uses: ./.github/actions/workflow-status
+        continue-on-error: true
+        with:
+          phase: verifying
+      - name: 核对基线、入口、文档与生产构建
+        id: verify
+        env:
+          DEFENSE_DIGEST: ${{ needs.run.outputs.defense_digest }}
+          NODE_OPTIONS: --max-old-space-size=8192
+        run: python3 scripts/defense_publication.py verify
+      - name: 保存构建诊断
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: defense-build-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/defense/build.log
+          if-no-files-found: ignore
+          retention-days: 7
+      - uses: ./.github/actions/workflow-status
+        if: always()
+        continue-on-error: true
+        with:
+          phase: finished
+          state: ${{ job.status }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        continue-on-error: true
+        with:
+          name: workflow-status-${{ github.run_id }}-${{ github.job }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/workflow-status/${{ github.run_id }}-${{ github.run_attempt }}/${{ github.job }}-defense-verify.json
+          retention-days: 30
+
+  publish:
+    needs: [run, verify]
+    if: needs.verify.outputs.base != '' && github.ref == 'refs/heads/main' && vars.AUTOMATION_SECURITY_ARCHITECTURE_DEFENSE == 'true'
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ needs.verify.outputs.base }}
+      - uses: ./.github/actions/workflow-status
+        continue-on-error: true
+        with:
+          phase: preparing
+          task: defense-publish
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: defense-${{ github.run_id }}-${{ needs.run.outputs.defense_digest }}
+          path: ${{ runner.temp }}/defense
+      - uses: ./.github/actions/workflow-status
+        continue-on-error: true
+        with:
+          phase: delivering
+      - name: 仅推送经验证的安全建设文稿
+        env:
+          DEFENSE_DIGEST: ${{ needs.run.outputs.defense_digest }}
+          CHECKED_BASE: ${{ needs.verify.outputs.base }}
+        run: python3 scripts/defense_publication.py publish
+      - uses: ./.github/actions/workflow-status
+        if: always()
+        continue-on-error: true
+        with:
+          phase: finished
+          state: ${{ job.status }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        continue-on-error: true
+        with:
+          name: workflow-status-${{ github.run_id }}-${{ github.job }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/workflow-status/${{ github.run_id }}-${{ github.run_attempt }}/${{ github.job }}-defense-publish.json
+          retention-days: 30

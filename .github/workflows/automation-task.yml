@@ -2,6 +2,11 @@ name: 自动任务执行器
 
 on:
   workflow_call:
+    secrets:
+      OPENAI_API_KEY:
+        required: false
+      OPENAI_BASE_URL:
+        required: false
     inputs:
       task_id:
         required: true
@@ -41,6 +46,9 @@ on:
         type: string
 
     outputs:
+      defense_digest:
+        description: 经独立审稿的安全建设文稿摘要
+        value: ${{ jobs.execute.outputs.defense_digest }}
       prompt_source:
         description: Task prompt document
         value: ${{ jobs.execute.outputs.prompt_source }}
@@ -53,6 +61,7 @@ jobs:
       run:
         working-directory: feei.cn
     outputs:
+      defense_digest: ${{ steps.deliver.outputs.defense_digest }}
       prompt_source: ${{ inputs.prompt_source }}
     env:
       GOAL_PREVIEW: ${{ inputs.preview }}
@@ -196,6 +205,14 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 scripts/automation_tasks.py deliver --task "$TASK_ID"
+      - name: 交接已审安全建设文稿
+        if: inputs.task_id == 'security-architecture-defense' && inputs.delivery == 'security-docs' && steps.deliver.outputs.defense_digest != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: defense-${{ github.run_id }}-${{ steps.deliver.outputs.defense_digest }}
+          path: ${{ runner.temp }}/defense/draft.json
+          retention-days: 1
+          if-no-files-found: error
       - name: 保存长期目标进度
         if: always() && steps.deliver.outputs.goal_record == 'true'
         uses: actions/upload-artifact@v4

@@ -21,7 +21,8 @@ ROOT = Path(__file__).resolve().parents[1]
 REMOTE_ROOT = '/data/wufeifei-assets/data/sleep-score'
 DATA_BASE = 'https://feei.cn/data/sleep-score/'
 MARKER = '<!-- sleep-score-import:'
-LABELS = {'睡眠评分': '7057ff', '睡眠:已归档': '0e8a16', '睡眠:待核对': 'fbca04', '睡眠:处理中': '1d76db'}
+LABELS = {'睡眠评分': '7057ff', '睡眠:已归档': '0e8a16', '睡眠:待核对': 'fbca04', '睡眠:处理中': '1d76db',
+          '睡眠:无数据': 'cfd3d7', '睡眠:需人工核对': 'fbca04'}
 
 
 class ScoreParseError(ValueError):
@@ -67,6 +68,16 @@ def clock_after(text, label):
     return f'{hour:02}:{minute:02}' if hour < 24 else None
 
 
+def needs_import(issue, repo):
+    return is_sleep_issue(issue, repo) and not any(
+        label['name'] in ('睡眠:无数据', '睡眠:需人工核对') for label in issue.get('labels', []))
+
+
+def no_data(text):
+    return bool(re.search(r'(?m)^[ \t]*(?:今天)?无数据[ \t]*$', text)
+                and not re.search(r'时长|就寝|中断|得分|获得了|(?m:^\s*\d{1,3}\s*$)', text.split('提要', 1)[0]))
+
+
 def parse_issue(issue, repo):
     if not is_sleep_issue(issue, repo):
         raise ValueError('只处理仓库本人创建、标题为“睡眠评分”的 Issue')
@@ -74,6 +85,8 @@ def parse_issue(issue, repo):
     if not raw.strip() or len(raw.encode()) > 100_000:
         raise ValueError('OCR 正文为空或超过长度限制')
     text = unicodedata.normalize('NFKC', raw).replace('\r\n', '\n')
+    if re.search(r'Apple\s*账[户号]|登录请求|通知|健康共享|弹窗遮挡|@|(?:\d[ -]*){11}', text, re.I):
+        raise ValueError('截图含通知、账户信息或弹窗，请仅保留可核实的睡眠字段')
     components = {}
     for chinese, key in [('时长', 'duration'), ('就寝', 'bedtime'), ('中断', 'interruptions')]:
         matches = re.findall(chinese + r'\s*[:：]\s*(\d+)\s*/\s*(\d+)', text)
@@ -85,7 +98,7 @@ def parse_issue(issue, repo):
     totals = re.findall(r'^[ \t]*(\d{1,3})[ \t]*$', score_panel, re.M)
     if not totals:
         totals = re.findall(r'睡眠评分\s*[:：]?\s*(\d{1,3})(?!\d|\s*/)', score_panel)
-    explained = re.findall(r'将得分拉低至\s*(\d{1,3})(?=[ \t]*分?[ \t]*(?:[。!！]|$))', score_panel, re.M)
+    explained = re.findall(r'(?:将得分拉低至|得分来到|昨晚你获得了(?=\s*\d{1,3}\s*分))\s*(\d{1,3})(?=[ \t]*分?[ \t]*(?:[。!！]|$))', score_panel, re.M)
     if not totals:
         totals = explained
     elif any(value != totals[0] for value in explained):
@@ -239,6 +252,21 @@ def process_issue(repo, number, run_url, local_root=None, verifier=verify_online
     initial = source_snapshot(issue)
     try:
         submission = parse_issue(issue, repo)
+    except ValueError as error:
+        fresh = gh_api(repo, f'issues/{number}')
+        if source_snapshot(fresh) != initial:
+            return {'number': number, 'status': 'superseded'}
+        missing = no_data((issue.get('body') or '').replace('\r\n', '\n'))
+        reason = '当天无睡眠评分，未写入数据' if missing else str(error)
+        message = marker + '\n' + reason + '。如有完整评分，请编辑正文后重新归档。' + f'\n\n[查看运行]({run_url})'
+        upsert_comment(repo, number, message, marker)
+        set_state(repo, issue, '睡眠:无数据' if missing else '睡眠:需人工核对')
+        result = {'number': number, 'status': 'no_data' if missing else 'needs_review', 'reason': reason}
+        if isinstance(error, ScoreParseError):
+            result['diagnostic'] = {**error.diagnostic, 'version': 1, 'issue_number': number,
+                                    'body_sha256': hashlib.sha256((issue.get('body') or '').encode()).hexdigest()}
+        return result
+    try:
         set_state(repo, issue, '睡眠:处理中')
         fresh = gh_api(repo, f'issues/{number}')
         if source_snapshot(fresh) != initial:
@@ -265,11 +293,7 @@ def process_issue(repo, number, run_url, local_root=None, verifier=verify_online
             gh_api(repo, f'issues/{number}', 'PATCH', {'state': 'open'})
         message = marker + '\n睡眠评分暂未归档：' + str(error) + f'。\n\n[查看运行]({run_url})'
         upsert_comment(repo, number, message, marker)
-        result = {'number': number, 'status': 'blocked', 'reason': str(error)}
-        if isinstance(error, ScoreParseError):
-            result['diagnostic'] = {**error.diagnostic, 'version': 1, 'issue_number': number,
-                                    'body_sha256': hashlib.sha256((issue.get('body') or '').encode()).hexdigest()}
-        return result
+        return {'number': number, 'status': 'blocked', 'reason': str(error)}
 
 
 def main():
@@ -291,7 +315,7 @@ def main():
     if args.seed:
         records = [json.loads(p.read_text()) for p in sorted((ROOT / 'static/data/sleep-score').glob('20*/*/*.json'))]
         print(json.dumps(storage_request({'operation': 'seed', 'records': records}, args.local_root), ensure_ascii=False))
-    numbers = [args.issue] if args.issue else [item['number'] for item in pages(repo, 'issues?state=open') if is_sleep_issue(item, repo)]
+    numbers = [args.issue] if args.issue else [item['number'] for item in pages(repo, 'issues?state=open') if needs_import(item, repo)]
     url = f"https://github.com/{repo}/actions/runs/{os.environ['GITHUB_RUN_ID']}"
     results = [process_issue(repo, number, url, args.local_root) for number in sorted(numbers)]
     for item in results:

@@ -353,9 +353,38 @@ class SleepScoreImportTests(unittest.TestCase):
         current, comments, calls, api = self.api_fixture(issue(body='不完整 OCR'))
         with patch.object(importer, 'gh_api', side_effect=api), patch.object(importer, 'storage_request') as write:
             result = importer.process_issue(REPO, 12, 'run1', self.root)
-        self.assertEqual(result['status'], 'blocked')
+        self.assertEqual(result['status'], 'needs_review')
+        self.assertFalse(importer.needs_import(current, REPO))
         self.assertEqual(current['state'], 'open')
         write.assert_not_called()
+
+    def test_explanation_variants_require_consistent_scores(self):
+        for phrase in ('昨晚你顺利入睡，得分来到83。', '昨晚你获得了83分！按时就寝功不可没。'):
+            text = BODY.replace('\n83\n', '\n').replace('睡眠\n生命体征', phrase + '\n睡眠\n生命体征\n83')
+            self.assertEqual(submission(issue(body=text))['record']['score'], 83)
+            with self.assertRaises(ValueError):
+                submission(issue(body=text.replace('83', '84')))
+
+    def test_missing_data_skipped_until_explicit_edit(self):
+        current, comments, calls, api = self.api_fixture(issue(body='睡眠评分\n无数据\n睡眠\n今天无数据\n提要\n7小时'))
+        with patch.object(importer, 'gh_api', side_effect=api):
+            result = importer.process_issue(REPO, 12, 'run1', self.root)
+            self.assertEqual(result['status'], 'no_data')
+            self.assertFalse(importer.needs_import(current, REPO))
+            self.assertFalse(self.root.exists())
+            current['body'] = BODY
+            importer.process_issue(REPO, 12, 'run2', self.root, lambda _: 'verified')
+            self.assertEqual(current['state'], 'closed')
+            self.assertEqual(len(comments), 1)
+
+    def test_overlay_never_reaches_storage_or_receipt(self):
+        for overlay in ('Apple 账户登录请求', 'test@example.org', '13800000000', '噪声通知'):
+            current, comments, calls, api = self.api_fixture(issue(body=BODY + '\n' + overlay))
+            with patch.object(importer, 'gh_api', side_effect=api), patch.object(importer, 'storage_request') as write:
+                result = importer.process_issue(REPO, 12, 'run1', self.root)
+            self.assertEqual(result['status'], 'needs_review')
+            self.assertNotIn(overlay, comments[0]['body'])
+            write.assert_not_called()
 
     def test_ambiguous_total_emits_bounded_diagnostic_metadata(self):
         text = BODY.replace('\n83\n', '\n83\n82\n')

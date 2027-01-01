@@ -1,6 +1,16 @@
 name: 安全架构与防御创新
 
 on:
+  workflow_call:
+    inputs:
+      preview:
+        type: boolean
+        default: false
+    secrets:
+      OPENAI_API_KEY:
+        required: true
+      OPENAI_BASE_URL:
+        required: true
   workflow_dispatch:
     inputs:
       preview:
@@ -16,7 +26,7 @@ permissions:
   issues: read
 
 concurrency:
-  group: automation-security-architecture-defense
+  group: security-research-${{ github.workflow }}
   cancel-in-progress: false
 
 jobs:
@@ -33,6 +43,9 @@ jobs:
       OPENAI_BASE_URL: ${{ secrets.OPENAI_BASE_URL }}
 
   verify:
+    concurrency:
+      group: security-build-${{ github.workflow }}
+      cancel-in-progress: false
     needs: run
     if: inputs.preview != true && needs.run.outputs.defense_digest != ''
     runs-on: ubuntu-latest

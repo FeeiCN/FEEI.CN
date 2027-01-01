@@ -11,14 +11,20 @@ from zoneinfo import ZoneInfo
 
 import conversation as core
 import issue_conversation as delivery
+import security_knowledge as knowledge
 
-TASK = 'security-architecture-defense'
+TASK = knowledge.DEFAULT
 DELIVERY = 'security-docs'
 SECURITY = Path('docs/01-网络安全/01-网络空间安全')
 SYSTEM = SECURITY / '03-安全体系'
 CHAPTERS = {SYSTEM / name for name in (
     '02-风险发现治理', '03-风险防御对抗', '03-风险防御对抗/AI系统安全', '04-安全实战检验', '05-安全框架研究')}
-EXISTING = {SECURITY / name for name in (
+THREATS = SECURITY / '01-安全威胁'
+CHAPTERS.update({THREATS / '01-历史攻击事件', SECURITY / '02-安全组织'})
+TECHNIQUES = THREATS / '02-攻击技术'
+THREAT_GUIDE = THREATS / '01-安全威胁.md'
+EXISTING = {THREAT_GUIDE} | {SECURITY / name for name in (
+    '安全原理.md', '安全目标.md', '人工智能安全.md',
     '安全体系设计.md', '安全效果与持续演进.md', '02-安全组织/AI风险治理.md')}
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -27,12 +33,20 @@ def git(root, *args):
     return subprocess.check_output(['git', *args], cwd=root, text=True).strip()
 
 
+def guide_for(path):
+    if path.is_relative_to(TECHNIQUES):
+        return THREAT_GUIDE
+    return path.parent / (path.parent.name + '.md')
+
+
 def check_paths(root, files):
-    if not 1 <= len(files) <= 2:
-        raise ValueError('每轮只更新一篇安全专题，或新增一篇并补充对应入口')
+    if not 1 <= len(files) <= 4:
+        raise ValueError('每轮最多四个安全文档，含新文入口')
     for name in files:
         path = Path(name)
-        if (path.parent not in CHAPTERS and path not in EXISTING
+        technique = (path.parent.is_relative_to(TECHNIQUES) and path.parent != TECHNIQUES
+                     and all(not part.startswith(('.', '_')) for part in path.relative_to(TECHNIQUES).parts))
+        if (path.parent not in CHAPTERS and path not in EXISTING and not technique
                 or not re.fullmatch(r'\w[\w .、（）()-]*\.md', path.name)
                 or path.name.startswith('_') or not (root / path.parent).is_dir()):
             raise ValueError('自动写入只接受安全建设指定目录内的普通 Markdown 文件')
@@ -49,31 +63,36 @@ def check_scope(root, draft):
     new = [Path(k) for k, v in draft['baseline'].items() if v is None]
     if new:
         article = new[0]
-        guide = article.parent / (article.parent.name + '.md')
-        if (len(new) != 1 or article.parent not in CHAPTERS or article == guide
+        guide = guide_for(article)
+        if (len(new) != 1 or article == guide
                 or str(guide) not in files):
             raise ValueError('新文章须同时补充所属目录的既有导读页')
-    elif len(files) != 1:
-        raise ValueError('补入原文时只更新一篇')
+
     return files
+
+
+def embeds(source):
+    return [line for line in source.splitlines() if re.search(r'<[/!?a-zA-Z]', line)]
 
 
 def check_content(root, files, today):
     import yaml
 
     for name, text in files.items():
-        if re.search(r'-----BEGIN [^-]*PRIVATE KEY-----|\b(?:github_pat_|gh[pousr]_|sk-)[A-Za-z0-9_-]{16,}', text):
+        # The SK Telecom incident's public slug shares the API key prefix.
+        scan = text.replace('](/sk-telecom-usim-data-theft-incident)', '](/incident)')
+        if re.search(r'-----BEGIN [^-]*PRIVATE KEY-----|\b(?:github_pat_|gh[pousr]_|sk-)[A-Za-z0-9_-]{16,}', scan):
             raise ValueError('稿件可能含敏感信息')
         path = root / name
         front, body = text.split('\n---\n', 1)
         meta = yaml.safe_load(front[4:])
         if not isinstance(meta, dict) or not front.startswith('---\n') or not body.strip():
             raise ValueError('稿件缺少文件头或正文')
-        if ('mdx' in meta or 'sidebar_badge' in meta or '@include' in text
-                or re.search(r'(?i)^(?:import|export)\s|<[/!?a-zA-Z]|\b(?:javascript|vbscript|data)\s*:', text, re.M)):
+        original = path.read_text() if path.exists() else ''
+        if ('mdx' in meta or embeds(text) != embeds(original) or 'sidebar_badge' in meta or '@include' in text
+                or re.search(r'(?i)^(?:import|export)\s|\b(?:javascript|vbscript|data)\s*:', text, re.M)):
             raise ValueError('自动发布仅限普通 Markdown，不支持演讲、嵌入代码、HTML 或外部文件包含')
         if path.exists():
-            original = path.read_text()
             old_front, old_body = original.split('\n---\n', 1)
             if front != old_front or body.strip() == old_body.strip():
                 raise ValueError('原文须保留完整文件头且有实质变化')
@@ -87,7 +106,7 @@ def check_content(root, files, today):
                     or not re.fullmatch(r'[a-z0-9-]+', meta.get('icon', ''))
                     or not (root / 'src/components/ItsHoverIcon/icons' / (meta['icon'] + '.tsx')).is_file()):
                 raise ValueError('新文章的英文地址、图标、首次发布日期或元数据无效')
-            guide = path.parent / (path.parent.name + '.md')
+            guide = root / guide_for(Path(name))
             link = '](' + meta['slug'] + ')'
             if link not in files[str(guide.relative_to(root))] or link in guide.read_text():
                 raise ValueError('导读页必须新增指向文章稳定地址的链接')
@@ -127,14 +146,22 @@ def deliver(result, meta, out, root):
     from run_automation_task import digest
 
     status = result['status']
-    duplicate = status == 'completed' and digest(result) in meta['report_fingerprints']
+    duplicate = status == 'completed' and (
+        digest(result) in meta['report_fingerprints']
+        or knowledge.fingerprint(result) in meta.get('published_fingerprints', []))
     if duplicate:
         status = 'no_update'
     preview = os.getenv('GOAL_PREVIEW') == 'true'
+    if status == 'completed' and knowledge.lane() == 'security-event-alerts' and any(
+            not (root / item['path']).is_file() for item in result['files']):
+        raise ValueError('事件进展只能修订已有文章')
+    if status == 'completed' and knowledge.lane() == 'security-knowledge-evolution':
+        raise ValueError('月度复盘只保留反馈，不发布流程建议')
     if status == 'completed' and not preview:
         checksum = seal(result, meta, out, root)
         with open(os.environ['GITHUB_OUTPUT'], 'a') as stream:
             stream.write(f'defense_digest={checksum}\n')
+    meta['knowledge'] = knowledge.record(result, out, root)
     meta.update(status=status, duplicate=duplicate, audit=result['audit'], sources=result['sources'],
                 delivery_status='pending_validation' if status == 'completed' else status)
     if preview:
@@ -176,7 +203,7 @@ def verify_entry(root, draft):
     new = next((key for key, before in draft['baseline'].items() if before is None), None)
     if not new:
         return
-    guide = next(key for key in draft['baseline'] if key != new)
+    guide = str(guide_for(Path(new)))
 
     def page(name):
         slug = re.search(r"""(?m)^slug:\s*['"]?(/[\w-]+)['"]?\s*$""", (root / name).read_text())
@@ -209,7 +236,7 @@ def run(mode, root, directory):
         raise ValueError('仅允许在 main 上执行已验证的发布')
     git(root, '-c', 'user.name=github-actions[bot]',
         '-c', 'user.email=41898282+github-actions[bot]@users.noreply.github.com',
-        'commit', '-m', '完善安全架构与防御实践')
+        'commit', '-m', '更新网络安全专题与防御实践', '-m', 'Security-Run: ' + os.environ['GITHUB_RUN_ID'])
     # Never rebase after verification. A concurrent main update requires a new build.
     git(root, 'push', 'origin', 'HEAD:refs/heads/main')
     commit = git(root, 'rev-parse', 'HEAD')

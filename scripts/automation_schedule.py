@@ -65,6 +65,8 @@ def assess(task, event, now):
 def main():
     from automation_tasks import ROOT, tasks
     task = next(task for task in tasks() if task['id'] == os.environ['TASK_ID'])
+    if task['delivery'] == 'security-docs' and os.getenv('TRIGGER_SCHEDULE'):
+        task['schedule'] = [os.environ['TRIGGER_SCHEDULE']]
     result = assess(task, os.environ['GITHUB_EVENT_NAME'], datetime.now(timezone.utc))
     result['trigger_commit'] = os.environ['GITHUB_SHA']
     result['execution_commit'] = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip()

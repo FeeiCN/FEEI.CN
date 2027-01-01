@@ -20,6 +20,7 @@ import yaml
 import personal_research
 import continuous_improvement as goals
 import defense_publication as defense
+import security_knowledge as knowledge
 
 ROOT = Path(__file__).resolve().parents[1]
 BACKSTAGE = Path('docs/05-吴飞飞/01-关于/关于FEEI.CN')
@@ -262,7 +263,8 @@ def prepare(t, out):
         if t['id'] != 'update-weight-wallpaper':
             raise ValueError('只有壁纸任务支持原 Issue 重做')
         reply_to = wallpaper_request(repo, *request)
-    history = read_task_history(repo, t['id'])
+    source = knowledge.lane() if t['id'] == defense.TASK else t['id']
+    history = read_task_history(repo, source)
     related = related_task_history(repo, t['id'])
     previous = history['issues']
     history_scope = history['scope']
@@ -286,6 +288,10 @@ def prepare(t, out):
         context['source_base'] = f'https://github.com/{repo}/blob/{commit}/'
     if t['id'] in goals.GOALS:
         context['goal_progress'] = goals.history(repo, t)
+        if t['id'] == defense.TASK:
+            context['security'] = knowledge.context(ROOT, context['goal_progress'])
+            context['schedule'] = [item['cron'] for item in yaml.safe_load(
+                (ROOT / '.github/workflows' / (source + '.yml')).read_text())[True]['schedule']]
     if t['id'] == 'site-improvement':
         slot = (context['schedule_check'] or {}).get('slot') or context['time_utc']
         day = datetime.fromisoformat(slot).astimezone(ZoneInfo(context['timezone'])).date()
@@ -321,6 +327,8 @@ def prepare(t, out):
     (out / 'history.json').write_text(json.dumps(previous, ensure_ascii=False))
     text = prompt(COMMON) + '\n\n' + prompt(t['prompt_source'])
     text += goals.instructions(t['id'], prompt)
+    if t['id'] == defense.TASK:
+        text += '\n本轮唯一研究方向为' + knowledge.LANES[source] + '。按安全架构与防御研究中的分工执行。'
     (out / 'prompt.md').write_text(text)
     schema = personal_research.CANDIDATE if t['id'] == personal_research.TASK else SCHEMA
     if t['id'] in goals.NEW:
@@ -339,6 +347,10 @@ def prepare(t, out):
         'report_fingerprints': [digest for issue in previous for digest in
                                 re.findall(r'<!-- report-sha256:([a-f0-9]{64}) -->', issue.get('body') or '')],
     }
+    if t['id'] == defense.TASK:
+        meta['published_fingerprints'] = [
+            record['knowledge']['fingerprint'] for record in context['goal_progress']
+            if record.get('knowledge', {}).get('published_commit')]
     (out / 'metadata.json').write_text(json.dumps(meta, ensure_ascii=False, indent=2))
     if t['id'] in goals.GOALS and os.environ.get('GITHUB_ACTIONS') == 'true':
         (Path(os.environ['RUNNER_TEMP']) / 'goal-input.json').write_text(json.dumps(meta))

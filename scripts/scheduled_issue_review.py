@@ -59,6 +59,10 @@ def bot(author):
 
 def registered_tasks():
     result = {WEREAD_TASK: WEREAD_WORKFLOW}
+    # Keep provenance checks working for drafts issued before direct publication.
+    for key in ('security-event-research', 'ai-security-frontier-research',
+                'security-event-alerts', 'security-vulnerability-research'):
+        result[key] = f'.github/workflows/{key}.yml'
     for path in (ROOT / '.github/workflows').glob('*.yml'):
         text = path.read_text()
         if 'uses: ./.github/workflows/automation-task.yml' not in text:

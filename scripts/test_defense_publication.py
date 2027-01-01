@@ -28,7 +28,7 @@ class DefensePublicationTests(unittest.TestCase):
         self.outputs = self.folder / 'outputs'
         self.summary = self.folder / 'summary'
         env = patch.dict(os.environ, {
-            'GOAL_PREVIEW': 'false', 'GITHUB_ACTIONS': 'true', 'GITHUB_REF': 'refs/heads/main', 'GITHUB_RUN_ID': '13',
+            'GITHUB_WORKFLOW_REF': '', 'GOAL_PREVIEW': 'false', 'GITHUB_ACTIONS': 'true', 'GITHUB_REF': 'refs/heads/main', 'GITHUB_RUN_ID': '13',
             'GITHUB_RUN_ATTEMPT': '1', 'GITHUB_REPOSITORY': 'owner/example',
             'GITHUB_OUTPUT': str(self.outputs), 'GITHUB_STEP_SUMMARY': str(self.summary),
             'RUNNER_TEMP': str(self.folder),
@@ -247,6 +247,61 @@ class DefensePublicationTests(unittest.TestCase):
                 draft = defense.core.draft_version(defense.TASK, files, defense.core.baselines(self.root, proposed), self.base)
                 defense.check_scope(self.root, draft)
                 defense.check_content(self.root, proposed, '2027-01-01')
+
+    def test_all_entrypoints_use_reviewed_publisher_and_site_check(self):
+        workflows = defense.ROOT / '.github/workflows'
+        triggers = yaml.safe_load((workflows / 'check.yml').read_text())[True]['workflow_run']['workflows']
+        for key in defense.knowledge.LANES:
+            with self.subTest(key=key):
+                config = yaml.safe_load((workflows / (key + '.yml')).read_text())
+                self.assertIn(config['name'], triggers)
+                self.assertIn('workflow_dispatch', config[True])
+                self.assertTrue(config[True]['schedule'])
+                os.environ['GITHUB_WORKFLOW_REF'] = f'owner/example/.github/workflows/{key}.yml@refs/heads/main'
+                self.assertEqual(defense.knowledge.lane(), key)
+                if key == defense.TASK:
+                    continue
+                job = config['jobs']['research']
+                self.assertEqual(job['uses'], './.github/workflows/security-architecture-defense.yml')
+                self.assertEqual(job['permissions']['issues'], 'read')
+                self.assertIn('AUTOMATION_' + key.upper().replace('-', '_'), job['if'])
+        os.environ['GITHUB_WORKFLOW_REF'] = 'owner/example/.github/workflows/other.yml@refs/heads/main'
+        with self.assertRaises(ValueError):
+            defense.knowledge.lane()
+
+    def test_cross_article_update_and_embedded_guide_lines(self):
+        for path in (defense.THREAT_GUIDE, defense.THREATS / '01-历史攻击事件/01-历史攻击事件.md'):
+            original = (defense.ROOT / path).read_text()
+            defense.check_content(defense.ROOT, {str(path): original + '补充来源。'}, '2027-01-01')
+            with self.assertRaises(ValueError):
+                defense.check_content(defense.ROOT, {str(path): original + '<script>x</script>'}, '2027-01-01')
+        self.result['files'].append({'path': self.guide, 'content': self.intro + '补充关联。\n'})
+        self.prepare()
+        defense.stage(self.root, self.package)
+        self.assertIn('补充关联', (self.root / self.guide).read_text())
+
+    def test_monthly_feedback_and_duplicate_never_publish(self):
+        self.write(self.review(self.result))
+        os.environ['GITHUB_WORKFLOW_REF'] = 'owner/example/.github/workflows/security-knowledge-evolution.yml@refs/heads/main'
+        with self.assertRaisesRegex(ValueError, '月度复盘'):
+            self.deliver()
+        os.environ['GITHUB_WORKFLOW_REF'] = 'owner/example/.github/workflows/security-knowledge-integration.yml@refs/heads/main'
+        self.meta['published_fingerprints'] = [defense.knowledge.fingerprint(self.result)]
+        self.assertNotIn('defense_digest', self.deliver())
+        self.assertFalse(self.package.exists())
+
+    def test_only_git_evidence_counts_as_integrated(self):
+        self.prepare()
+        item = json.loads((self.folder / 'goal-record/progress.json').read_text())
+        before = defense.knowledge.context(self.root, [item])
+        self.assertNotIn('integrated', before['sample_counts'])
+        self.put(self.article, self.old + '新的验证。')
+        self.git('add', self.article)
+        self.git('-c', 'user.name=Test', '-c', 'user.email=test@example.org',
+                 'commit', '-qm', '更新', '-m', 'Security-Run: 13')
+        after = defense.knowledge.context(self.root, [item])
+        self.assertEqual(after['sample_counts']['integrated'], 1)
+        self.assertEqual(item['knowledge']['published_commit'], self.git('rev-parse', 'HEAD'))
 
     def test_only_dedicated_publisher_can_write(self):
         config = yaml.safe_load((defense.ROOT / '.github/workflows/security-architecture-defense.yml').read_text())

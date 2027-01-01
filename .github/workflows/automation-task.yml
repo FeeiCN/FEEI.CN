@@ -151,6 +151,9 @@ jobs:
           python3 -m unittest discover -s scripts -p test_run_automation_task.py
           python3 -m unittest discover -s scripts -p test_continuous_improvement.py
           python3 -m unittest discover -s scripts -p test_codex_goal.py
+          if [ "$TASK_DELIVERY" = security-docs ]; then
+            python3 -m unittest discover -s scripts -p test_defense_publication.py
+          fi
           if [ "$TASK_ID" = personal-research ]; then
             python3 -m unittest discover -s scripts -p test_personal_research.py
           fi
@@ -226,7 +229,7 @@ jobs:
         with:
           name: goal-${{ inputs.task_id }}
           path: ${{ runner.temp }}/goal-record/progress.json
-          retention-days: 30
+          retention-days: ${{ inputs.delivery == 'security-docs' && 60 || 30 }}
           if-no-files-found: error
           overwrite: true
       - name: 保存已复核的目标成果

@@ -1,0 +1,28 @@
+name: 安全知识发现
+
+on:
+  workflow_dispatch:
+    inputs:
+      preview:
+        description: 仅预览，不写入或保存进度
+        type: boolean
+        default: false
+  schedule:
+    - cron: "17 4 * * *"
+
+permissions:
+  contents: read
+
+jobs:
+  research:
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || github.actor == github.repository_owner) && vars.AUTOMATION_SECURITY_KNOWLEDGE_DISCOVERY != 'false'
+    permissions:
+      actions: read
+      contents: write
+      issues: read
+    uses: ./.github/workflows/security-architecture-defense.yml
+    with:
+      preview: ${{ inputs.preview == true }}
+    secrets:
+      OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+      OPENAI_BASE_URL: ${{ secrets.OPENAI_BASE_URL }}

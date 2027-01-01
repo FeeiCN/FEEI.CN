@@ -10,6 +10,8 @@ import sys
 from urllib.parse import unquote, urlparse
 import zipfile
 
+import security_knowledge as knowledge
+
 NEW = {'decision-support', 'site-experience', 'agent-improvement', 'site-improvement'}
 GOALS = NEW | {'ai-coding-rd-efficiency', 'security-architecture-defense', 'knowledge-base-governance'}
 WORKFLOW = '.github/workflows/continuous-improvement.yml'
@@ -64,10 +66,13 @@ def api(path):
 
 
 def history(repo, task):
-    """Read up to three small, validated records. Never extract an archive into the checkout."""
+    """Read bounded progress records without extracting archives into the checkout."""
+    security = task['id'] == knowledge.DEFAULT
+    limit = (100 if knowledge.lane() == 'security-knowledge-evolution' else 16) if security else 3
+    workflows = knowledge.WORKFLOWS if security else {task['workflow']}
     base = f'repos/{repo}/actions'
     name = 'goal-' + task['id']
-    artifacts = json.loads(api(f'{base}/artifacts?name={name}&per_page=20'))['artifacts']
+    artifacts = json.loads(api(f'{base}/artifacts?name={name}&per_page={max(20, limit)}'))['artifacts']
     records = []
     for artifact in sorted(artifacts, key=lambda a: a['created_at'], reverse=True):
         if artifact['expired'] or artifact['name'] != name:
@@ -76,7 +81,7 @@ def history(repo, task):
         if str(run_id) == os.environ['GITHUB_RUN_ID']:
             continue
         run = json.loads(api(f'{base}/runs/{run_id}'))
-        if (run['path'].split('@')[0] != task['workflow'] or run['head_branch'] != 'main'
+        if (run['path'].split('@')[0] not in workflows or run['head_branch'] != 'main'
                 or run['event'] not in ('schedule', 'workflow_dispatch')
                 or run['head_repository']['full_name'].lower() != repo.lower()
                 or run['status'] != 'completed'):
@@ -93,8 +98,11 @@ def history(repo, task):
                 or not re.fullmatch('[a-f0-9]{40}', record['commit'])
                 or not isinstance(record['summary'], str)):
             raise ValueError('目标记录与运行不匹配')
+        if security:
+            record['created_at'] = artifact['created_at']
+            record['workflow_conclusion'] = run.get('conclusion')
         records.append(record)
-        if len(records) == 3:
+        if len(records) == limit:
             break
     return records
 
@@ -106,6 +114,8 @@ def checkpoint(task, meta):
               'status': meta['status'], 'summary': meta['audit']['summary'][:2000],
               'cutoff': meta['audit']['data_cutoff'][:300], 'issue': meta.get('issue_url'),
               'duplicate': meta['duplicate']}
+    if task == knowledge.DEFAULT:
+        record['knowledge'] = meta['knowledge']
     folder = Path(os.environ['RUNNER_TEMP']) / 'goal-record'
     folder.mkdir(exist_ok=True)
     (folder / 'progress.json').write_text(json.dumps(record, ensure_ascii=False))

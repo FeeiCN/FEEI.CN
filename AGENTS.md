@@ -30,6 +30,7 @@
 | 首屏性能、LCP 与 Lighthouse 验收、UI 组件与交互效果、Chakra UI、TypeScript、命名、front matter | `docs/05-吴飞飞/01-关于/关于FEEI.CN/SKILL/网站开发规范.md` |
 | Docusaurus、sidebars、入口页 | `docs/05-吴飞飞/01-关于/关于FEEI.CN/SKILL/docusaurus配置.md` |
 | 通用文档写作、证据与审校 | `docs/05-吴飞飞/01-关于/关于FEEI.CN/SKILL/通用写作.md` |
+| 评价一篇文章是否值得读、比较稿件、判断文章质量与优先改法 | `docs/05-吴飞飞/01-关于/关于FEEI.CN/SKILL/文章评价.md` |
 | 新写或修订内容的成稿表达自检、去 AI 味与文风保真润色 | `docs/05-吴飞飞/01-关于/关于FEEI.CN/SKILL/去AI味.md` |
 | 吴飞飞的简历制作、审阅、岗位定制、公开版更新与 PDF 导出 | `docs/05-吴飞飞/01-关于/关于FEEI.CN/SKILL/简历制作与维护.md` |
 | 安全事件研究、攻击链还原、复盘写作与审校 | `docs/05-吴飞飞/01-关于/关于FEEI.CN/SKILL/安全事件分析.md` |

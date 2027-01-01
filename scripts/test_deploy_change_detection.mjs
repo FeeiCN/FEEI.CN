@@ -17,7 +17,7 @@ test('index generation changes rebuild only search; client loaders rebuild pages
   for (const file of ['scripts/build_search_index.mjs', 'scripts/search_index_storage.mjs', 'config/search-zh-dict.txt']) {
     assert.deepEqual(deploymentScope([file]), {pages: false, search: true, data: false});
   }
-  for (const file of ['docs/测试.md', 'src/theme/TOC/index.tsx', 'static/data-backup/day.json', 'scripts/search_worker_loader.cjs', 'scripts/incremental_ssg.cjs', 'scripts/split_build.sh', 'scripts/split_compiler.cjs', 'scripts/markdown_dependencies_loader.cjs', 'plugins/fastSearchPlugin.ts', 'package-lock.json']) {
+  for (const file of ['docs/测试.md', 'src/theme/TOC/index.tsx', 'static/data-backup/day.json', 'scripts/search_worker_loader.cjs', 'scripts/incremental_ssg.cjs', 'scripts/page_workers.cjs', 'scripts/reading_styles.cjs', 'scripts/split_build.sh', 'scripts/split_compiler.cjs', 'scripts/markdown_dependencies_loader.cjs', 'plugins/fastSearchPlugin.ts', 'package-lock.json']) {
     assert.equal(deploymentScope([file]).pages, true, file);
   }
 });
@@ -308,7 +308,8 @@ test('parallel compilers overlap, isolate metadata and both finish before render
       if [[ $FAIL == "$part" ]]; then exit 12; fi
     `);
     const result = spawnSync('bash', [script, path.join(root, 'out')], {cwd: root, encoding: 'utf8',
-      env: {...process.env, PATH: root + ':' + process.env.PATH, FEEI_PARALLEL_BUILD: 'true', FAIL: failure}});
+      env: {...process.env, PATH: root + ':' + process.env.PATH, FEEI_PARALLEL_BUILD: 'true',
+        FEEI_SSG_STATE: 'state', FEEI_SSG_PREVIOUS: '/' + 'a'.repeat(40), FAIL: failure}});
     assert.equal(result.status, failure === 'none' ? 0 : 12, result.stdout + result.stderr);
     assert.equal(fs.existsSync(path.join(root, 'out/index.html')), failure === 'none');
     const metadata = ['client', 'server'].map(part => {
@@ -317,5 +318,34 @@ test('parallel compilers overlap, isolate metadata and both finish before render
     });
     assert.notEqual(...metadata);
     assert.ok(metadata.every(dir => !fs.existsSync(dir)));
+  }
+});
+
+test('high-memory builds share one process and propagate failures', t => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'feei-combined-'));
+  t.after(() => fs.rmSync(root, {recursive: true, force: true}));
+  const head = 'a'.repeat(40);
+  for (const part of ['client', 'server']) {
+    const cache = path.join(root, 'node_modules/.cache/rspack', part);
+    fs.mkdirSync(cache, {recursive: true});
+    fs.writeFileSync(path.join(cache, 'storage_meta'), 'cached');
+  }
+  fs.writeFileSync(path.join(root, 'git'), `#!/bin/bash
+    [[ "$1 $2 $3 $4" == "diff --quiet ${head} HEAD" ]]
+  `, {mode: 0o755});
+  fs.writeFileSync(path.join(root, 'node'), `#!/bin/bash
+    set -eu
+    [[ "$FEEI_PAGE_WORKERS" == true && "$FEEI_SPLIT_BUILD" == true ]]
+    [[ "$NODE_OPTIONS" == --require=./scripts/incremental_ssg.cjs ]]
+    [[ -z \${FEEI_COMPILER:-} && -z \${DOCUSAURUS_SKIP_BUNDLING:-} ]]
+    mkdir "$4"
+    echo html > "$4/index.html"
+    exit "$STATUS"
+  `, {mode: 0o755});
+  for (const status of [0, 12]) {
+    const result = spawnSync('bash', [path.resolve('scripts/split_build.sh'), path.join(root, 'out-' + status)],
+      {cwd: root, encoding: 'utf8', env: {...process.env, PATH: root + ':' + process.env.PATH,
+        FEEI_PARALLEL_BUILD: 'true', FEEI_SSG_PREVIOUS: '/' + head, FEEI_SSG_STATE: path.join(root, 'state'), STATUS: String(status)}});
+    assert.equal(result.status, status, result.stdout + result.stderr);
   }
 });

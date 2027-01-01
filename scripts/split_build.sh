@@ -2,6 +2,27 @@
 set -euo pipefail
 out=${1:?Expected a fresh staging directory}
 [[ "$out" = /* && ! -e "$out" && ! -L "$out" ]] || exit 1
+# A cold pair of MDX compilations benefits from separate JS processes.
+can_share_compilers() {
+  local previous=${FEEI_SSG_PREVIOUS:-}
+  local caches=(node_modules/.cache/rspack/*/storage_meta)
+  [[ ${RESET_RSPACK_CACHE:-false} != true && ${#caches[@]} -ge 2 && ${previous##*/} =~ ^[a-f0-9]{40}$ ]] &&
+    git diff --quiet "${previous##*/}" HEAD -- docusaurus.config.ts plugins scripts package.json package-lock.json
+}
+unset FEEI_PAGE_WORKERS
+if [[ ${FEEI_PARALLEL_BUILD:-false} == true && -n ${FEEI_SSG_STATE:-} ]]; then
+  export FEEI_PAGE_WORKERS=true
+fi
+if [[ ${FEEI_PAGE_WORKERS:-false} == true ]] && can_share_compilers; then
+  export FEEI_SPLIT_BUILD=true
+  export NODE_OPTIONS="--require=./scripts/incremental_ssg.cjs"
+  unset FEEI_COMPILER DOCUSAURUS_SKIP_BUNDLING DOCUSAURUS_EXIT_AFTER_BUNDLING
+  echo "[split-build] combined client + server + render"
+  node node_modules/@docusaurus/core/bin/docusaurus.mjs build --out-dir "$out"
+  test -s "$out/index.html"
+  test ! -e "$out/__server"
+  exit 0
+fi
 server=$(mktemp -d "${out}.server.XXXXXXXX.tmp")
 metadata=$(mktemp -d "${out}.metadata.XXXXXXXX.tmp")
 trap 'rm -rf -- "$server" "$metadata"' EXIT

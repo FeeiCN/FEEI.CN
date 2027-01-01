@@ -122,3 +122,62 @@ test('MDX edits permit Markdown reuse but never cache dynamic pages or bypass sh
     process.chdir(cwd);
   }
 });
+
+test('parallel restore verifies trailing-slash routes and rejects stale or damaged pages', async t => {
+  const root = temp(t);
+  const previous = path.join(root, 'previous');
+  const outDir = path.join(root, 'out');
+  const routes = Array.from({length: 12}, (_, i) => '/page-' + i + '/');
+  const data = {metadata: {public: {}}, links: []};
+  const record = {id: 'same', data, htmlHash: digest(html), dataHash: digest(JSON.stringify(data))};
+  const pages = {};
+  const state = {entries: oldFiles, records: {}};
+  for (const route of routes) {
+    const file = htmlFile(previous, route);
+    fs.mkdirSync(path.dirname(file), {recursive: true});
+    fs.writeFileSync(file, route === routes[0] ? 'damaged' : html);
+    state.records[route] = record;
+    pages[route.slice(0, -1)] = route === routes[1] ? 'changed' : 'same';
+  }
+  const old = process.env.FEEI_PAGE_WORKERS;
+  t.after(() => {
+    if (old === undefined) delete process.env.FEEI_PAGE_WORKERS;
+    else process.env.FEEI_PAGE_WORKERS = old;
+  });
+  process.env.FEEI_PAGE_WORKERS = 'true';
+  const result = await adapter.restorePages({previous, outDir, routes, pages, entries: newFiles, state});
+  assert.deepEqual(result, Object.fromEntries(routes.slice(2).map(route => [route, data])));
+  for (const route of routes.slice(2)) {
+    assert.equal(fs.readFileSync(htmlFile(outDir, route), 'utf8'), html.replaceAll('12345678', 'abcdef01'));
+  }
+});
+
+test('parallel styles and Brotli output match serial output including the homepage', async t => {
+  const {optimizeStyles, optimizeGroup} = await import('./reading_styles.cjs');
+  const root = temp(t);
+  const routes = ['/', '/a/', '/b/', '/c/', '/d/', '/e/', '/f/'];
+  const markup = '<head><link rel=stylesheet href=/assets/css/styles.12345678.css /></head>';
+  for (const name of ['serial', 'parallel']) {
+    const dir = path.join(root, name);
+    fs.mkdirSync(path.join(dir, 'assets/css'), {recursive: true});
+    fs.writeFileSync(path.join(dir, 'assets/css/styles.12345678.css'), '.a{color:red}.b{color:blue}');
+    for (const route of routes) {
+      fs.mkdirSync(path.join(dir, route), {recursive: true});
+      fs.writeFileSync(path.join(dir, route, 'index.html'), markup + '<div class="theme-doc-markdown a"></div>');
+    }
+  }
+  await optimizeGroup(path.join(root, 'serial'), routes);
+  const old = process.env.FEEI_PAGE_WORKERS;
+  t.after(() => {
+    if (old === undefined) delete process.env.FEEI_PAGE_WORKERS;
+    else process.env.FEEI_PAGE_WORKERS = old;
+  });
+  process.env.FEEI_PAGE_WORKERS = 'true';
+  await optimizeStyles(path.join(root, 'parallel'), routes);
+  for (const route of routes) {
+    for (const file of ['index.html', 'index.html.br']) {
+      const read = name => fs.readFileSync(path.join(root, name, route, file));
+      assert.deepEqual(read('parallel'), read('serial'));
+    }
+  }
+});

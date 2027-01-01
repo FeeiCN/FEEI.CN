@@ -84,6 +84,18 @@ function restore({previous, outDir, routes, pages, entries, state}) {
   return reused;
 }
 
+async function restorePages(args) {
+  const {previous, outDir, routes, pages, entries, state} = args;
+  if (!state || process.env.FEEI_PAGE_WORKERS !== 'true') return restore(args);
+  const selected = routes.filter(route => pages[key(route)] && state.records[route]?.id === pages[key(route)]);
+  const groups = await require('./page_workers.cjs').runGroups(selected, group => ({
+    previous, outDir, entries, routes: group,
+    pages: Object.fromEntries(group.map(route => [key(route), pages[key(route)]])),
+    state: {entries: state.entries, records: Object.fromEntries(group.map(route => [route, state.records[route]]))},
+  }));
+  return Object.fromEntries(groups.flat().map(route => [route, state.records[route].data]));
+}
+
 async function incremental(run, args) {
   const {props, clientManifestPath} = args;
   const {routesPaths: routes, outDir, siteConfig} = props;
@@ -99,7 +111,7 @@ async function incremental(run, args) {
       read(path.join(props.generatedFilesDir, 'globalData.json')),
       read(path.join(props.generatedFilesDir, 'home-records-plugin/default/references.json'))]);
     const state = previousState(file, previous, shared);
-    reused = restore({previous, outDir, routes, pages, entries, state});
+    reused = await restorePages({previous, outDir, routes, pages, entries, state});
   } catch (error) {
     log('Full render: ' + error.message);
     return run(args);
@@ -141,4 +153,4 @@ if (isMainThread && process.env.FEEI_SSG_STATE && process.argv[1]?.includes('doc
     log('Full render: ' + error.message);
   }
 }
-module.exports = {htmlFile, rebase, restore, previousState, fingerprints};
+module.exports = {htmlFile, rebase, restore, restorePages, previousState, fingerprints};

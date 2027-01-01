@@ -15,6 +15,7 @@ export function deploymentScope(files) {
         /^(docusaurus\.config\.ts|sidebars\.ts|package(-lock)?\.json|tsconfig\.json|babel\.config\.[cm]?js|postcss\.config\.[cm]?js)$/.test(file) ||
         file === 'scripts/prepare_build_dependencies.mjs' || file === 'scripts/search_worker_loader.cjs' ||
         file === 'scripts/markdown_dependencies_loader.cjs' || file === 'scripts/incremental_ssg.cjs' ||
+        file === 'scripts/reading_styles.cjs' || file === 'scripts/page_workers.cjs' ||
         file === 'scripts/split_build.sh' || file === 'scripts/split_compiler.cjs') {
       pages = true;
     }

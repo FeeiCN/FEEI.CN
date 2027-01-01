@@ -62,6 +62,14 @@ function inlineStyles(html, render) {
 }
 
 async function optimizeStyles(outDir, routes) {
+  if (process.env.FEEI_PAGE_WORKERS !== 'true') return optimizeGroup(outDir, routes);
+  // Every group reads the unmodified homepage to locate the stylesheet.
+  await require('./page_workers.cjs').runGroups(routes.filter(route => route !== '/'),
+    group => ({outDir, routes: group}));
+  if (routes.includes('/')) await optimizeGroup(outDir, ['/']);
+}
+
+async function optimizeGroup(outDir, routes) {
   const home = await readFile(path.join(outDir, 'index.html'), 'utf8');
   const sheet = home.match(mainSheet)?.[1];
   if (!sheet) throw new Error('未找到主样式表，请检查 Docusaurus 模板');
@@ -89,4 +97,4 @@ async function optimizeStyles(outDir, routes) {
   await Promise.all(Array.from({length: 6}, worker));
 }
 
-module.exports = {compileStyles, inlineStyles, optimizeStyles, originalHtml};
+module.exports = {compileStyles, inlineStyles, optimizeStyles, optimizeGroup, originalHtml};

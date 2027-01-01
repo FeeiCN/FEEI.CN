@@ -64,6 +64,13 @@ def replay():
             '分段': windows, '原始季报样例': [SOURCE + BASELINE[i][0] for i in (0, 11, 12, 23)]}
 
 
+def review_evidence():
+    return {**replay(), '样本说明': '台积电投资者关系季度网页 Guidance 表，按实际值、原指引下限、原指引上限排列。'
+                                  '只复算历史披露快照，不表示实时访问网页或对未披露季度做出预测。',
+            '逐季出处': [{'季度': quarter, '来源': SOURCE + quarter, **dict(zip(METRICS, values))}
+                         for quarter, *values in BASELINE]}
+
+
 if __name__ == '__main__':
     for rows in (BASELINE, BASELINE[:12], BASELINE[12:]):
         print(rows[0][0], '至', rows[-1][0], '共', len(rows), '季')

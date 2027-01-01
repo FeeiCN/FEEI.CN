@@ -61,6 +61,9 @@ class PersonalResearchTests(unittest.TestCase):
         runner.execute(research.TASK, self.out, executor)
         self.assertEqual([c.args[0] for c in executor.call_args_list], ['research', 'review-public'])
         self.assertIn('原始季报样例', executor.call_args_list[0].args[1])
+        packet = json.loads(executor.call_args_list[1].args[1].removeprefix(research.REVIEW))
+        self.assertEqual(len(packet['baseline']['逐季出处']), 24)
+        self.assertEqual(packet['candidate'], self.candidate)
         with patch.object(tasks, 'gh', return_value='https://github.com/owner/project/issues/8') as gh:
             tasks.deliver(self.task, self.out)
             args = gh.call_args.args
@@ -71,6 +74,7 @@ class PersonalResearchTests(unittest.TestCase):
         self.assertIn(self.item['sources'][0], body)
         self.assertIn(self.item['topic'], body)
         self.assertNotIn('reviewed_sha256', body)
+        self.assertNotIn('逐季出处', body)
         self.prepare([{'html_url': 'https://github.com/owner/project/issues/8',
                        'title': self.item['title'], 'updated_at': '2027-01-01', 'body': body}])
         rerun = Mock(side_effect=[self.candidate, self.checks])
@@ -99,7 +103,7 @@ class PersonalResearchTests(unittest.TestCase):
     def test_review_is_required_and_bound_to_body(self):
         self.prepare()
         for field in self.checks:
-            with self.subTest(field=field), self.assertRaises(ValueError):
+            with self.subTest(field=field), self.assertRaisesRegex(research.Rejected, 'review_rejected_' + field):
                 runner.execute(research.TASK, self.out,
                                Mock(side_effect=[self.candidate, {**self.checks, field: False}]))
         self.assertFalse((self.out / 'result.json').exists())

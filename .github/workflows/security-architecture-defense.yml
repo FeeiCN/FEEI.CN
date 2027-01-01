@@ -50,9 +50,9 @@ jobs:
     if: inputs.preview != true && needs.run.outputs.defense_digest != ''
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    outputs:
+    outputs: &verify_outputs
       base: ${{ steps.verify.outputs.base }}
-    steps:
+    steps: &verify_steps
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           ref: main
@@ -85,7 +85,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: defense-build-${{ github.run_id }}-${{ github.run_attempt }}
+          name: defense-build-${{ github.job }}-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/defense/build.log
           if-no-files-found: ignore
           retention-days: 7
@@ -110,10 +110,15 @@ jobs:
       contents: write
     runs-on: ubuntu-latest
     timeout-minutes: 8
-    steps:
+    env:
+      CHECKED_BASE: ${{ needs.verify.outputs.base }}
+      PUBLISH_ROUND: '1'
+    outputs: &publish_outputs
+      rebuild: ${{ steps.push.outputs.rebuild }}
+    steps: &publish_steps
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
-          ref: ${{ needs.verify.outputs.base }}
+          ref: ${{ env.CHECKED_BASE }}
       - uses: ./.github/actions/workflow-status
         continue-on-error: true
         with:
@@ -128,9 +133,9 @@ jobs:
         with:
           phase: delivering
       - name: 仅推送经验证的安全建设文稿
+        id: push
         env:
           DEFENSE_DIGEST: ${{ needs.run.outputs.defense_digest }}
-          CHECKED_BASE: ${{ needs.verify.outputs.base }}
         run: python3 scripts/defense_publication.py publish
       - uses: ./.github/actions/workflow-status
         if: always()
@@ -145,3 +150,44 @@ jobs:
           name: workflow-status-${{ github.run_id }}-${{ github.job }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/workflow-status/${{ github.run_id }}-${{ github.run_attempt }}/${{ github.job }}-defense-publish.json
           retention-days: 30
+
+  verify_2:
+    needs: [run, publish]
+    if: inputs.preview != true && needs.publish.outputs.rebuild == 'true' && vars.AUTOMATION_SECURITY_ARCHITECTURE_DEFENSE == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs: *verify_outputs
+    steps: *verify_steps
+
+  publish_2:
+    needs: [run, verify_2]
+    if: inputs.preview != true && needs.verify_2.outputs.base != '' && github.ref == 'refs/heads/main' && vars.AUTOMATION_SECURITY_ARCHITECTURE_DEFENSE == 'true'
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      CHECKED_BASE: ${{ needs.verify_2.outputs.base }}
+      PUBLISH_ROUND: '2'
+    outputs: *publish_outputs
+    steps: *publish_steps
+
+  verify_3:
+    needs: [run, publish_2]
+    if: inputs.preview != true && needs.publish_2.outputs.rebuild == 'true' && vars.AUTOMATION_SECURITY_ARCHITECTURE_DEFENSE == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs: *verify_outputs
+    steps: *verify_steps
+
+  publish_3:
+    needs: [run, verify_3]
+    if: inputs.preview != true && needs.verify_3.outputs.base != '' && github.ref == 'refs/heads/main' && vars.AUTOMATION_SECURITY_ARCHITECTURE_DEFENSE == 'true'
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      CHECKED_BASE: ${{ needs.verify_3.outputs.base }}
+      PUBLISH_ROUND: '3'
+    steps: *publish_steps

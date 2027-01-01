@@ -230,18 +230,97 @@ class DefensePublicationTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, '摘要不符'):
             defense.stage(self.root, self.package)
 
-    def test_no_branch_update_if_remote_changes_after_build(self):
+    def concurrent_remote(self):
         self.prepare()
         remote = self.folder / 'remote.git'
         self.git('clone', '-q', '--bare', '.', str(remote))
-        self.git('remote', 'add', 'origin', str(remote))
         other = self.folder / 'other'
         self.git('clone', '-q', str(remote), str(other))
-        defense.git(other, '-c', 'user.name=Test', '-c', 'user.email=test@example.org', 'commit', '-qm', 'another', '--allow-empty')
+        return remote, other
+
+    def advance_main(self, other, name, content):
+        (other / name).write_text(content)
+        defense.git(other, 'add', name)
+        defense.git(other, '-c', 'user.name=Test', '-c', 'user.email=test@example.org',
+                    'commit', '-qm', 'another')
         defense.git(other, 'push', '-q', 'origin', 'main')
-        os.environ['CHECKED_BASE'] = self.base
+
+    def test_two_races_rebuild_identical_draft_then_publish_on_latest_main(self):
+        remote, other = self.concurrent_remote()
+        sealed = (self.package / 'draft.json').read_bytes()
+        with patch.object(defense.delivery, 'build') as build:
+            for attempt in (1, 2, 3):
+                verify = self.folder / f'verify-{attempt}'
+                writer = self.folder / f'writer-{attempt}'
+                for checkout in (verify, writer):
+                    self.git('clone', '-q', '--depth=1', remote.as_uri(), str(checkout))
+                self.outputs.write_text('')
+                defense.run('verify', verify, self.package)
+                self.assertEqual(build.call_count, attempt)
+                base = defense.git(other, 'rev-parse', 'HEAD')
+                self.assertEqual(self.outputs.read_text(), f'base={base}\n')
+                os.environ.update(CHECKED_BASE=base, PUBLISH_ROUND=str(attempt))
+                if attempt < 3:
+                    self.advance_main(other, 'unrelated.md', str(attempt))
+                defense.run('publish', writer, self.package)
+                self.assertEqual((self.package / 'draft.json').read_bytes(), sealed)
+                self.assertEqual('rebuild=true' in self.outputs.read_text(), attempt < 3)
+                if attempt < 3:
+                    self.assertEqual(defense.git(remote, 'rev-parse', 'main'), defense.git(other, 'rev-parse', 'HEAD'))
+                    self.assertNotIn('已推送', self.summary.read_text())
+        self.assertEqual(defense.git(remote, 'show', 'main:unrelated.md'), '2')
+        self.assertEqual(defense.git(remote, 'show', 'main:' + self.article),
+                         self.result['files'][0]['content'].strip())
+        self.assertEqual(defense.git(remote, 'rev-parse', 'main^'), base)
+
+    def test_target_edit_during_build_never_retries(self):
+        remote, other = self.concurrent_remote()
+        self.git('remote', 'add', 'origin', str(remote))
+        self.advance_main(other, self.article, self.old + '人工更正。')
+        os.environ.update(CHECKED_BASE=self.base, PUBLISH_ROUND='1')
+        with self.assertRaisesRegex(ValueError, '重新审稿'):
+            defense.run('publish', self.root, self.package)
+        self.assertNotIn('rebuild=true', self.outputs.read_text())
+        self.assertEqual(defense.git(remote, 'rev-parse', 'main'), defense.git(other, 'rev-parse', 'HEAD'))
+
+    def test_remote_policy_rejection_never_retries(self):
+        remote, _ = self.concurrent_remote()
+        self.git('remote', 'add', 'origin', str(remote))
+        hook = remote / 'hooks/pre-receive'
+        hook.write_text('#!/bin/sh\nexit 1\n')
+        hook.chmod(0o755)
+        os.environ.update(CHECKED_BASE=self.base, PUBLISH_ROUND='1')
         with self.assertRaises(subprocess.CalledProcessError):
             defense.run('publish', self.root, self.package)
+        self.assertNotIn('rebuild=true', self.outputs.read_text())
+
+    def test_retry_jobs_use_only_their_own_verified_base(self):
+        jobs = yaml.safe_load((defense.ROOT / '.github/workflows/security-architecture-defense.yml').read_text())['jobs']
+        self.assertEqual(set(jobs), {'run', 'verify', 'publish', 'verify_2', 'publish_2', 'verify_3', 'publish_3'})
+        for attempt, suffix in enumerate(('', '_2', '_3'), 1):
+            verify = jobs['verify' + suffix]
+            publish = jobs['publish' + suffix]
+            if attempt > 1:
+                previous = 'publish' if attempt == 2 else 'publish_2'
+                self.assertEqual(verify['needs'], ['run', previous])
+                self.assertIn(f"needs.{previous}.outputs.rebuild == 'true'", verify['if'])
+            self.assertNotIn('permissions', verify)
+            self.assertEqual(verify['steps'], jobs['verify']['steps'])
+            self.assertEqual(publish['steps'], jobs['publish']['steps'])
+            self.assertEqual(publish['permissions'], {'contents': 'write'})
+            self.assertEqual(publish['needs'], ['run', 'verify' + suffix])
+            self.assertEqual(publish['env']['PUBLISH_ROUND'], str(attempt))
+            self.assertEqual(publish['env']['CHECKED_BASE'], '${{ needs.verify' + suffix + '.outputs.base }}')
+            self.assertEqual('rebuild' in publish.get('outputs', {}), attempt < 3)
+
+    def test_third_race_stops_without_overwriting_main(self):
+        remote, other = self.concurrent_remote()
+        self.git('remote', 'add', 'origin', str(remote))
+        self.advance_main(other, 'unrelated.md', 'final')
+        os.environ.update(CHECKED_BASE=self.base, PUBLISH_ROUND='3')
+        with self.assertRaises(subprocess.CalledProcessError):
+            defense.run('publish', self.root, self.package)
+        self.assertNotIn('rebuild=true', self.outputs.read_text())
         self.assertEqual(self.git('--git-dir', str(remote), 'rev-parse', 'main'), defense.git(other, 'rev-parse', 'HEAD'))
 
     def test_reject_unsafe_paths_partial_guides_and_metadata_changes(self):

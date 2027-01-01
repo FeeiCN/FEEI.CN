@@ -236,6 +236,32 @@ def verify_entry(root, draft):
         raise ValueError('构建结果缺少新文章或导读正文链接')
 
 
+def push_reviewed(root, base, draft):
+    attempt = int(os.environ.get('PUBLISH_ROUND', '3'))
+    if attempt not in (1, 2, 3):
+        raise ValueError('无效的发布轮次')
+    result = subprocess.run(['git', 'push', '--porcelain', 'origin', 'HEAD:refs/heads/main'],
+                            cwd=root, text=True, stdout=subprocess.PIPE, env={**os.environ, 'LC_ALL': 'C'})
+    if not result.returncode:
+        return True
+    rejected = re.search(r'^!\tHEAD:refs/heads/main\t\[rejected\] \((?:fetch first|non-fast-forward)\)$',
+                         result.stdout, re.M)
+    if not rejected or attempt == 3:
+        result.check_returncode()
+    git(root, 'fetch', '--no-tags', '--no-recurse-submodules', 'origin', 'refs/heads/main')
+    latest = git(root, 'rev-parse', 'FETCH_HEAD')
+    if latest == base or git(root, 'merge-base', base, latest) != base:
+        raise ValueError('未确认 main 正常前进，停止发布')
+    if core.git_baselines(latest, draft['baseline'], root) != draft['baseline']:
+        raise ValueError('目标文件已变化，需要在新基线上重新审稿')
+    with open(os.environ['GITHUB_OUTPUT'], 'a') as stream:
+        stream.write('rebuild=true\n')
+    with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as stream:
+        stream.write(f'第 {attempt} 轮推送未写入。main 从 {base[:9]} 前进至 {latest[:9]}，'
+                     f'目标文件未变，第 {attempt + 1} 轮将从最新 main 重新构建同一份审定稿。\n')
+    return False
+
+
 def run(mode, root, directory):
     base = git(root, 'rev-parse', 'HEAD')
     if mode == 'publish' and os.environ['CHECKED_BASE'] != base:
@@ -254,8 +280,8 @@ def run(mode, root, directory):
     git(root, '-c', 'user.name=github-actions[bot]',
         '-c', 'user.email=41898282+github-actions[bot]@users.noreply.github.com',
         'commit', '-m', '更新网络安全专题与防御实践', '-m', 'Security-Run: ' + os.environ['GITHUB_RUN_ID'])
-    # Never rebase after verification. A concurrent main update requires a new build.
-    git(root, 'push', 'origin', 'HEAD:refs/heads/main')
+    if not push_reviewed(root, base, draft):
+        return
     commit = git(root, 'rev-parse', 'HEAD')
     with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as stream:
         stream.write(f"已推送 [`{commit[:9]}`](https://github.com/{os.environ['GITHUB_REPOSITORY']}/commit/{commit})，待网站检查与部署。\n")

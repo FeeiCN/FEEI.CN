@@ -131,6 +131,7 @@ jobs:
         if: steps.scope.outputs.light != 'true'
         run: node --test scripts/test_deploy_change_detection.mjs scripts/test_build_dependencies.mjs scripts/test_incremental_ssg.mjs
       - name: 更新阶段：验证结果
+        if: steps.scope.outputs.light != 'true'
         uses: ./.github/actions/workflow-status
         continue-on-error: true
         with:

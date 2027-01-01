@@ -22,7 +22,7 @@ class PersonalResearchTests(unittest.TestCase):
             'sources': ['https://investor.tsmc.com/english/quarterly-results/2026/q2',
                         'https://investor.tsmc.com/english/quarterly-results/2026/q3'],
         }
-        self.candidate = {'status': 'completed', 'items': [self.item], 'checked_sources': []}
+        self.candidate = {'status': 'completed', 'blocker': 'none', 'items': [self.item], 'checked_sources': []}
         self.checks = dict.fromkeys(research.CHECKS['required'], True)
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
@@ -60,6 +60,7 @@ class PersonalResearchTests(unittest.TestCase):
         executor = Mock(side_effect=[self.candidate, self.checks])
         runner.execute(research.TASK, self.out, executor)
         self.assertEqual([c.args[0] for c in executor.call_args_list], ['research', 'review-public'])
+        self.assertIn('原始季报样例', executor.call_args_list[0].args[1])
         with patch.object(tasks, 'gh', return_value='https://github.com/owner/project/issues/8') as gh:
             tasks.deliver(self.task, self.out)
             args = gh.call_args.args
@@ -72,6 +73,9 @@ class PersonalResearchTests(unittest.TestCase):
         self.assertNotIn('reviewed_sha256', body)
         self.prepare([{'html_url': 'https://github.com/owner/project/issues/8',
                        'title': self.item['title'], 'updated_at': '2027-01-01', 'body': body}])
+        rerun = Mock(side_effect=[self.candidate, self.checks])
+        runner.execute(research.TASK, self.out, rerun)
+        self.assertNotIn('原始季报样例', rerun.call_args_list[0].args[1])
         with patch.object(tasks, 'gh') as gh:
             tasks.deliver(self.task, self.out)
             gh.assert_not_called()
@@ -150,15 +154,17 @@ class PersonalResearchTests(unittest.TestCase):
         call.assert_not_called()
         self.prepare()
         with patch.object(tasks, 'gh') as gh:
-            with self.assertRaises(ValueError):
+            with self.assertRaisesRegex(research.Rejected, 'blocked_sources'):
                 runner.execute(research.TASK, self.out,
-                               Mock(return_value={'status': 'blocked', 'items': [], 'checked_sources': []}))
+                               Mock(return_value={'status': 'blocked', 'blocker': 'sources',
+                                                  'items': [], 'checked_sources': []}))
             gh.assert_not_called()
         self.assertFalse((self.out / 'report.md').exists())
 
     def test_no_update_is_silent(self):
         self.prepare()
-        call = Mock(return_value={'status': 'no_update', 'items': [], 'checked_sources': self.item['sources']})
+        call = Mock(return_value={'status': 'no_update', 'blocker': 'none',
+                                  'items': [], 'checked_sources': self.item['sources']})
         runner.execute(research.TASK, self.out, call)
         self.assertEqual(call.call_count, 1)
         with patch.object(tasks, 'gh') as gh:

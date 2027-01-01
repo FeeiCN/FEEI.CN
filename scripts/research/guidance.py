@@ -51,6 +51,19 @@ def display(value):
     return value.quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
 
 
+def replay():
+    windows = []
+    for rows in (BASELINE, BASELINE[:12], BASELINE[12:]):
+        metrics = {}
+        for column, name in enumerate(METRICS, 1):
+            mid, high, err_mid, err_high = compare(rows, column)
+            metrics[name] = {'高于中点': mid, '高于上限': high,
+                             '中点平均误差': str(display(err_mid)), '上限平均误差': str(display(err_high))}
+        windows.append({'起始季': rows[0][0], '结束季': rows[-1][0], '季度数': len(rows), '结果': metrics})
+    return {'口径': '美元营收用绝对误差除以实际值后取均值，单位为百分比。利润率用绝对误差的均值，单位为百分点。相等不计为超过。',
+            '分段': windows, '原始季报样例': [SOURCE + BASELINE[i][0] for i in (0, 11, 12, 23)]}
+
+
 if __name__ == '__main__':
     for rows in (BASELINE, BASELINE[:12], BASELINE[12:]):
         print(rows[0][0], '至', rows[-1][0], '共', len(rows), '季')

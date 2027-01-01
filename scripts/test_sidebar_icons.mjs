@@ -72,6 +72,22 @@ test('linked category indexes appear once and preserve the remaining article ord
   }
 });
 
+test('linked categories preserve a distinct article label for mobile navigation', () => {
+  const input = [{
+    type: 'category', label: '网站幕后', link: {type: 'doc', id: 'site'},
+    items: [{type: 'doc', id: 'tools'}],
+  }];
+  for (const [title, sidebar_label, expected] of [
+    ['关于FEEI.CN', undefined, '关于FEEI.CN'],
+    ['关于FEEI.CN', '网站介绍', '网站介绍'],
+    ['网站幕后', undefined, undefined],
+  ]) {
+    const [category] = attachDocFrontMatterToSidebar(input, [{id: 'site', title, frontMatter: {sidebar_label}}]);
+    assert.equal(category.label, '网站幕后');
+    assert.equal(category.customProps.articleLabel, expected);
+  }
+});
+
 test('defense navigation groups actual articles once and retains uncategorized additions', () => {
   const directory = path.join(siteDir, 'docs/01-网络安全/01-网络空间安全/03-安全体系/03-风险防御对抗');
   const docs = readdirSync(directory, {recursive: true}).filter(file => file.endsWith('.md')).map(file => {

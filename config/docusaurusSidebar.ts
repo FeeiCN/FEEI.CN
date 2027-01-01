@@ -284,6 +284,11 @@ export function attachDocFrontMatterToSidebar<
 
       if (item.link?.type === 'doc' && item.link.id) {
         nextItem.customProps = applyDocFields(item, item.link.id);
+        const doc = docsById.get(item.link.id);
+        const articleLabel = doc?.frontMatter?.sidebar_label ?? doc?.title;
+        if (typeof articleLabel === 'string' && articleLabel !== item.label) {
+          nextItem.customProps.articleLabel = articleLabel;
+        }
         children = children.filter((child) => child.type !== 'doc' || child.id !== item.link?.id);
       }
 

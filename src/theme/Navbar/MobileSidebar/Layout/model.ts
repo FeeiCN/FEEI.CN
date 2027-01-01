@@ -12,7 +12,7 @@ export type Item = {
   date?: string;
   incident?: boolean;
   current?: boolean;
-  overview?: boolean;
+  recentLabel?: string;
 };
 
 export type Entry = {
@@ -34,12 +34,13 @@ export async function loadVersion() {
   return version;
 }
 
-function section(label: string, items: PropSidebarItem[], href?: string): Item {
+function section(label: string, items: PropSidebarItem[], href?: string, articleLabel = label): Item {
   const children: Item[] = [];
   for (const item of items) {
     if (item.type === 'html' || (item.type === 'link' && (item.unlisted || item.href === href))) continue;
     const child: Item = item.type === 'category'
-      ? section(item.label, item.items, item.linkUnlisted ? undefined : item.href)
+      ? section(item.label, item.items, item.linkUnlisted ? undefined : item.href,
+          item.customProps?.articleLabel as string | undefined)
       : {label: item.label, href: item.href};
     if (!child.href && !child.children) continue;
     child.date = child.href?.match(/^\/(\d{4}-\d{2}-\d{2})\/?$/)?.[1];
@@ -57,9 +58,11 @@ function section(label: string, items: PropSidebarItem[], href?: string): Item {
     children.sort((a, b) => month(b).localeCompare(month(a)));
   }
   if (href) {
-    const title = /^\d{4}$/.test(label) ? '年度总结' : label.endsWith('月') ? '月度总结' : '概览';
-    children.unshift({label: title, href, icon: 'book-open', overview: true});
+    const summary = /^\d{4}$/.test(label) ? '年度总结' : label.endsWith('月') ? '月度总结' : undefined;
+    children.unshift({label: summary ?? articleLabel, href, icon: 'book-open', recentLabel: summary && label + summary});
   }
+  const sameNameArticle = children.find(child => child.href && child.label === label);
+  if (sameNameArticle) sameNameArticle.badge ??= '文章';
   return {label, children, count: countArticles(items)};
 }
 
@@ -109,15 +112,14 @@ export function menu(version: PropVersionMetadata, entries: Entry[], pathname: s
 export function shortcuts(root: Item, recent: string[]) {
   const articles = new Map<string, Item>();
   let latest = '';
-  function visit(item: Item, parent?: Item) {
+  function visit(item: Item) {
     if (item.date && item.date > latest) latest = item.date;
     const key = item.href?.replace(/\/$/, '');
     if (key && recent.includes(key)) {
-      const label = item.date ? `${item.date} · ${item.label}`
-        : parent && item.overview ? parent.label + (item.label === '概览' ? '' : item.label) : item.label;
+      const label = item.date ? `${item.date} · ${item.label}` : item.recentLabel ?? item.label;
       articles.set(key, {label, href: item.href});
     }
-    item.children?.forEach(child => visit(child, item));
+    item.children?.forEach(visit);
   }
   visit(root);
   return {

@@ -12,7 +12,6 @@ export type Item = {
   date?: string;
   incident?: boolean;
   current?: boolean;
-  recentLabel?: string;
 };
 
 export type Entry = {
@@ -57,10 +56,7 @@ function section(label: string, items: PropSidebarItem[], href?: string, article
     const month = (item: Item) => item.children?.find(child => child.date)?.date ?? '';
     children.sort((a, b) => month(b).localeCompare(month(a)));
   }
-  if (href) {
-    const summary = /^\d{4}$/.test(label) ? '年度总结' : label.endsWith('月') ? '月度总结' : undefined;
-    children.unshift({label: summary ?? articleLabel, href, icon: 'book-open', recentLabel: summary && label + summary});
-  }
+  if (href) children.unshift({label: articleLabel, href, icon: 'book-open'});
   return {label, children, count: countArticles(items)};
 }
 
@@ -114,7 +110,8 @@ export function shortcuts(root: Item, recent: string[]) {
     if (item.date && item.date > latest) latest = item.date;
     const key = item.href?.replace(/\/$/, '');
     if (key && recent.includes(key)) {
-      const label = item.date ? `${item.date} · ${item.label}` : item.recentLabel ?? item.label;
+      const year = key.match(/^\/annual-review\/(\d{4})\/\d{2}$/)?.[1];
+      const label = item.date ? `${item.date} · ${item.label}` : year ? `${year}年${item.label}` : item.label;
       articles.set(key, {label, href: item.href});
     }
     item.children?.forEach(visit);

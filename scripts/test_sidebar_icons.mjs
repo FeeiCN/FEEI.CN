@@ -9,6 +9,7 @@ const siteDir = path.resolve(import.meta.dirname, '..');
 const {getDocIcon, hideRepeatedSidebarIcons} = jiti(path.join(siteDir, 'src/utils/docIcons.ts'));
 const {attachDocFrontMatterToSidebar} = jiti(path.join(siteDir, 'config/docusaurusSidebar.ts'));
 const {sidebarLabel} = jiti(path.join(siteDir, 'src/utils/sidebarLabel.ts'));
+const {countArticles} = jiti(path.join(siteDir, 'src/utils/countArticles.ts'));
 
 test('navigation labels preserve ordinary titles and separate only leading standard identifiers', () => {
   for (const title of ['软件工程', '如何阅读 GB/T 20984-2022', '2026 年度总结', '个人信息保护法']) {
@@ -33,6 +34,26 @@ test('historical records resolve missing icons and legacy emoji consistently', (
     assert.equal(getDocIcon({slug}), 'history-circle-icon');
   }
   assert.equal(getDocIcon({slug: '/2026-10-09', icon: '🚗'}), 'history-circle-icon');
+});
+
+test('articles sharing their category name keep their label without an extra badge', () => {
+  for (const label of ['成为专家', '人工智能安全']) {
+    const [category] = attachDocFrontMatterToSidebar([{
+      type: 'category', label, items: [{type: 'doc', id: 'intro', label}],
+    }], [{id: 'intro', title: label}]);
+    assert.equal(category.items[0].label, label);
+    assert.equal(category.items[0].customProps.sidebar_badge, undefined);
+  }
+});
+
+test('article counts use document identity and visibility instead of display names', () => {
+  const article = (docId, label) => ({type: 'link', docId, href: `/${docId}`, label});
+  assert.equal(countArticles([{
+    type: 'category', label: '专题', href: '/intro', items: [
+      article('intro', '专题'), article('one', '总览'), article('two', '人工智能安全体系'),
+      article('one', '另一个入口'), {...article('hidden', '未列出'), unlisted: true},
+    ],
+  }]), 2);
 });
 
 test('categories without links inherit the matching index document icon', () => {

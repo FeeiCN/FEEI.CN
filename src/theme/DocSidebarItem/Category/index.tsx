@@ -183,11 +183,7 @@ function DocSidebarItemCategoryCollapsible({
   const isCurrentPage = isSamePath(href, activePath) &&
     !items.some((child) => isActiveSidebarItem(child, activePath));
   const visibleItems = useVisibleSidebarItems(items, activePath);
-  const labeledItems = useMemo(() => hideRepeatedSidebarIcons(visibleItems).map((child) => (
-    child.type === 'link' && child.label === '总览'
-      ? {...child, label: `${label}概览`}
-      : child
-  )), [visibleItems, label]);
+  const sidebarItems = useMemo(() => hideRepeatedSidebarIcons(visibleItems), [visibleItems]);
   const icon = level === 1 && typeof customProps?.icon === 'string' ? customProps.icon : undefined;
   const iconAnimation = useControlledIconAnimation(Boolean(icon));
 
@@ -293,7 +289,7 @@ function DocSidebarItemCategoryCollapsible({
 
       <Collapsible lazy as="ul" className="menu__list" collapsed={collapsed}>
         <DocSidebarItems
-          items={labeledItems}
+          items={sidebarItems}
           tabIndex={collapsed ? -1 : 0}
           onItemClick={onItemClick}
           activePath={activePath}

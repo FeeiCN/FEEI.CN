@@ -342,6 +342,33 @@ quarters 只返回同时满足以下两个条件的季度编号，沿用原格�
             'reviews': [{'cycle': '月', 'finding': '首个原型通过历史区间边界复算。后续需另查使用者是否会重复核对。'}]}
 
 
+def challenge_range_trial(executor, evidence):
+    from research.guidance import METRICS
+    rows = {r['季度']: r for r in evidence['逐季出处']}
+    schema = record({'boundary': choice([*rows, 'unknown']), 'outside': choice([*rows, 'unknown']),
+                     **fields('counterexample', 'alternative')})
+    prompt = """仅对下方脱敏季报快照做离线反证。不要访问网页或声称实时核验。每季只使用营收三元组，
+按实际值、原区间下限、上限排列。质疑“用上限预测更准就代表营收超过指引”。
+boundary 给出一个实际值恰好等于上限的季度编号，outside 给出一个实际值严格高于上限的季度编号。
+如找不到就选 unknown。用这两个季度比较两种判断，counterexample 给出反例，alternative 给出
+另一种解释或抽样偏差。各用不含 Markdown 或网址的单行中文。程序会按你选的季度绑定原始来源。
+"""
+    response = executor('challenge-range', prompt + json.dumps(
+        {q: r[METRICS[0]] for q, r in rows.items()}, ensure_ascii=False), schema)
+    validate_shape(response, schema)
+    references = []
+    for key in ('boundary', 'outside'):
+        row = rows.get(response[key])
+        if not row:
+            raise Rejected('unverified_' + key)
+        actual, _, high = row[METRICS[0]]
+        if not (actual == high if key == 'boundary' else actual > high):
+            raise Rejected('incorrect_' + key)
+        references.append(row['来源'])
+    return {'items': [{'topic': 'guidance-range-check', 'counterexample': response['counterexample'],
+                       'alternative': response['alternative'], 'sources': references}]}
+
+
 def execute(prompt, context, executor):
     state = context['research']
     if context['history_errors'] or 'incomplete' in context.get('history_scope', ''):
@@ -390,7 +417,13 @@ def execute(prompt, context, executor):
         independent = {'questions': questions, 'extracts': extracts}
         if 'baseline' in packet:
             independent['historical_samples'] = packet['baseline']
-        objections = executor('challenge', CHALLENGE + json.dumps(independent, ensure_ascii=False), OBJECTIONS)
+        if offline_trial:
+            objections = challenge_range_trial(executor, packet['baseline'])
+            packet['scope'] = ('仅复算冻结样本。上次基线对比超过中点与超过上限的次数及分段平均误差。'
+                               '本次检验距离更近与超过区间的差别，独立程序和模型已核对样本数量及反例季度集合。'
+                               '核查五组筛选结果，不把反例集当成全样本。原始网页只作历史出处。')
+        else:
+            objections = executor('challenge', CHALLENGE + json.dumps(independent, ensure_ascii=False), OBJECTIONS)
         check_objections(candidate, objections)
         packet['objections'] = objections
         packet['extracts'] = extracts

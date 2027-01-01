@@ -367,16 +367,20 @@ class PersonalResearchTests(unittest.TestCase):
             research.execute('prepare', context, Mock(return_value=dict(audit, closer=16)))
         with self.assertRaisesRegex(research.Rejected, 'disagreement_quarters'):
             research.execute('prepare', context, Mock(return_value=dict(audit, quarters=audit['quarters'][:-1])))
-        objections = copy.deepcopy(self.objections)
-        objections['items'][0]['topic'] = 'guidance-range-check'
+        objections = dict(boundary='2026/q2', outside='2026/q3', counterexample='等于上限仍在区间内。',
+                          alternative='只检查反例会引入选择偏差。')
+        for bad in [dict(boundary='unknown'), dict(boundary='2020/q4'), dict(outside='2026/q2')]:
+            with self.assertRaises(research.Rejected):
+                research.execute('prepare', context, Mock(side_effect=[audit, self.checks, dict(objections, **bad)]))
         call = Mock(side_effect=[audit, self.checks, objections, self.verdict])
         with patch.object(sources, 'extract') as network:
             envelope = research.execute('prepare', context, call)
             network.assert_not_called()
         self.assertEqual([c.args[0] for c in call.call_args_list],
-                         ['verify-range', 'review-public', 'challenge', 'adjudicate'])
+                         ['verify-range', 'review-public', 'challenge-range', 'adjudicate'])
         result = research.public_result(envelope, '2027-01-01T00:30:00+00:00', state)
         body = result['report_markdown']
+        self.assertIn('2026/q3', call.call_args.args[1])
         self.assertIn('5季仍在区间内', body)
         self.assertIn('5 组，对照均值 0.3，实验均值 0.02', body)
         self.assertEqual(len(result['sources']), 5)

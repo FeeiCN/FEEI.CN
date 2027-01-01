@@ -4,6 +4,8 @@ import {Menu, Portal} from '@chakra-ui/react';
 import {useDoc} from '@docusaurus/plugin-content-docs/client';
 import useDocusaurusContext from '@docusaurus/useDocusaurusContext';
 import {getItsHoverIcon} from '@site/src/components/ItsHoverIcon';
+import {articleTools} from '@site/src/utils/articleTools';
+import type {Tool} from '../ArticleTools';
 import styles from './styles.module.css';
 
 type CopyState = 'idle' | 'copying' | 'copied' | 'error';
@@ -16,6 +18,11 @@ const IconGitHub  = getItsHoverIcon('github-icon');
 const IconBug     = getItsHoverIcon('bug-icon');
 const IconClaude  = getItsHoverIcon('brand-anthropic-icon');
 const IconOpenAI  = getItsHoverIcon('brand-openai-icon');
+
+const IconMap = getItsHoverIcon('tree-icon');
+const IconHistory = getItsHoverIcon('history-circle-icon');
+const IconDownload = getItsHoverIcon('download-icon');
+const historyPaths: string[] = require('@generated/home-records-plugin/default/historyPaths.json');
 
 const dateFormatter = new Intl.DateTimeFormat('zh-CN', {
   year: 'numeric',
@@ -76,8 +83,14 @@ function issueUrl(title: string, pageUrl: string, selectedText = ''): string {
   return url.toString();
 }
 
-export default function DocActionsMenu({share = false, compact = false}: {share?: boolean; compact?: boolean}): ReactNode {
-  const {metadata} = useDoc();
+export default function DocActionsMenu({share = false, compact = false, onTool}: {share?: boolean; compact?: boolean; onTool: (tool: Tool) => void}): ReactNode {
+  const {metadata, toc, frontMatter} = useDoc();
+  const {slug, cover, featured} = articleTools(metadata, frontMatter);
+  const download = featured ? '/img/share/' + featured.id + '.png' : cover;
+  const tools = [
+    {name: 'map', label: '文章导图', icon: IconMap, show: toc.length >= 4 && !frontMatter.hide_table_of_contents},
+    {name: 'changes', label: '版本对比', icon: IconHistory, show: historyPaths.includes(slug)},
+  ] as const;
   const {siteConfig} = useDocusaurusContext();
   const [linkStatus, setLinkStatus] = useState('');
   const [open, setOpen] = useState(false);
@@ -177,6 +190,18 @@ export default function DocActionsMenu({share = false, compact = false}: {share?
       </div>
 
       <Portal disabled={compact}><Menu.Positioner><Menu.Content className={styles.menu}>
+          {tools.map(({name, label, icon: Icon, show}) => show && (
+            <Menu.Item key={name} value={name} className={styles.item} onSelect={() => requestAnimationFrame(() => onTool(name))}>
+              {Icon && <span className={styles.itemIconWrap}><Icon size={ICON_SIZE} disableHover /></span>}
+              <span className={styles.itemTitle}>{label}</span>
+            </Menu.Item>
+          ))}
+          {download && <Menu.Item value="download" asChild>
+            <a className={styles.item} href={download} download={metadata.title + '.png'}>
+              {IconDownload && <span className={styles.itemIconWrap}><IconDownload size={ICON_SIZE} disableHover /></span>}
+              <span className={styles.itemTitle}>下载分享图</span>
+            </a>
+          </Menu.Item>}
           {metadata.editUrl && (
             <Menu.Item value="edit" asChild><a
               className={styles.item}

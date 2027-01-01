@@ -1,3 +1,6 @@
+import {articleHistory} from './articleHistory';
+import {articleTools} from '../src/utils/articleTools';
+import {pinyin} from 'pinyin-pro';
 import {addTrailingSlash} from '@docusaurus/utils-common';
 import {securityChapters} from '../config/securityChapters';
 import {collectReferencePages} from './rehypeComplianceReferences';
@@ -34,6 +37,7 @@ function escapeXml(value: string): string {
 
 export default function homeRecordsPlugin(context: LoadContext): Plugin {
   let feedXml = '';
+  const histories = new Map<string, string>();
   return {
     name: 'home-records-plugin',
     async allContentLoaded({allContent, actions}) {
@@ -41,6 +45,18 @@ export default function homeRecordsPlugin(context: LoadContext): Plugin {
       const docMetadata = allContent['doc-mtime-plugin']?.default as DocMetadataMap | undefined;
       const docs = (content?.loadedVersions.find((version) => version.isLast)?.docs ?? [])
         .filter((doc) => !doc.unlisted && !doc.draft);
+      histories.clear();
+      for (const doc of docs) {
+        const {history, slug} = articleTools(doc, doc.frontMatter);
+        if (!history) continue;
+        try {
+          const result = articleHistory(context.siteDir, doc.source);
+          if (result) histories.set(slug, JSON.stringify(result));
+        } catch {
+          // Source archives and shallow checkouts can lack Git history.
+        }
+      }
+      await actions.createData('historyPaths.json', [...histories.keys()]);
       const dailyRecords: HomeRecord[] = docs
         .filter((doc) => /^\/\d{4}-\d{2}-\d{2}\/?$/.test(doc.slug)
           && doc.source.startsWith('@site/docs/05-吴飞飞/02-年度总结/'))
@@ -70,7 +86,11 @@ export default function homeRecordsPlugin(context: LoadContext): Plugin {
         actions.createData('revisions.json', revisions),
         actions.createData('titles.json', docs.map(doc => {
           const topic = topics.has(doc.slug.replace(/\/$/, '')) || doc.frontMatter.sidebar_label?.endsWith('专题导读');
-          return {t: doc.title, u: doc.permalink, kind: isSiteRule(doc) ? '站点规则' : topic ? '专题' : undefined};
+          const syllables = pinyin(doc.title, {toneType: 'none', type: 'array', nonZh: 'consecutive'})
+            .map(part => part.toLowerCase().replace(/[^a-z0-9]/g, '')).filter(Boolean);
+          const py = syllables.join('');
+          const initials = syllables.map(word => word[0]).join('');
+          return {t: doc.title, u: doc.permalink, py, initials, kind: isSiteRule(doc) ? '站点规则' : topic ? '专题' : undefined};
         })),
         actions.createData('diary.json', {dailyRecords, annualLinks}),
       ]);
@@ -103,6 +123,9 @@ export default function homeRecordsPlugin(context: LoadContext): Plugin {
           apply(compiler: Compiler) {
             compiler.hooks.thisCompilation.tap('home-records-feed', (compilation) => {
               compilation.hooks.processAssets.tap({name: 'home-records-feed', stage: compiler.webpack.Compilation.PROCESS_ASSETS_STAGE_ADDITIONAL}, () => {
+                for (const [slug, data] of histories) {
+                  compilation.emitAsset('article-history' + slug + '.json', new compiler.webpack.sources.RawSource(data));
+                }
                 compilation.emitAsset('rss.xml', new compiler.webpack.sources.RawSource(feedXml));
               });
             });

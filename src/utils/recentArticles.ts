@@ -9,11 +9,25 @@ export function recentArticles(): string[] {
   }
 }
 
+const timesKey = 'feei:recent-articles:times';
+
+export function lastVisit(path: string): number | undefined {
+  try {
+    const value = JSON.parse(localStorage.getItem(timesKey) ?? '{}')[path];
+    return typeof value === 'number' ? value : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export function rememberArticle(permalink: string) {
   const path = permalink.replace(/\/$/, '');
   try {
-    const paths = [path, ...recentArticles().filter(value => value !== path)];
-    localStorage.setItem(key, JSON.stringify(paths.slice(0, 5)));
+    const paths = [path, ...recentArticles().filter(value => value !== path)].slice(0, 5);
+    localStorage.setItem(key, JSON.stringify(paths));
+    localStorage.setItem(timesKey, JSON.stringify(Object.fromEntries(paths.map(p => [
+      p, p === path ? Math.floor(Date.now() / 1000) : lastVisit(p),
+    ]))));
   } catch {
     // Storage may be disabled.
   }
@@ -22,6 +36,7 @@ export function rememberArticle(permalink: string) {
 export function clearRecentArticles() {
   try {
     localStorage.removeItem(key);
+    localStorage.removeItem(timesKey);
   } catch {
     // Keep navigation usable without storage.
   }

@@ -1,7 +1,9 @@
+import {titleSuggestions} from '@site/src/utils/suggestTitles';
 import titles from '@generated/home-records-plugin/default/titles.json';
 import {pageKey, titleSearch} from '@site/src/utils/searchTitles';
 export {searchHeadings} from '@site/src/utils/loadSearchIndex.mjs';
 
+const suggest = titleSuggestions(titles);
 const articles = new Map(titles.map(doc => [pageKey(doc.u), doc]));
 
 export function matches(query, chapters) {
@@ -15,6 +17,9 @@ export function matches(query, chapters) {
     if (list.length >= 2 || !search.score(chapter)) continue;
     list.push({label: t, url: doc.u + h, chapter: true});
     groups.set(doc, list);
+  }
+  if (!groups.size) {
+    return suggest(query).map(doc => ({label: doc.t, url: doc.u, kind: doc.kind, group: '你可能在找'}));
   }
   return [...groups].flatMap(([doc, list]) => [
     {label: doc.t, url: doc.u, kind: doc.kind},

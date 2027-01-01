@@ -1,0 +1,168 @@
+import assert from 'node:assert/strict';
+import {existsSync} from 'node:fs';
+import {readFile} from 'node:fs/promises';
+import {createRequire} from 'node:module';
+import {dirname, join} from 'node:path';
+import {chromium, expect} from '@playwright/test';
+import {preview} from './reading_preview.mjs';
+
+const require = createRequire(import.meta.url);
+const vitals = await readFile(join(dirname(require.resolve('web-vitals')), 'web-vitals.iife.js'), 'utf8');
+const site = await preview(process.argv[2]);
+const errors = [];
+const rows = ['测试甲', '测试乙'].map((stockName, index) => ({
+  account: '示例', code: '0000' + index, stockName, tradeDate: '2026-01-02', listingDate: '2026-01-01',
+  delta: 1, deltaText: '1 天', qty: 100, issuePrice: 10, price: 11, amount: 1100,
+  pnl: index ? -20 : 100, pnlPct: index ? -2 : 10,
+}));
+
+async function checkAccessibility(page, selector) {
+  if (!await page.evaluate(() => Boolean(window.axe))) {
+    await page.addScriptTag({path: require.resolve('axe-core/axe.min.js')});
+  }
+  await page.locator(selector).first().evaluate(async element => {
+    const animations = [];
+    for (let el = element; el; el = el.parentElement) animations.push(...el.getAnimations());
+    await Promise.allSettled(animations.map(animation => animation.finished));
+  });
+  const violations = await page.evaluate(async selector => {
+    const {violations} = await window.axe.run(selector, {runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']});
+    return violations.map(({id, impact, nodes}) => [id, impact, nodes[0].target, nodes[0].failureSummary]);
+  }, selector);
+  for (const violation of violations) {
+    console.warn(selector, ...violation);
+    if (['critical', 'serious'].includes(violation[1])) errors.push(violation[0]);
+  }
+}
+
+async function check(browser, width, height, dark) {
+  const mobile = width < 768;
+  const page = await browser.newPage({
+    viewport: {width, height}, isMobile: mobile, hasTouch: mobile, reducedMotion: 'reduce',
+    colorScheme: dark ? 'dark' : 'light', permissions: ['clipboard-read', 'clipboard-write'],
+  });
+  page.setDefaultTimeout(10000);
+  page.on('pageerror', error => { console.error(error.message); errors.push(error.message); });
+  const button = name => page.getByRole('button', {name, exact: true});
+  const goto = path => page.goto(new URL(path, site.url).href, {waitUntil: 'domcontentloaded'});
+  await page.addInitScript({content: vitals + '\nwindow.webVitals = webVitals;\n(' + (() => {
+    window.readingMetrics = {};
+    for (const key of ['onCLS', 'onINP', 'onLCP']) {
+      window.webVitals[key](metric => { window.readingMetrics[metric.name] = metric.value; }, {reportAllChanges: true});
+    }
+  }).toString() + ')()'});
+  await page.route('**/data/**', route => {
+    if (new URL(route.request().url()).pathname === '/data/hk-ipo/data.json') {
+      return route.fulfill({json: {rows, trades: [], summary: {totalCount: 2, totalPnl: 80, currency: 'HKD'}}});
+    }
+    return route.abort();
+  });
+  if (!process.argv[2]) {
+    await page.route('https://feei.cn/img/responsive/*', route => {
+      const file = new URL(route.request().url()).pathname.split('/').pop();
+      return route.fulfill({path: 'build/img/responsive/' + file, contentType: 'image/webp'});
+    });
+  }
+  await goto('/security-design/');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', dark ? 'dark' : 'light');
+  await expect(page.locator('meta[property="og:image"]')).toHaveAttribute('content', /\/articles\/security-design.png$/);
+  const picture = page.locator('article img[srcset*="/img/responsive/"]').first();
+  await picture.scrollIntoViewIfNeeded();
+  await expect.poll(() => picture.evaluate(el => el.naturalWidth > 0 && el.currentSrc.includes('/img/responsive/'))).toBe(true);
+  await page.evaluate(() => window.scrollTo({top: 0, behavior: 'instant'}));
+  const menu = async () => {
+    if (mobile) await button('本页目录').click();
+    await button('更多操作').click();
+    const popup = page.getByRole('menu');
+    await expect(popup).toBeVisible();
+    await expect.poll(async () => {
+      const rect = await popup.boundingBox();
+      return rect && rect.y >= -1 && rect.y + rect.height <= height + 1;
+    }).toBe(true);
+  };
+  await menu();
+  await checkAccessibility(page, '[role="menu"]');
+  await page.getByRole('menuitem', {name: '文章导图'}).click();
+  const map = page.locator('[data-view="map"]');
+  const links = map.locator('svg a');
+  await expect(links.first()).toBeVisible();
+  const collapsed = await links.count();
+  await button('展开').click();
+  await expect.poll(() => links.count()).toBeGreaterThan(collapsed);
+  await button('收起').click();
+  await expect.poll(() => links.count()).toBeLessThanOrEqual(collapsed);
+  await button('适配').click();
+  await checkAccessibility(page, '[data-view="map"]');
+  await expect(links.first()).toHaveAccessibleName(/.+/);
+  const anchor = await links.first().getAttribute('href');
+  await links.first().click();
+  await expect(map).toHaveCount(0);
+  await expect.poll(() => new URL(page.url()).hash).toBe(anchor);
+  await menu();
+  if (await page.getByRole('menuitem', {name: '版本对比'}).count()) {
+    await page.getByRole('menuitem', {name: '版本对比'}).click();
+    await expect(page.getByRole('region', {name: '正文变更'})).toBeVisible();
+    await checkAccessibility(page, '[data-view="changes"]');
+    await page.keyboard.press('Escape');
+    await expect(button(mobile ? '本页目录' : '更多操作')).toBeFocused();
+    await menu();
+  }
+  const download = page.waitForEvent('download');
+  await page.getByRole('menuitem', {name: '下载分享图'}).click();
+  const file = await download;
+  assert.match(file.suggestedFilename(), /\.png$/);
+  assert.equal(await file.failure(), null);
+  await page.keyboard.press('Escape');
+  await button('搜索').click();
+  const search = page.getByRole('combobox', {name: '搜索文章和章节'});
+  for (const [query, result] of [['aqtx', '安全体系设计'], ['安全体系设记', '安全体系设计'], ['Cloudfare', 'Cloudflare']]) {
+    await search.fill(query);
+    await expect(page.getByRole('option').first()).toContainText(result);
+  }
+  await page.keyboard.press('Escape');
+  console.log(width, dark ? '深色' : '浅色', '本次交互 Web Vitals', await page.evaluate(() => window.readingMetrics));
+  await goto('/autossh/');
+  const block = page.locator('div.theme-code-block:has([data-highlight="shiki"])').first();
+  await expect(block).toBeVisible();
+  await block.hover();
+  await block.locator('button[aria-label*="复制"]').first().click();
+  const copied = await page.evaluate(() => navigator.clipboard.readText());
+  assert.equal(copied.trim(), (await block.locator('code').textContent()).trim());
+  if (mobile) {
+    const wrap = page.locator('.theme-code-block:has([data-highlight="shiki"]) button[aria-label*="换行"]').first();
+    await wrap.click();
+    await expect(page.locator('code[data-highlight="shiki"][style*="pre-wrap"]').first()).toBeVisible();
+  }
+  await goto('/hk-ipo-data/');
+  const table = page.getByRole('table', {name: '港股打新交易明细'});
+  await expect(table.locator('tbody tr')).toHaveCount(2);
+  if (mobile) await expect(table.locator('th')).toHaveCount(3);
+  await table.getByRole('button', {name: '盈亏', exact: true}).click();
+  await expect(table.locator('[aria-sort]')).toHaveCount(1);
+  const first = table.locator('tbody tr').first();
+  const initial = await first.textContent();
+  await table.getByRole('button', {name: '盈亏', exact: true}).click();
+  await expect(first).not.toHaveText(initial);
+  await page.getByRole('searchbox', {name: '筛选交易'}).fill('00001');
+  await expect(table.locator('tbody tr')).toHaveCount(1);
+  await table.getByRole('button', {name: '测试乙'}).click();
+  await expect(table.locator('dl')).toContainText('示例');
+  await button('显示列').click();
+  await page.getByRole('checkbox', {name: '代码'}).click();
+  await checkAccessibility(page, '[aria-label="港股打新交易明细"]');
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+  await page.close();
+}
+
+let browser;
+try {
+  browser = await chromium.launch({
+    channel: process.env.PLAYWRIGHT_BROWSER_CHANNEL || (existsSync(chromium.executablePath()) ? undefined : 'chrome'),
+  });
+  for (const size of [[1360, 850, false], [390, 844, true], [320, 568, false]]) await check(browser, ...size);
+  assert.deepEqual(errors, []);
+  console.log('桌面、手机和窄屏检查通过');
+} finally {
+  site.close();
+  await browser?.close();
+}

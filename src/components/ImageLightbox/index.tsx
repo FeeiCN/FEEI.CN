@@ -402,6 +402,11 @@ export default function ImageLightbox() {
       }
 
       function markError() {
+        if (image.srcset && image.dataset.original) {
+          image.removeAttribute('srcset');
+          image.src = image.dataset.original;
+          return;
+        }
         frame.classList.remove('markdownImageFrame--loading');
         frame.classList.add('markdownImageFrame--error');
         image.classList.remove('markdownImage--loading');

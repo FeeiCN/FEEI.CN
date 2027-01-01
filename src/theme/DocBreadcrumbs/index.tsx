@@ -7,6 +7,8 @@ import {useHomePageRoute} from '@docusaurus/theme-common/internal';
 import Link from '@docusaurus/Link';
 import HomeBreadcrumbItem from '@theme/DocBreadcrumbs/Items/Home';
 import DocBreadcrumbsStructuredData from '@theme/DocBreadcrumbs/StructuredData';
+import ArticleTools, {type Tool} from '@site/src/components/ArticleTools';
+import {lastVisit} from '@site/src/utils/recentArticles';
 import DocActionsMenu from '@site/src/components/DocActionsMenu';
 import DocTOCMenu from '@site/src/components/DocTOCMenu';
 import styles from './styles.module.css';
@@ -87,6 +89,9 @@ export default function DocBreadcrumbs(): ReactNode {
   const themeConfig = useThemeConfig();
   const homePageRoute = useHomePageRoute();
   const {frontMatter, metadata, toc} = useDoc();
+  const [tool, setTool] = useState<Tool | null>(null);
+  const slug = metadata.permalink.replace(/\/$/, '');
+  const previousVisit = React.useMemo(() => lastVisit(slug), [slug]);
   const [rail, setRail] = useState<Element | null>(null);
   useEffect(() => {
     const desktop = matchMedia('(min-width: 1280px)');
@@ -137,19 +142,20 @@ export default function DocBreadcrumbs(): ReactNode {
 
   return (
     <>
+      {tool && <ArticleTools tool={tool} slug={slug} previousVisit={previousVisit} onClose={() => setTool(null)} />}
       <DocBreadcrumbsStructuredData breadcrumbs={structuredBreadcrumbs as any} />
       {(hasTOC || (mobile && (path || showActions))) && (
         <span hidden data-doc-toc-anchor>
-          <DocTOCMenu key={metadata.permalink} hasTOC={hasTOC}
-            breadcrumbs={mobile && path} actions={mobile && showActions && <DocActionsMenu share compact />} />
+          <DocTOCMenu key={metadata.permalink + Boolean(tool)} hasTOC={hasTOC}
+            breadcrumbs={mobile && path} actions={mobile && showActions && <DocActionsMenu onTool={setTool} share compact />} />
         </span>
       )}
       {!mobile && (
         <div className={styles.breadcrumbsRow}>
           {path}
-          {showActions && (rail ? createPortal(<DocActionsMenu share />, rail) : (
+          {showActions && (rail ? createPortal(<DocActionsMenu onTool={setTool} share />, rail) : (
             <div className={styles.actions} aria-label="文章操作">
-              <DocActionsMenu />
+              <DocActionsMenu onTool={setTool} />
             </div>
           ))}
         </div>

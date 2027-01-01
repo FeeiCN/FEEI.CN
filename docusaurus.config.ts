@@ -1,3 +1,4 @@
+import rehypeShiki from './plugins/rehypeShiki';
 import pagePerformancePlugin from './plugins/pagePerformancePlugin';
 import {themes as prismThemes} from 'prism-react-renderer';
 import type {Config} from '@docusaurus/types';
@@ -34,7 +35,7 @@ const config: Config = {
     } catch {}`},
     {tagName: 'link', attributes: {rel: 'icon', href: staticAssetUrl('/img/feei-icon.svg'), type: 'image/svg+xml'}},
   ],
-  presets: [['classic', {docs: {routeBasePath: '/', sidebarPath: './sidebars.ts', beforeDefaultRemarkPlugins: [remarkStaticMedia], remarkPlugins: [remarkMath], rehypePlugins: [rehypeKatex, rehypeComplianceReferences], async sidebarItemsGenerator(args) { const items = await args.defaultSidebarItemsGenerator(args); return attachDocFrontMatterToSidebar(items, args.docs); }, editUrl: 'https://github.com/FeeiCN/FEEI.CN/tree/main/'}, blog: false, sitemap: {ignorePatterns: ['/security-event-research-task-prompt{,/}', '/my-playlist{,/}']}, theme: {customCss: ['./src/css/custom.css', './src/css/neutral.css', './src/css/sliding-indicator.css', './src/css/friend-links.css', './src/css/year-records.css', './src/css/contact.css']}} satisfies Preset.Options]],
+  presets: [['classic', {docs: {routeBasePath: '/', sidebarPath: './sidebars.ts', beforeDefaultRemarkPlugins: [remarkStaticMedia], remarkPlugins: [remarkMath], rehypePlugins: [rehypeKatex, rehypeComplianceReferences, rehypeShiki], async sidebarItemsGenerator(args) { const items = await args.defaultSidebarItemsGenerator(args); return attachDocFrontMatterToSidebar(items, args.docs); }, editUrl: 'https://github.com/FeeiCN/FEEI.CN/tree/main/'}, blog: false, sitemap: {ignorePatterns: ['/security-event-research-task-prompt{,/}', '/my-playlist{,/}']}, theme: {customCss: ['./src/css/custom.css', './src/css/neutral.css', './src/css/sliding-indicator.css', './src/css/friend-links.css', './src/css/year-records.css', './src/css/contact.css']}} satisfies Preset.Options]],
   themes: ['@docusaurus/theme-mermaid'],
   plugins: [pagePerformancePlugin, docMtimePlugin, copyMarkdownPlugin, homeRecordsPlugin, complianceOntologyPlugin, [fastSearchPlugin, searchOptions], developmentMemoryPlugin, siteShareImagePlugin], clientModules: ['./src/clientModules/slidingIndicator.ts', './src/clientModules/linkIntent.ts'],
   themeConfig: {

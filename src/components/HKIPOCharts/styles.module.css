@@ -23,12 +23,15 @@
 }
 
 .gain {
-  color: #ef4444;
+  color: #b3292e;
 }
 
 .loss {
-  color: #22c55e;
+  color: #127143;
 }
+
+:global([data-theme='dark']) .gain { color: #ff8b8b; }
+:global([data-theme='dark']) .loss { color: #68d99e; }
 
 .tableWrap {
   width: 100%;
@@ -38,7 +41,8 @@
 
 .table {
   width: 100%;
-  min-width: 960px;
+  display: table;
+  font-variant-numeric: tabular-nums;
   border-collapse: collapse;
   font-size: 0.86rem;
   line-height: 1.55;
@@ -48,7 +52,7 @@
 .table td {
   border: 1px solid var(--ifm-table-border-color);
   padding: 0.45rem 0.55rem;
-  vertical-align: top;
+  vertical-align: middle;
   white-space: nowrap;
 }
 
@@ -56,6 +60,39 @@
   background: var(--ifm-table-head-background);
   font-weight: 600;
 }
+
+.filters, .options, .options label { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.filters input, .filters button {
+  background: var(--ifm-background-color);
+  color: inherit;
+  border-radius: 7px;
+  border: 1px solid var(--feei-border);
+  padding: 7px 10px;
+  min-height: 38px;
+}
+.filters input { flex: 1; min-width: 0; max-width: 320px; }
+.filters button, .options label { cursor: pointer; }
+.options { flex-wrap: wrap; gap: 0 16px; margin: 8px 0; }
+.options label { min-height: 36px; }
+.table button {
+  color: inherit;
+  font: inherit;
+  padding: 5px 0;
+  cursor: pointer;
+  border: none;
+  background: none;
+}
+.table button:hover, .table button:focus-visible { text-decoration: underline; }
+.table th button span, .stock span, .details dt { color: var(--feei-text-secondary); }
+.table :is(th, td):first-child:not([colspan]) {
+  position: sticky;
+  left: 0;
+  background-color: var(--ifm-background-color);
+  z-index: 1;
+}
+.details { display: grid; grid-template-columns: repeat(auto-fit, minmax(116px, 1fr)); margin: 0; gap: 10px; padding: 6px; }
+.details dt { font-weight: 400; }
+.details dd { margin: 0; white-space: normal; overflow-wrap: anywhere; }
 
 .footer {
   margin-top: 0.75rem;
@@ -96,8 +133,10 @@
     font-size: 0.78rem;
   }
 
+  .table button { min-height: 38px; }
+  .stock { max-width: 30vw; text-align: left; white-space: normal; overflow-wrap: anywhere; }
   .table th,
   .table td {
-    padding: 0.38rem 0.45rem;
+    padding: 3px 6px;
   }
 }

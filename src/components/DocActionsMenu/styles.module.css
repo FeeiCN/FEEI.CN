@@ -62,7 +62,9 @@
   border-radius: 12px;
   box-shadow: 0 4px 6px rgba(0, 0, 0, 0.04), 0 10px 30px rgba(0, 0, 0, 0.08);
   z-index: 200;
-  overflow: hidden;
+  max-height: min(80dvh, var(--available-height, 80dvh));
+  overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 6px 0;
 }
 
@@ -81,14 +83,14 @@
 .item:hover, .item[data-highlighted] { background: var(--ifm-color-emphasis-100); color: inherit; }
 .itemIconWrap {
   display: flex; align-items: center; justify-content: center; flex-shrink: 0; width: 20px; height: 20px;
-  margin-top: 1px; color: var(--ifm-color-emphasis-600);
+  margin-top: 1px; color: var(--feei-text-secondary);
 }
 .itemBody { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
 .itemTitle {
   display: inline-flex; align-items: center; gap: 4px; font-size: 0.875rem; font-weight: 500;
   color: var(--ifm-font-color-base); line-height: 1.4; text-decoration: none;
 }
-.itemDesc { font-size: 0.75rem; color: var(--ifm-color-emphasis-600); line-height: 1.35; text-decoration: none; }
+.itemDesc { font-size: 0.75rem; color: var(--feei-text-secondary); line-height: 1.35; text-decoration: none; }
 .externalArrow { font-size: 0.72rem; opacity: 0.45; flex-shrink: 0; font-style: normal; text-decoration: none; }
 
 .copyStatus {
@@ -128,14 +130,24 @@
 }
 
 .wrapper[data-compact] .triggerMain:hover { background: var(--feei-nav-hover); }
+.wrapper[data-compact] .item {
+  min-height: 44px;
+  align-items: center;
+}
+.wrapper[data-compact] .itemIconWrap { margin-top: 0; }
+.wrapper[data-compact] .itemDesc { display: none; }
 .wrapper[data-compact] .menu {
   width: min(280px, calc(100vw - 48px));
-  max-height: min(60dvh, var(--available-height, 60dvh));
+  max-height: min(72dvh, var(--available-height, 72dvh));
   overflow-y: auto;
 }
 
 .divider { height: 1px; background: var(--ifm-color-emphasis-200); margin: 6px 0; }
 .menuMeta {
-  padding: 6px 14px 5px; color: var(--ifm-color-emphasis-600); font-size: 0.72rem;
+  padding: 6px 14px 5px; color: var(--feei-text-secondary); font-size: 0.72rem;
   line-height: 1.35; overflow-wrap: anywhere; text-align: right;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .menu { animation: none; transition: none; }
 }

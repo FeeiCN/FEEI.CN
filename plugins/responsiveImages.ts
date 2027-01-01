@@ -1,5 +1,8 @@
 import {staticAssetUrl, STATIC_ASSET_ORIGIN} from '../src/utils/staticAssets';
 
+const prepared: Record<string, {id: string; width: number; height: number; widths: number[]}> =
+  require('../static/img/responsive/manifest.json');
+
 // Only images with published WebP variants belong here.
 const dimensions: Record<string, [number, number]> = {
   '/media/01-关于/life-certainty-bad.png': [1672, 941],
@@ -106,6 +109,15 @@ const dimensions: Record<string, [number, number]> = {
 export function responsiveImage(src: string) {
   if (!src.startsWith(STATIC_ASSET_ORIGIN + '/media/')) return;
   const path = src.slice(STATIC_ASSET_ORIGIN.length);
+  const item = prepared[path];
+  if (item) {
+    const {width, height, id, widths} = item;
+    const variants = widths.map(w => staticAssetUrl('/img/responsive/' + id + '-' + w + '.webp') + ' ' + w + 'w');
+    return {src, properties: {
+      width, height, srcSet: [...variants, src + ' ' + width + 'w'].join(', '),
+      sizes: 'auto, (max-width: 800px) 100vw, 760px', 'data-original': src,
+    }};
+  }
   const size = dimensions[path];
   if (!size) return;
   const [width, height] = size;

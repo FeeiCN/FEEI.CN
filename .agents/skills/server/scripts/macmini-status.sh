@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 if [ "$#" -ne 0 ]; then
-    echo 'Usage: status.sh' >&2
+    echo "Usage: ${0##*/}" >&2
     exit 2
 fi
 

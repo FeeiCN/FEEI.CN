@@ -2,7 +2,7 @@
 # Only query the FEEI.CN origin and existing local monitoring state.
 set -eu
 if [ "$#" -ne 0 ]; then
-    echo 'Usage: status.sh' >&2
+    echo "Usage: ${0##*/}" >&2
     exit 2
 fi
 exec /usr/bin/ssh -T -o BatchMode=yes -o StrictHostKeyChecking=yes -o UpdateHostKeys=no \

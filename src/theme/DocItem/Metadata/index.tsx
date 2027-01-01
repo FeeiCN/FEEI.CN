@@ -13,6 +13,8 @@ export default function DocItemMetadata(): ReactNode {
     <>
       <PageMetadata title={metadata.title} description={metadata.description} keywords={frontMatter.keywords} image={image} />
       <Head>
+        {metadata.source.startsWith('@site/docs/01-网络安全/') && !(frontMatter as Record<string, unknown>).standard_source &&
+          <meta name="author" content="吴飞飞 · Feei" />}
         <meta name="twitter:card" content="summary_large_image" />
         <meta property="og:image:alt" content={`${metadata.title} · 吴飞飞 Feei`} />
       </Head>

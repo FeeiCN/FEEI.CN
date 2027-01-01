@@ -1,5 +1,6 @@
 import {applyTrailingSlash} from '@docusaurus/utils-common';
 import useDocusaurusContext from '@docusaurus/useDocusaurusContext';
+import {highlight} from '@site/src/utils/highlight';
 import React, {useEffect, useMemo, useState} from 'react';
 import {useHistory} from '@docusaurus/router';
 import {featuredReading} from '@site/src/data/featuredReading';
@@ -70,12 +71,16 @@ export default function SearchPanel({text, input, close}) {
   });
   return <>
     <div className={styles.list} id="quick-results" role="listbox" aria-label="搜索建议">
-      {rows.map(({label, url, chapter, group, kind}, i) => <React.Fragment key={url}>
+      {rows.map(({label, url, chapter, group, kind, section}, i) => <React.Fragment key={url}>
         {group && group !== rows[i - 1]?.group && <div className={styles.label} role="presentation">{group}</div>}
         <button type="button" tabIndex={-1} role="option" id={'quick-hit-' + i} aria-selected={i === active}
           className={chapter ? styles.chapter : styles.row} onClick={() => visit(url)}>
-          {chapter && <span aria-hidden="true">↳</span>}{label}
-          {kind && <small>{kind}</small>}
+          {chapter && <span aria-hidden="true">↳</span>}
+          <span className={styles.hit}>
+            <span>{highlight(label, query)}</span>
+            {section && <small>{section}</small>}
+          </span>
+          {kind && kind !== section && <small>{kind}</small>}
         </button>
       </React.Fragment>)}
       {!rows.length && <div className={styles.label}>{catalog === null ? '正在加载…' : '暂无快速匹配，可继续搜索全文'}</div>}

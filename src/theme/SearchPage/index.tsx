@@ -6,7 +6,8 @@ import Link from '@docusaurus/Link';
 import Layout from '@theme/Layout';
 import Head from '@docusaurus/Head';
 import {searchByWorker} from '@easyops-cn/docusaurus-search-local/dist/client/client/theme/searchByWorker';
-import {normalizeTitle, pageKey} from '@site/src/utils/searchTitles';
+import {highlight} from '@site/src/utils/highlight';
+import {pageKey} from '@site/src/utils/searchTitles';
 import {groupResults, titleHits, type Hit} from './results';
 import styles from './styles.module.css';
 
@@ -15,18 +16,6 @@ const limit = 100;
 const titles: Hit['document'][] = require('@generated/home-records-plugin/default/titles.json');
 const catalog = new Map(titles.map(doc => [pageKey(doc.u), doc]));
 const positions = new Map<string, {top: number; expanded: string[]}>();
-
-function highlight(text: string, query: string, excerpt = false) {
-  const start = text.toLowerCase().indexOf(query.toLowerCase());
-  if (excerpt) {
-    const offset = Math.max(0, start - 38);
-    text = (offset ? '…' : '') + text.slice(offset, offset + 140) + (text.length > offset + 140 ? '…' : '');
-  }
-  if (!excerpt && query && normalizeTitle(text) === normalizeTitle(query)) return <mark>{text}</mark>;
-  if (start < 0 || !query) return text;
-  const parts = text.split(new RegExp('(' + query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')', 'gi'));
-  return parts.map((part, i) => i % 2 ? <mark key={i}>{part}</mark> : part);
-}
 
 function Loading() {
   const [delayed, setDelayed] = useState(false);

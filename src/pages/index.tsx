@@ -77,7 +77,7 @@ function HomeFooter(): ReactNode {
         <span className={styles.location}>
           <span>杭州</span>
           <span className={styles.editionSlash} aria-hidden="true">
-            /
+            ·
           </span>
           <span>从 2012 年开始记录</span>
         </span>

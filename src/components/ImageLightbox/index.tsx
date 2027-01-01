@@ -345,6 +345,11 @@ export default function ImageLightbox() {
           return;
         }
 
+        if (!image.closest('a, [role="link"]') && width > 48 && height > 48) {
+          image.tabIndex = 0;
+          image.setAttribute('role', 'button');
+          image.setAttribute('aria-label', image.alt ? '放大图片，' + image.alt : '放大图片');
+        }
         const aspectRatio = width / height;
         const metrics = getImageMetrics(image);
         const lightRatio = metrics?.lightRatio ?? 0;
@@ -497,7 +502,7 @@ export default function ImageLightbox() {
       const frame = target.closest<HTMLElement>('.markdownImageFrame, .dailyRecordOpenPhoto');
       const container = frame?.closest('.dailyRecordMediaFrame') ?? frame;
       const image = target instanceof HTMLImageElement ? target : container?.querySelector<HTMLImageElement>('img');
-      if (!image || image.closest('button, [role="button"]')) {
+      if (!image || image.parentElement?.closest('a, button, [role="button"]')) {
         return;
       }
 
@@ -523,7 +528,7 @@ export default function ImageLightbox() {
       const pageImages = Array.from(markdownRoot.querySelectorAll('img')).filter(
         (image) => image.closest('.dailyRecordMediaFrame')
           ? !image.closest('.dailyRecordMediaFrame--error')
-          : !image.closest('button, [role="button"]') && image.width > 48 && image.height > 48,
+          : !image.parentElement?.closest('a, button, [role="button"]') && image.width > 48 && image.height > 48,
       );
       const targetIndex = pageImages.indexOf(image);
       if (targetIndex < 0) {
@@ -534,6 +539,15 @@ export default function ImageLightbox() {
       void openPhotoSwipe(pageImages, targetIndex);
     }
 
+    function activateImage(event: KeyboardEvent) {
+      const image = event.target;
+      if (!(image instanceof HTMLImageElement) || !image.matches('.markdown img[data-lightbox-enhanced][role="button"]')) return;
+      if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault();
+        if (!event.repeat) image.click();
+      }
+    }
+    document.addEventListener('keydown', activateImage);
     document.addEventListener('click', handleClick);
     return () => {
       observer.disconnect();
@@ -541,6 +555,7 @@ export default function ImageLightbox() {
       if (frameId !== undefined) cancelAnimationFrame(frameId);
       resizeObserver.disconnect();
       clearTimeout(resizeTimer);
+      document.removeEventListener('keydown', activateImage);
       document.removeEventListener('click', handleClick);
       photoSwipeRef.current?.destroy();
       photoSwipeRef.current = null;

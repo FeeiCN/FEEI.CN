@@ -27,6 +27,17 @@ function ArticleImages() {
 }
 
 export default function Root({children}: {children: ReactNode}) {
+  useEffect(() => {
+    const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+    if (!meta) return;
+    const update = () => {
+      meta.content = getComputedStyle(document.documentElement).getPropertyValue('--ifm-background-surface-color').trim();
+    };
+    const observer = new MutationObserver(update);
+    observer.observe(document.documentElement, {attributes: true, attributeFilter: ['data-theme']});
+    update();
+    return () => observer.disconnect();
+  }, []);
   return (
     <ChakraProvider value={getFeeiSystem()}>
       {children}

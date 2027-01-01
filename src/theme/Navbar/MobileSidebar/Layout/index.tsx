@@ -16,10 +16,14 @@ import styles from './styles.module.css';
 type Frame = {item: Item; top?: number; selected?: Item};
 
 type Version = Awaited<ReturnType<typeof loadVersion>>;
+const visits = new Map<string, {stack: Frame[]; collapsed: string[]; showAll: boolean}>();
 
 function Navigation({version, pathname, close}: {version: Version; pathname: string; close: () => void}) {
   const {navbar} = useThemeConfig();
+  const visit = useLocation().key ?? pathname;
+  const saved = visits.get(visit);
   const [stack, setStack] = useState<Frame[]>(() => {
+    if (saved) return saved.stack;
     const path = menu(version.version, navbar.items as Entry[], pathname, version.navigation);
     return path.map((item, i) => ({item, selected: path[i + 1]}));
   });
@@ -32,8 +36,8 @@ function Navigation({version, pathname, close}: {version: Version; pathname: str
   const [pending, setPending] = useState<Item>();
   const [failed, setFailed] = useState<Item>();
   const request = useRef(0);
-  const [showAllRecent, setShowAllRecent] = useState(false);
-  const [collapsed, setCollapsed] = useState<string[]>([]);
+  const [showAllRecent, setShowAllRecent] = useState(saved?.showAll ?? false);
+  const [collapsed, setCollapsed] = useState<string[]>(saved?.collapsed ?? []);
   const list = useRef<HTMLDivElement>(null);
   const touch = useRef<{x: number; y: number} | null>(null);
   const frame = stack[stack.length - 1];
@@ -79,6 +83,17 @@ function Navigation({version, pathname, close}: {version: Version; pathname: str
     el.scrollTop = frame.top ?? (target ? target.offsetTop - (el.clientHeight - target.offsetHeight) / 2 : 0);
     (target ?? el).focus({preventScroll: true});
   }, [frame]);
+
+  useLayoutEffect(() => {
+    const el = list.current!;
+    const save = () => {
+      visits.set(visit, {stack: [...stack.slice(0, -1), {...frame, top: el.scrollTop}], collapsed, showAll: showAllRecent});
+      if (visits.size > 24) visits.delete(visits.keys().next().value!);
+    };
+    el.addEventListener('scroll', save, {passive: true});
+    save();
+    return () => el.removeEventListener('scroll', save);
+  }, [stack, frame, collapsed, showAllRecent, visit]);
 
   function row(item: Item, index: number) {
     const period = item.incident && item.label.match(/^(\d{4}(?:[—–-]\d{4})?)(?:年|-)\s*(.+)$/);

@@ -1,4 +1,5 @@
 import React, {useEffect, useRef, type ReactNode} from 'react';
+import {copyArticle} from '@site/src/utils/copyArticle';
 import clsx from 'clsx';
 import {ThemeClassNames} from '@docusaurus/theme-common';
 import {useDoc} from '@docusaurus/plugin-content-docs/client';
@@ -49,6 +50,7 @@ export default function DocItemContent({children}: Props): ReactNode {
   useEffect(() => {
     const root = article.current!;
     let timeout: number;
+    let checked: HTMLAnchorElement | undefined;
     const links = root.querySelectorAll<HTMLAnchorElement>('.hash-link');
     links.forEach(link => {
       link.title = '复制章节链接';
@@ -64,13 +66,22 @@ export default function DocItemContent({children}: Props): ReactNode {
       try { await navigator.clipboard.writeText(link.href); }
       catch { message = '复制失败，请长按或右键复制链接'; }
       if (!status.current || !root.contains(link)) return;
+      checked?.removeAttribute('data-copied');
+      checked = link;
+      if (message === '章节链接已复制') link.dataset.copied = 'true';
       status.current.textContent = message;
       clearTimeout(timeout);
-      timeout = window.setTimeout(() => { if (status.current) status.current.textContent = ''; }, 2000);
+      timeout = window.setTimeout(() => {
+        checked?.removeAttribute('data-copied');
+        if (status.current) status.current.textContent = '';
+      }, 1800);
     }
+    root.addEventListener('copy', copyArticle);
     root.addEventListener('click', copy, true);
     return () => {
+      root.removeEventListener('copy', copyArticle);
       root.removeEventListener('click', copy, true);
+      checked?.removeAttribute('data-copied');
       clearTimeout(timeout);
     };
   }, [children]);

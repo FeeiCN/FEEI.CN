@@ -3,6 +3,7 @@ import clsx from 'clsx';
 import {matchPath} from '@docusaurus/router';
 import {HtmlClassNameProvider, ThemeClassNames} from '@docusaurus/theme-common';
 import {DocsSidebarProvider, useDocRootMetadata} from '@docusaurus/plugin-content-docs/client';
+import {readingPosition} from '@site/src/clientModules/readingPosition';
 import {useLocation} from '@docusaurus/router';
 import DocRootLayout from '@theme/DocRoot/Layout';
 import NotFoundContent from '@theme/NotFound/Content';
@@ -22,6 +23,7 @@ export default function DocRoot(props: Props) {
   const frameRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
+    if (readingPosition(location)) return;
     const sidebar = frameRef.current?.querySelector<HTMLElement>('.theme-doc-sidebar-container nav');
     const menu = sidebar?.querySelector<HTMLElement>('.theme-doc-sidebar-menu');
     if (!sidebar || !menu) return;

@@ -28,6 +28,12 @@ function hasManualNumber(children: ReactNode): boolean {
   return /^(?:(?:\d{1,2}(?:\.\d{1,2})*[.、．]?|[一二三四五六七八九十]{1,3}[、.．]|[（(][一二三四五六七八九十]{1,3}[）)])\s)/.test(text);
 }
 
+function headingPhrases(children: ReactNode) {
+  if (typeof children !== 'string' || !/[，、；：？！]/.test(children)) return children;
+  return children.split(/(?<=[，、；：？！])/u).map((part, i) =>
+    part.length > 1 && part.length <= 16 ? <span className="headingPhrase" key={i}>{part}</span> : part);
+}
+
 export default function MDXHeading(props: Props): ReactNode {
   let icon: string | undefined;
   let hasExplicitTitle = false;
@@ -51,7 +57,7 @@ export default function MDXHeading(props: Props): ReactNode {
       {shouldDecorate ? (
         <DocTitleWithIcon icon={icon}>{props.children}</DocTitleWithIcon>
       ) : (
-        props.children
+        headingPhrases(props.children)
       )}
     </Heading>
   );

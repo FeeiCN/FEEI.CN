@@ -20,6 +20,8 @@ import {
   useVisibleSidebarItems,
 } from '@docusaurus/plugin-content-docs/client';
 import Link from '@docusaurus/Link';
+import {useLocation} from '@docusaurus/router';
+import {readingPosition} from '@site/src/clientModules/readingPosition';
 import {translate} from '@docusaurus/Translate';
 import useIsBrowser from '@docusaurus/useIsBrowser';
 import DocSidebarItems from '@theme/DocSidebarItems';
@@ -42,16 +44,19 @@ function useAutoExpandActiveCategory({
   updateCollapsed,
   activePath,
   autoCollapseCategories,
+  restoring,
 }: {
   isActive: boolean;
   collapsed: boolean;
   updateCollapsed: (b: boolean) => void;
   activePath: string;
   autoCollapseCategories: boolean;
+  restoring: boolean;
 }) {
   const wasActive = usePrevious(isActive);
   const previousActivePath = usePrevious(activePath);
   useEffect(() => {
+    if (restoring) return;
     const justBecameActive = isActive && !wasActive;
     const stillActiveButPathChanged =
       isActive && wasActive && activePath !== previousActivePath;
@@ -64,6 +69,7 @@ function useAutoExpandActiveCategory({
   }, [
     isActive,
     wasActive,
+    restoring,
     collapsed,
     updateCollapsed,
     activePath,
@@ -172,6 +178,9 @@ function DocSidebarItemCategoryCollapsible({
 }: Props): ReactNode {
   const {items, label, collapsible, className, customProps} = item;
   const {href} = item;
+  const location = useLocation();
+  const category = href ?? level + ':' + index + ':' + label;
+  const saved = readingPosition(location);
   const articleCount = useMemo(() => countArticles(items), [items]);
   const {
     docs: {
@@ -192,6 +201,7 @@ function DocSidebarItemCategoryCollapsible({
       if (!collapsible) {
         return false;
       }
+      if (saved) return !saved.expanded.has(category);
       return isActive ? false : autoCollapseCategories || item.collapsed;
     },
   });
@@ -207,6 +217,7 @@ function DocSidebarItemCategoryCollapsible({
     updateCollapsed,
     activePath,
     autoCollapseCategories: Boolean(collapsible && autoCollapseCategories),
+    restoring: !!saved,
   });
   useEffect(() => {
     if (
@@ -218,6 +229,13 @@ function DocSidebarItemCategoryCollapsible({
       setCollapsed(true);
     }
   }, [collapsible, expandedItem, index, setCollapsed, autoCollapseCategories]);
+
+  useEffect(() => {
+    if (!saved || !collapsible) return;
+    const open = saved.expanded.has(category);
+    if (open) setExpandedItem(index);
+    setCollapsed(!open);
+  }, [location.key, saved, collapsible, category, index, setExpandedItem, setCollapsed]);
 
   const handleItemClick: ComponentProps<'a'>['onClick'] = () => {
     onItemClick?.(item);
@@ -249,6 +267,7 @@ function DocSidebarItemCategoryCollapsible({
 
   return (
     <li
+      data-reading-category={category}
       className={clsx(
         ThemeClassNames.docs.docSidebarItemCategory,
         ThemeClassNames.docs.docSidebarItemCategoryLevel(level),

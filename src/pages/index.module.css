@@ -322,7 +322,7 @@
 }
 .homeFooter {
   flex-shrink: 0;
-  padding-bottom: 0.8rem;
+  padding-bottom: max(0.8rem, env(safe-area-inset-bottom));
 }
 .footerLinks {
   display: flex;
@@ -460,15 +460,19 @@
     font-size: 16px;
   }
   .homeFooter {
-    padding-bottom: 0.6rem;
+    padding-bottom: max(0.6rem, env(safe-area-inset-bottom));
   }
   .footerLinks {
     justify-content: center;
-    gap: 1rem;
     min-height: 40px;
+    flex-wrap: wrap;
+    column-gap: 1rem;
+    row-gap: 0;
+    padding-top: 0.5rem;
   }
   .location {
-    display: none;
+    font-size: 12px;
+    gap: 0.45rem;
   }
   .legal {
     flex-direction: column;

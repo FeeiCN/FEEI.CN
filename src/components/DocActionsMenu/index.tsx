@@ -1,3 +1,4 @@
+import {issueUrl} from '@site/src/utils/issueUrl';
 import {addTrailingSlash} from '@docusaurus/utils-common';
 import React, {useState, type ReactNode} from 'react';
 import {Menu, Portal} from '@chakra-ui/react';
@@ -25,6 +26,7 @@ const IconDownload = getItsHoverIcon('download-icon');
 const historyPaths: string[] = require('@generated/home-records-plugin/default/historyPaths.json');
 
 const dateFormatter = new Intl.DateTimeFormat('zh-CN', {
+  timeZone: 'Asia/Shanghai',
   year: 'numeric',
   month: 'long',
   day: 'numeric',
@@ -73,16 +75,6 @@ function markdownUrlFromSource(source: string, baseUrl: string): string {
   return `${normalizedBaseUrl}markdown/${encodedPath}`;
 }
 
-function issueUrl(title: string, pageUrl: string, selectedText = ''): string {
-  const url = new URL('https://github.com/FeeiCN/FEEI.CN/issues/new');
-  const quote = selectedText
-    ? `引用原文：\n> ${selectedText.replace(/\n/g, '\n> ')}\n\n`
-    : '';
-  url.searchParams.set('title', `文章纠错：${title}`);
-  url.searchParams.set('body', `文章链接：${pageUrl}\n\n${quote}问题描述：\n\n建议修改：\n`);
-  return url.toString();
-}
-
 export default function DocActionsMenu({share = false, compact = false, onTool}: {share?: boolean; compact?: boolean; onTool: (tool: Tool) => void}): ReactNode {
   const {metadata, toc, frontMatter} = useDoc();
   const {slug, cover, featured} = articleTools(metadata, frontMatter);
@@ -92,6 +84,8 @@ export default function DocActionsMenu({share = false, compact = false, onTool}:
     {name: 'changes', label: '版本对比', icon: IconHistory, show: historyPaths.includes(slug)},
   ] as const;
   const {siteConfig} = useDocusaurusContext();
+  const linkTimer = React.useRef<number | undefined>(undefined);
+  React.useEffect(() => () => clearTimeout(linkTimer.current), []);
   const [linkStatus, setLinkStatus] = useState('');
   const [open, setOpen] = useState(false);
   const [copyState, setCopyState] = useState<CopyState>('idle');
@@ -150,10 +144,11 @@ export default function DocActionsMenu({share = false, compact = false, onTool}:
             await navigator.clipboard.writeText(pageUrl);
             setLinkStatus('链接已复制');
           } catch { setLinkStatus('复制失败'); }
-          setTimeout(() => setLinkStatus(''), 2000);
+          clearTimeout(linkTimer.current);
+          linkTimer.current = window.setTimeout(() => setLinkStatus(''), 1800);
         }}>
         <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
-          <path d="M10 13a5 5 0 0 0 7 .1l4-4a5 5 0 0 0-7-7l-2 2M14 11a5 5 0 0 0-7-.1l-4 4a5 5 0 0 0 7 7l2-2"/>
+          {linkStatus === '链接已复制' ? <path d="m5 12 4 4L19 6" /> : <path d="M10 13a5 5 0 0 0 7 .1l4-4a5 5 0 0 0-7-7l-2 2M14 11a5 5 0 0 0-7-.1l-4 4a5 5 0 0 0 7 7l2-2"/>}
         </svg>
         {compact && (linkStatus || '复制链接')}
       </button>}

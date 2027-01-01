@@ -23,6 +23,9 @@ export default function pagePerformancePlugin(context: import('@docusaurus/types
         if (process.env.FEEI_SPLIT_BUILD === 'true') {
           hash.update(readFileSync(path.resolve(__dirname, '../scripts/split_compiler.cjs')));
         }
+        for (const file of ['remarkStaticMedia.ts', 'responsiveImages.ts', 'mediaDimensions.json', '../static/img/responsive/manifest.json']) {
+          hash.update(readFileSync(path.resolve(__dirname, file)));
+        }
         hash.update(JSON.stringify(collectReferencePages()));
         cache.version += '-' + hash.digest('hex').slice(0, 12);
       }

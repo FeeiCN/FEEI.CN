@@ -3,6 +3,7 @@ import titles from '@generated/home-records-plugin/default/titles.json';
 import {pageKey, titleSearch} from '@site/src/utils/searchTitles';
 export {searchHeadings} from '@site/src/utils/loadSearchIndex.mjs';
 
+export const searchCatalog = titles;
 const suggest = titleSuggestions(titles);
 const articles = new Map(titles.map(doc => [pageKey(doc.u), doc]));
 
@@ -19,10 +20,10 @@ export function matches(query, chapters) {
     groups.set(doc, list);
   }
   if (!groups.size) {
-    return suggest(query).map(doc => ({label: doc.t, url: doc.u, kind: doc.kind, group: '你可能在找'}));
+    return suggest(query).map(doc => ({label: doc.t, url: doc.u, kind: doc.kind, section: doc.section, group: '你可能在找'}));
   }
   return [...groups].flatMap(([doc, list]) => [
-    {label: doc.t, url: doc.u, kind: doc.kind},
+    {label: doc.t, url: doc.u, kind: doc.kind, section: doc.section},
     ...list,
   ]);
 }

@@ -81,6 +81,29 @@ test('published image sizes are selected without losing the original or existing
   assert.equal(regular.data, undefined);
 });
 
+test('preallocate unscaled originals and embedded PNGs without overriding deliberate sizes', () => {
+  const url = '/media/a-security-engineer-2019/awareness.jpeg';
+  const data = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAyAAAAJY';
+  const nodes = [
+    {type: 'image', url},
+    {type: 'image', url: data},
+    {type: 'mdxJsxTextElement', name: 'img', attributes: [{name: 'src', value: data}]},
+    {type: 'mdxJsxTextElement', name: 'img', attributes: [{name: 'src', value: url}, {name: 'width', value: '40'}]},
+    {type: 'image', url: 'data:image/png;base64,iVBORw0KGgoAAA=='},
+    {type: 'html', value: '<img alt="示意" src="' + data + '">'},
+    {type: 'mdxJsxFlowElement', name: 'Image', attributes: [{name: 'src', value: url}]},
+  ];
+  remarkStaticMedia()({type: 'root', children: nodes});
+  assert.equal(nodes[0].url, 'https://feei.cn' + url);
+  assert.deepEqual(nodes[0].data.hProperties, {width: 1024, height: 768});
+  assert.deepEqual(nodes[1].data.hProperties, {width: 800, height: 600});
+  assert.deepEqual(nodes[2].attributes.map(attr => attr.value), [data, '800', '600']);
+  assert.deepEqual(nodes[3].attributes.map(attr => attr.value), ['https://feei.cn' + url, '40']);
+  assert.equal(nodes[4].data, undefined);
+  assert.equal(nodes[5].value, '<img width="800" height="600" alt="示意" src="' + data + '">');
+  assert.deepEqual(nodes[6].attributes.map(attr => attr.value), ['https://feei.cn' + url, '1024', '768']);
+});
+
 test('embedded PDF and its download bypass page URL normalization', () => {
   const nodes = [['iframe', 'src'], ['a', 'href']].map(([name, attr]) => ({
     type: 'mdxJsxFlowElement', name, attributes: [{name: attr, value: '/media/files/slides.pdf'}],

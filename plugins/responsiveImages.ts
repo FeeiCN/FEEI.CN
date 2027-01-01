@@ -1,7 +1,10 @@
+import {createHash} from 'node:crypto';
 import {staticAssetUrl, STATIC_ASSET_ORIGIN} from '../src/utils/staticAssets';
 
 const prepared: Record<string, {id: string; width: number; height: number; widths: number[]}> =
   require('../static/img/responsive/manifest.json');
+
+const originals: Record<string, [number, number]> = require('./mediaDimensions.json');
 
 // Only images with published WebP variants belong here.
 const dimensions: Record<string, [number, number]> = {
@@ -105,6 +108,22 @@ const dimensions: Record<string, [number, number]> = {
   '/media/annual-review-for-2025/IMG_8708.webp': [2304, 1728],
   '/media/annual-review-for-2025/The-Wild-Robot.webp': [3158, 5000],
 };
+
+export function originalSize(src: string) {
+  const prefix = 'data:image/png;base64,';
+  if (src.startsWith(prefix)) {
+    const header = Buffer.from(src.slice(prefix.length, prefix.length + 32), 'base64');
+    if (header.length !== 24 || header.toString('hex', 0, 8) !== '89504e470d0a1a0a' ||
+        header.toString('ascii', 12, 16) !== 'IHDR') return;
+    const width = header.readUInt32BE(16);
+    const height = header.readUInt32BE(20);
+    return width && height ? {width, height} : undefined;
+  }
+  if (!src.startsWith(STATIC_ASSET_ORIGIN + '/media/')) return;
+  const key = createHash('sha256').update(new URL(src).pathname).digest('hex').slice(0, 16);
+  const size = originals[key];
+  if (size) return {width: size[0], height: size[1]};
+}
 
 export function responsiveImage(src: string) {
   if (!src.startsWith(STATIC_ASSET_ORIGIN + '/media/')) return;

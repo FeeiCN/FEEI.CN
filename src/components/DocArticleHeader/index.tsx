@@ -1,4 +1,5 @@
 import React, {useLayoutEffect, useRef, type ReactNode} from 'react';
+import {ArticleByline} from './ArticleByline';
 import StandardRelations from '@site/src/components/ComplianceKnowledge/StandardRelations';
 import styles from './styles.module.css';
 
@@ -21,7 +22,7 @@ export default function DocArticleHeader({
     let disposed = false;
     const fit = () => {
       heading.style.removeProperty('--doc-title-font-size');
-      if (!desktop.matches) return;
+      if (!desktop.matches || heading.querySelector('[data-headline]')) return;
 
       const text = heading.querySelector<HTMLElement>('.docTitleWithIcon > span:last-child') ?? heading;
       const maxSize = Number.parseFloat(getComputedStyle(heading).fontSize);
@@ -62,6 +63,7 @@ export default function DocArticleHeader({
     <>
       <Element ref={node => { headerRef.current = node; }} className={styles.header}>
         {children}
+        <ArticleByline />
       </Element>
       <StandardRelations />
     </>

@@ -12,8 +12,11 @@ export default function MDXImg(props: Props): ReactNode {
   const {className, loading, title, ...rest} = props;
   const eager = loading === 'eager';
   const caption = typeof title === 'string' ? title.trim() : undefined;
+  const width = Number(rest.width);
+  const height = Number(rest.height);
+  const ratio = width > 0 && height > 0 ? {'--markdown-image-aspect-ratio': width + ' / ' + height} as React.CSSProperties : undefined;
   const image = (
-    <span className="markdownImageFrame markdownImageFrame--loading">
+    <span className="markdownImageFrame markdownImageFrame--loading" style={ratio}>
       <span className="markdownImageSkeleton" aria-hidden="true" />
       {/* eslint-disable-next-line jsx-a11y/alt-text */}
       <img

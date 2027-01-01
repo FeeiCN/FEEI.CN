@@ -1,29 +1,31 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import {monogram} from '../src/utils/brand.mjs';
+import {renderCardSvg} from './render_article_cards.mjs';
+import sharp from 'sharp';
 import createJiti from 'jiti';
 
 const site = path.resolve(import.meta.dirname, '..');
 const jiti = createJiti(import.meta.url);
 const {featuredReading} = jiti(path.join(site, 'src/data/featuredReading.ts'));
-const escape = (value) => value.replace(/[&<>"']/g, (character) => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;'}[character]));
-const cards = [{id: 'feei', category: '吴飞飞 · Feei', shareLines: ['高等级的安全如何建设', '也记录生活'], shareSubtitle: '网络安全 · 人工智能安全 · 人生实践'}, ...featuredReading];
+const cards = [
+  {id: 'feei', category: '吴飞飞 · Feei', shareLines: ['高等级的安全如何建设', '也记录生活'], shareSubtitle: '网络安全 · 人工智能安全 · 人生实践'},
+  {id: 'security-system', category: '安全建设', shareLines: ['安全体系'], shareSubtitle: '从资产、风险、防护、响应到验证'},
+  {id: 'ai-security', category: '人工智能安全', shareLines: ['人工智能安全'], shareSubtitle: '模型、工具与真实授权之间的边界'},
+  {id: 'a-day-with-family', category: '生活片段', shareLines: ['珠珠最喜欢小船'], shareSubtitle: '一个和家人出门的普通周末'},
+  ...featuredReading,
+];
 const folder = path.join(site, 'static/img/share');
 fs.mkdirSync(folder, {recursive: true});
 for (const card of cards) {
-  const text = card.shareLines.map((line, index) => `<text x="88" y="${270 + index * 91}" font-size="68" font-weight="600">${escape(line)}</text>`).join('\n');
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
-<rect width="1200" height="630" fill="#f5f5f0"/>
-<rect x="0" y="0" width="12" height="630" fill="#4a6458"/>
-<g fill="#242b27" font-family="PingFang SC, Noto Sans CJK SC, Microsoft YaHei, sans-serif">
-<text x="88" y="100" font-size="34" font-weight="800" letter-spacing="-2">FEEI</text>
-<text x="1110" y="96" text-anchor="end" font-size="23" fill="#526257">${escape(card.category)}</text>
-${text}
-<text x="88" y="${card.shareLines.length > 1 ? 433 : 362}" font-size="28" fill="#526257">${escape(card.shareSubtitle)}</text>
-<path d="M88 515H1110" stroke="#cfd4cc"/>
-<text x="88" y="571" font-size="25">吴飞飞 · Feei</text>
-<text x="1110" y="571" text-anchor="end" font-size="23" fill="#526257">feei.cn</text>
-</g>
-</svg>\n`;
-  fs.writeFileSync(path.join(folder, `${card.id}.svg`), svg);
+  const svg = await renderCardSvg({title: card.shareLines[0], lines: card.shareLines,
+    description: card.shareSubtitle, section: card.category, slug: card.to ?? ''});
+  fs.writeFileSync(path.join(folder, card.id + '.svg'), svg + '\n');
+  await sharp(Buffer.from(svg)).png({palette: true, quality: 95}).toFile(path.join(folder, card.id + '.png'));
 }
-console.log(`已生成 ${cards.length} 张 1200 × 630 SVG 分享封面；PNG 使用浏览器按原尺寸导出。`);
+fs.writeFileSync(path.join(folder, '../feei-icon.svg'), `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="FEEI">
+  <rect width="64" height="64" rx="12" fill="#111111"/>
+  <path transform="translate(18 11) scale(2.1)" d="${monogram}" fill="#ffffff"/>
+</svg>
+`);
+console.log('已生成站点图标和 ' + cards.length + ' 张 1200 × 630 分享封面。');

@@ -141,7 +141,9 @@ async function checkFirstTap(browser) {
   assert.equal(await diaryRequests(), 1);
   await page.goto(new URL('/404.html', site.url).href, {waitUntil: 'domcontentloaded'});
   await page.waitForFunction(() => window.docusaurusRoot);
-  await expect(page.locator('h1').first()).toHaveText('找不到页面');
+  await expect(page.locator('h1').first()).toHaveText('没找到这个页面');
+  await expect(page.getByRole('link', {name: '回到首页', exact: true})).toHaveAttribute('href', '/');
+  await expect(page.getByRole('link', {name: '站内搜索 →'})).toHaveAttribute('href', '/search/');
   await page.close();
   console.log('入口脚本暂停时的首次点击、输入和章节跳转通过');
 }
@@ -308,7 +310,121 @@ async function check(browser, width, height, dark) {
   await page.getByRole('checkbox', {name: '代码'}).click();
   await checkAccessibility(page, '[aria-label="港股打新交易明细"]');
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+  await checkArticleDetails(page, goto, width, dark);
   await page.close();
+}
+
+async function checkArticleDetails(page, goto, width, dark) {
+  const ready = async path => {
+    await goto(path);
+    await page.waitForFunction(() => window.docusaurusRoot);
+  };
+  const mobile = width < 768;
+  const byline = page.locator('.theme-doc-markdown [data-reading-meta]');
+  await ready('/security-design/');
+  await expect(byline.locator('[rel=author]')).toHaveAttribute('href', /\/about\/?$/);
+  await expect(byline).toContainText('首发 2026-12-27');
+  await expect(page.locator('.articleEnd p')).toContainText('演讲原图');
+  const feedback = new URL(await page.locator('.articleEnd a').getAttribute('href'));
+  assert.equal(feedback.host, 'github.com');
+  assert.ok(feedback.searchParams.get('body').includes('https://feei.cn/security-design/'));
+  await expect(page.locator('meta[name="viewport"]')).toHaveAttribute('content', /viewport-fit=cover/);
+  const theme = page.locator('meta[name="theme-color"]');
+  await expect(theme).toHaveAttribute('content', dark ? '#181818' : /^#(fff|ffffff)$/);
+  if (!mobile) {
+    const linkButton = page.getByRole('button', {name: '复制文章链接', exact: true});
+    await linkButton.click();
+    await expect(page.getByRole('button', {name: '链接已复制', exact: true})).toBeVisible();
+    assert.equal(await page.evaluate(() => navigator.clipboard.readText()), 'https://feei.cn/security-design/');
+    await expect(linkButton).toBeVisible();
+  }
+  const photo = page.locator('article img[srcset*="/img/responsive/"]').first();
+  await photo.scrollIntoViewIfNeeded();
+  await expect(photo).toHaveAttribute('role', 'button');
+  const ratio = await photo.evaluate(el => [el.width / el.height, el.naturalWidth / el.naturalHeight]);
+  assert.ok(Math.abs(ratio[0] - ratio[1]) < 0.02);
+  await photo.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.pswp')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.pswp')).toHaveCount(0);
+  await expect(photo).toBeFocused();
+  const copy = page.locator('article h2 .hash-link').first();
+  await copy.click();
+  await expect(copy).toHaveAttribute('data-copied', 'true');
+  assert.equal(await page.evaluate(() => navigator.clipboard.readText()), await copy.evaluate(el => el.href));
+  await expect(copy).not.toHaveAttribute('data-copied', 'true');
+  const clip = await page.locator('.theme-doc-markdown').evaluate(el => {
+    const list = Array.from(el.querySelectorAll('ol,ul')).find(node => node.children.length > 1);
+    const selection = getSelection();
+    const range = document.createRange();
+    range.selectNodeContents(list);
+    selection.removeAllRanges();
+    selection.addRange(range);
+    const clipboardData = new DataTransfer();
+    list.dispatchEvent(new ClipboardEvent('copy', {clipboardData, bubbles: true, cancelable: true}));
+    selection.removeAllRanges();
+    return [clipboardData.getData('text/plain'), clipboardData.getData('text/html')];
+  });
+  assert.match(clip[0], /\n(?:- |\d+\. )/);
+  assert.match(clip[1], /<li[^>]*>/);
+  await page.emulateMedia({media: 'print'});
+  for (const hidden of ['.navbar', '.theme-doc-sidebar-container', '.articleEnd a', '.docRailToggle', '.hash-link']) {
+    await expect(page.locator(hidden).first()).toBeHidden();
+  }
+  await expect(page.locator('.printSource')).toContainText('https://feei.cn/security-design/');
+  await expect(page.locator('.printSource')).toBeVisible();
+  await page.emulateMedia({media: 'screen'});
+  if (!mobile) {
+    const toggle = page.locator('[data-reading-category="/cyber-incidents"] > div > .menu__caret');
+    await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    const rail = page.locator('.theme-doc-sidebar-container nav');
+    await expect.poll(() => rail.evaluate(node => node.scrollHeight - node.clientHeight)).toBeGreaterThan(175);
+    await rail.evaluate(node => {node.scrollTop = 175;});
+  }
+  const articleLink = page.locator('article a[href*="/equifax-breach"]').first();
+  await articleLink.evaluate(link => link.scrollIntoView({block: 'center', behavior: 'instant'}));
+  const position = () => page.evaluate(() => [scrollY, document.querySelector('.theme-doc-sidebar-container nav')?.scrollTop ?? 0]);
+  const previous = await position();
+  if (!mobile) assert.equal(previous[1], 175);
+  await articleLink.click();
+  await expect(page).toHaveURL(/equifax-breach/);
+  await expect(byline).toContainText('2017 年安全事件复盘');
+  await expect(byline).not.toContainText('首发');
+  await expect(page.locator('article a[href*="www.ftc.gov"]').first()).toContainText('FTC');
+  await expect(page.locator('article h3').first().locator('.headingPhrase')).toHaveCount(2);
+  await page.goBack();
+  await expect(page.getByRole('heading', {name: '安全体系设计', exact: true}).first()).toBeVisible();
+  await expect.poll(async () => {
+    const restored = await position();
+    return restored.map((n, i) => Math.abs(n - previous[i]) < 3);
+  }).toEqual([true, true]);
+  if (!mobile) await expect(page.locator('[data-reading-category="/cyber-incidents"] > div > .menu__caret')).toHaveAttribute('aria-expanded', 'true');
+  await page.getByRole('button', {name: '搜索', exact: true}).click();
+  await page.locator('#quick-search-input').fill('Equifax');
+  const hit = page.getByRole('option').first();
+  await expect(hit.locator('mark')).toContainText('Equifax');
+  await expect(hit.locator('small')).toContainText('安全事件复盘');
+  await page.keyboard.press('Escape');
+  await ready('/deterrence-and-protection/');
+  await expect(byline).toContainText('演讲原稿');
+  await expect(byline).not.toContainText('更新');
+  await ready('/');
+  await expect(page.getByText('从 2012 年开始记录', {exact: true}).first()).toBeVisible();
+  await ready('/about/');
+  await expect(page.locator('article p').first()).toContainText('工作和生活在杭州');
+  await expect(page.locator('article p').first().locator('span')).toHaveCSS('display', mobile ? 'block' : 'inline');
+  if (mobile) {
+    await page.getByRole('button', {name: '切换导航栏'}).click();
+    const dialog = page.getByRole('dialog', {name: '导航'});
+    const active = dialog.locator('a[aria-current="page"]').first();
+    await expect(active).toContainText('关于吴飞飞');
+    await expect(active.locator('svg').first()).toHaveAttribute('stroke-width', '1.6');
+    await expect(active).not.toContainText('文章');
+    await page.keyboard.press('Escape');
+  }
+  console.log(width, '署名、来源、纠错、图片键盘、复制、打印、返回位置、搜索与历史演讲检查通过');
 }
 
 let browser;
@@ -320,6 +436,7 @@ try {
   await staticPage.goto(new URL('/security-design/', site.url).href, {waitUntil: 'domcontentloaded'});
   await expect(staticPage.locator('article h1').first()).toHaveText('安全体系设计');
   await expect(staticPage.locator('.theme-doc-markdown p').first()).toBeVisible();
+  await expect(staticPage.locator('.markdownImageFrame').first()).toHaveAttribute('style', /--markdown-image-aspect-ratio:/);
   await expect(staticPage.locator('style[data-feei-critical]')).toHaveCount(1);
   await staticPage.goto(new URL('/ai-model-alignment-output-security/', site.url).href);
   await expect(staticPage.locator('link[href*="/formulas."]')).toHaveCount(1);

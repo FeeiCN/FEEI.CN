@@ -11,7 +11,7 @@
   --ifm-background-color: #fafafa;
   --ifm-background-surface-color: #ffffff;
   --feei-text-secondary: #666666;
-  --feei-text-muted: #999999;
+  --feei-text-muted: #707070;
   --feei-border: #e5e5e5;
   --feei-link-underline: #999999;
 }
@@ -28,14 +28,19 @@
   --ifm-background-color: #111111;
   --ifm-background-surface-color: #181818;
   --feei-text-secondary: #a3a3a3;
-  --feei-text-muted: #737373;
+  --feei-text-muted: #969696;
   --feei-border: #2a2a2a;
   --feei-link-underline: #808080;
 }
 
 ::selection {
-  background: rgba(115, 115, 115, 0.22);
-  color: inherit;
+  background: #dedede;
+  color: #161616;
+}
+
+[data-theme='dark'] ::selection {
+  background: #494949;
+  color: #fff;
 }
 
 /* Links read as text first, interaction second. */

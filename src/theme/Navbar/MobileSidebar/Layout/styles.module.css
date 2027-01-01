@@ -3,6 +3,8 @@
   display: flex;
   flex-direction: column;
   transition-duration: 160ms;
+  padding-inline-start: env(safe-area-inset-left);
+  padding-bottom: env(safe-area-inset-bottom);
 }
 .drawer:global(.navbar-sidebar):not([inert]) {transition-property: opacity, transform;}
 .drawer :global(.navbar-sidebar__brand) {flex: 0 0 var(--ifm-navbar-height);}

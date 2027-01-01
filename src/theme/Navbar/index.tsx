@@ -2,6 +2,7 @@ import {useLayoutEffect, useRef, type ReactNode} from 'react';
 import {useLocation} from '@docusaurus/router';
 import useBaseUrl from '@docusaurus/useBaseUrl';
 import {useColorMode} from '@docusaurus/theme-common';
+import Head from '@docusaurus/Head';
 import OriginalNavbar from '@theme-original/Navbar';
 import styles from './styles.module.css';
 
@@ -39,7 +40,7 @@ export default function Navbar(): ReactNode {
               Object.fromEntries(Object.entries(properties).map(([property, key]) => [property, from![key]])),
               Object.fromEntries(Object.entries(properties).map(([property, key]) => [property, palette[key]])),
             ],
-            {duration: 280, easing: 'ease', fill: 'backwards'},
+            {duration: 150, easing: 'ease', fill: 'backwards'},
           ),
         );
       });
@@ -58,6 +59,7 @@ export default function Navbar(): ReactNode {
 
   return (
     <div ref={frame} className={`${styles.frame} ${isHome ? styles.home : ''}`}>
+      <Head><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" /></Head>
       <OriginalNavbar />
     </div>
   );

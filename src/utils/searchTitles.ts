@@ -1,4 +1,4 @@
-export type SearchTitle = {u: string; t: string; kind?: '专题' | '站点规则'};
+export type SearchTitle = {u: string; t: string; section?: string; kind?: '专题' | '站点规则'};
 
 export function pageKey(url: string) {
   return url.replace(/\/$/, '') || '/';

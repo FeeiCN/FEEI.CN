@@ -40,7 +40,7 @@ export function groupResults(hits: Hit[], dates: Record<string, number>, sort: s
       group = {
         url: entry?.u ?? doc.u, kind: entry?.kind,
         title: entry?.t || article.t?.trim() || (url === '/' ? '吴飞飞 · FEEI.CN 首页' : url),
-        breadcrumb: article.b?.join(' › ') ?? '',
+        breadcrumb: article.b?.join(' › ') || entry?.section || '',
         summary: '', updated: dates[url] ?? dates[`${url}/`] ?? 0, chapters: new Map(),
       };
       groups.set(url, group);

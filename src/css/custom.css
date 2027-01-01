@@ -239,11 +239,6 @@ html:has(.main-wrapper > .docs-doc-page) {
   font-weight: 700;
 }
 
-::selection {
-  background: rgba(46, 133, 85, 0.18);
-  color: inherit;
-}
-
 .theme-doc-markdown > h1:first-child,
 .theme-doc-markdown > div:first-child + h1 {
   --ifm-h1-font-size: 2rem;
@@ -457,7 +452,7 @@ html:has(.main-wrapper > .docs-doc-page) {
 
 .markdown p:not(:has(:is(.markdownImageFrame, .markdownImageBlock) ~ :is(.markdownImageFrame, .markdownImageBlock))) > .markdownImageFrame--loading,
 .markdown p:not(:has(:is(.markdownImageFrame, .markdownImageBlock) ~ :is(.markdownImageFrame, .markdownImageBlock))) > .markdownImageBlock:has(> .markdownImageFrame--loading) {
-  width: min(100%, 42rem);
+  width: 100%;
   margin: 0 auto;
 }
 

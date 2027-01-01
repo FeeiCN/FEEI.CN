@@ -27,6 +27,7 @@
 |---|---|
 | 仓库结构、构建命令、提交规范、静态资源 | `docs/05-吴飞飞/01-关于/关于FEEI.CN/SKILL/仓库结构.md` |
 | 站点服务器登录、线上部署、证书与媒体处理 | `.agents/skills/feei-server/SKILL.md` |
+| 局域网 Mac mini（`macmini.local`）登录、负载与自托管 Runner 排查 | `.agents/skills/macmini-server/SKILL.md` |
 | UI 组件与交互效果、Chakra UI、TypeScript、命名、front matter | `docs/05-吴飞飞/01-关于/关于FEEI.CN/SKILL/网站开发规范.md` |
 | Docusaurus、sidebars、入口页 | `docs/05-吴飞飞/01-关于/关于FEEI.CN/SKILL/docusaurus配置.md` |
 | 通用文档写作、证据与审校 | `docs/05-吴飞飞/01-关于/关于FEEI.CN/SKILL/通用写作.md` |

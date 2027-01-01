@@ -1,0 +1,42 @@
+#!/bin/sh
+set -eu
+if [ "$#" -ne 0 ]; then
+    echo 'Usage: status.sh' >&2
+    exit 2
+fi
+
+exec /usr/bin/ssh -T -o BatchMode=yes -o StrictHostKeyChecking=yes -o UpdateHostKeys=no \
+    -o ConnectTimeout=8 -o ForwardAgent=no -o ClearAllForwardings=yes \
+    -o ServerAliveInterval=10 -o ServerAliveCountMax=2 \
+    -p 22 feei@macmini.local '/bin/sh -s' <<'REMOTE'
+set -eu
+export LC_ALL=C
+if [ "$(/usr/sbin/scutil --get LocalHostName)" != macmini ] || [ "$(/usr/bin/id -un)" != feei ]; then
+    echo 'Unexpected Mac mini host or account. Check the connection.' >&2
+    exit 1
+fi
+
+printf 'feei@macmini  '
+date '+%F %T %z'
+printf 'macOS %s\n' "$(sw_vers -productVersion)"
+sysctl hw.model hw.logicalcpu hw.memsize vm.swapusage
+sysctl kern.waketime 2>/dev/null || echo 'Wake time unavailable'
+uptime
+top -l 2 -s 1 -n 0 | awk '/^CPU usage:/ {cpu=$0} END {if (cpu) print cpu; else print "CPU sample unavailable"}'
+df -h /System/Volumes/Data
+ps -Ac -o pid=,lstart=,comm= | awk '
+    BEGIN { n=split("WindowServer netdata Runner.Listener Runner.Worker Orca", names) }
+    NF==7 && (!($7 in pid) || $1 < pid[$7]) {
+        pid[$7]=$1
+        started[$7]=$2 " " $3 " " $4 " " $5 " " $6
+    }
+    END {
+        for (i=1; i<=n; i++) {
+            name=names[i]
+            print name, (name in started ? "started " started[name] : "not observed")
+        }
+    }'
+curl --noproxy '*' -sS --max-time 4 -o /dev/null -w 'Netdata load API HTTP %{http_code}\n' \
+    'http://127.0.0.1:19999/api/v1/data?chart=system.load&after=-60&points=1&format=json' \
+    || echo 'Netdata load API unavailable'
+REMOTE

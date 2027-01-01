@@ -142,7 +142,12 @@ class NativeGoalTests(unittest.TestCase):
             phases = ('draft', 'revise-1', 'revise-2') if task in tasks.WRITING_TASKS else ('improve',)
             for phase in phases:
                 objective = goals.objective(section, phase)
-                self.assertIn(section, objective)
+                if phase.startswith('revise-'):
+                    self.assertNotIn(section, objective)
+                    self.assertIn('output/writing/goal.json', objective)
+                    self.assertIn('沿用当前稿件的选题', objective)
+                else:
+                    self.assertIn(section, objective)
                 self.assertIn('submit_goal_result', objective)
                 self.assertLessEqual(len(objective), 4000)
             self.assertIn('同一候选', goals.objective(section, 'improve', 2))

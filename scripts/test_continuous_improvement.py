@@ -30,9 +30,9 @@ class ContinuousImprovementTests(unittest.TestCase):
         self.task = {'id': 'site-experience', 'workflow': goals.WORKFLOW, 'title': '站点体验优化',
                      'schedule': ['17 2 * * 3'], 'delivery': 'issue',
                      'prompt_source': str(goals.SKILLS / '站点体验优化.md')}
-        self.result = {'status': 'completed', 'report_markdown': '# 返回搜索结果\n\n模拟案例。',
+        self.result = {'status': 'completed', 'report_markdown': '# 返回搜索结果\n\n模拟案例。[依据](https://example.org/search)',
                        'sources': ['https://example.org/search'], 'files': [], 'artifacts': [],
-                       'audit': {'summary': '比较返回位置，下次复测窄屏', 'data_cutoff': '2027-01-01',
+                       'audit': {'summary': '检索：返回位置；核验：宽屏对照；融入：下次复测窄屏', 'data_cutoff': '2027-01-01',
                                  'deduplication_reason': '首次检查'}}
         self.commit = 'a' * 40
 
@@ -108,6 +108,7 @@ class ContinuousImprovementTests(unittest.TestCase):
                     with self.subTest(status=status, sources=invalid), self.assertRaisesRegex(ValueError, '外部原始来源'):
                         tasks.validate_result(self.task, {**self.result, 'sources': invalid}, self.out)
                 self.result['sources'] = [external, local]
+                self.result['report_markdown'] = f'模拟案例。[依据]({external})'
                 tasks.validate_result(self.task, self.result, self.out)
             self.deliver().assert_not_called()
             self.result['status'] = 'completed'
@@ -246,6 +247,7 @@ class ContinuousImprovementTests(unittest.TestCase):
         os.environ['GOAL_PREVIEW'] = 'true'
         for task_id in goals.NEW:
             self.task['id'] = task_id
+            self.result['report_markdown'] = '模拟案例。[依据](https://example.org/original)'
             self.result['sources'] = ['https://example.org/original',
                                       f'https://github.com/owner/site/blob/{self.commit}/scripts/automation_tasks.py']
             with patch.object(goals.subprocess, 'check_output', return_value=self.commit):

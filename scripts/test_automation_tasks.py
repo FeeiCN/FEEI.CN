@@ -25,6 +25,9 @@ class TaskPromptTests(unittest.TestCase):
             with self.subTest(task=task['id']):
                 text = automation.task_prompt(task)
                 self.assertIn('仓库只读', text)
+                research = task['id'] not in ('daily-personal-record', 'update-weight-wallpaper')
+                self.assertEqual('本轮主动联网检索' in text, research)
+                self.assertEqual('检索：公开问题' in text, research and task['id'] != 'personal-research')
                 self.assertIn('不自行调用 GitHub 写入接口', text)
                 self.assertNotIn('phase_runs', text)
                 self.assertNotIn('批准必须逐字引用', text)
@@ -205,9 +208,9 @@ class AutomationResultTests(unittest.TestCase):
         self.root_patch.start()
         self.addCleanup(self.root_patch.stop)
         self.task = {'id': 'security-event-research'}
-        self.result = {'status': 'completed', 'report_markdown': '完整研究正文',
+        self.result = {'status': 'completed', 'report_markdown': '完整研究正文 https://example.com/a',
                        'sources': ['https://example.com/a', 'https://example.com/b'], 'artifacts': [],
-                       'audit': {'summary': '已核验两份原始来源', 'data_cutoff': '2026-11-07',
+                       'audit': {'summary': '检索：原始公告；核验：两份公告范围一致；融入：限定正文范围', 'data_cutoff': '2026-11-07',
                                  'deduplication_reason': '与已读取历史相比有新增事实'}}
 
     def test_research_sources_count_distinct_urls_only_for_completed_results(self):
@@ -220,6 +223,38 @@ class AutomationResultTests(unittest.TestCase):
                 for status, sources in [('no_update', one), ('blocked', [])]:
                     automation.validate_result({'id': task}, {**self.result, 'status': status, 'sources': sources}, self.out)
         automation.validate_result({'id': 'hk-ipo-alerts'}, self.result, self.out)
+
+    def test_external_evidence_required_even_without_an_update(self):
+        task = {'id': 'personal-health-trend-research'}
+        with patch.dict('os.environ', GITHUB_REPOSITORY='owner/site'):
+            for status in ('completed', 'no_update'):
+                result = dict(self.result, status=status)
+                for url in ['http://127.0.0.1/path', 'https://feei.cn/about', 'https://a.wufeifei.com/x',
+                            'https://github.com/Owner/site/blob/main/doc',
+                            'https://raw.githubusercontent.com/owner/site/main/doc',
+                            'https://api.github.com/repos/owner/site/issues']:
+                    with self.subTest(url=url, status=status), self.assertRaisesRegex(ValueError, '站外原文'):
+                        automation.validate_result(task, dict(result, sources=[url]), self.out)
+                with self.assertRaisesRegex(ValueError, '检索问题'):
+                    automation.validate_result(task, dict(result, audit=dict(result['audit'], summary='已核验')), self.out)
+                automation.validate_result(task, result, self.out)
+        with self.assertRaisesRegex(ValueError, '对应的引用'):
+            automation.validate_result(task, dict(self.result, report_markdown='https://example.com/another'), self.out)
+
+    def test_article_needs_citation_in_file_not_just_summary(self):
+        body = '---\nslug: /demo\ntitle: 研究\nicon: book-icon\ndescription: 核对原文\n---\n判断。'
+        article = {'path': 'docs/demo.md', 'content': body}
+        result = dict(self.result, files=[article])
+        with self.assertRaisesRegex(ValueError, '对应的引用'):
+            automation.validate_result(self.task, result, self.out)
+        article['content'] = body + '\n\n## 参考资料\n- [原文](https://example.com/a)'
+        with self.assertRaisesRegex(ValueError, '对应的引用'):
+            automation.validate_result(self.task, result, self.out)
+        article['content'] = body + '[原文](https://example.com/a)'
+        automation.validate_result(self.task, result, self.out)
+        result['sources'] = ['https://example.com/a#x', 'https://example.com/a#y']
+        with self.assertRaisesRegex(ValueError, '不同的本轮核验来源'):
+            automation.validate_result(self.task, result, self.out)
 
     def test_research_requires_actual_source_list(self):
         self.result['sources'] = []
@@ -254,7 +289,7 @@ class AutomationResultTests(unittest.TestCase):
         self.result['report_markdown'] = (
             '# 邮件网关事件\n\n## 完整待审稿\n### docs/邮件网关事件.md\n````markdown\n'
             '---\nslug: /mail-gateway-incident\ntitle: 邮件网关事件\nicon: history-circle-icon\n'
-            'description: 分析邮件网关失陷的原因与处置。\n---\n完整研究正文\n````\n')
+            'description: 分析邮件网关失陷的原因与处置。\n---\n完整研究正文 [原文](https://example.com/a)\n````\n')
         self.write_delivery_metadata()
         meta = json.loads((self.out / 'metadata.json').read_text())
         subprocess.run(['git', 'init', '-q', str(self.root)], check=True)
@@ -596,12 +631,12 @@ class AutomationResultTests(unittest.TestCase):
             automation.validate_result(self.task, self.result, self.out)
         self.assertEqual(path.read_text(), original)
         self.result['report_markdown'] = ('## 完整待审稿\n### docs/current.md\n````markdown\n'
-                                          '---\nslug: /current\n---\n新版观点，引用历史页。\n````\n')
+                                          '---\nslug: /current\n---\n新版观点，引用历史页。[依据](https://example.com/a)\n````\n')
         self.assertEqual(automation.validate_result(self.task, self.result, self.out)[0], 'completed')
 
     def test_governance_delivery_seals_initial_draft_for_one_step_approval(self):
         self.task.update(id='knowledge-base-governance', title='知识库治理')
-        self.result['report_markdown'] = ('# 修正 TLS 建议\n\n简短理由。\n\n<details>\n<summary>完整待审稿</summary>\n\n'
+        self.result['report_markdown'] = ('# 修正 TLS 建议\n\n简短理由。[依据](https://example.com/a)\n\n<details>\n<summary>完整待审稿</summary>\n\n'
                                           '## 完整待审稿\n### docs/example.md\n````markdown\n完整正文\n````\n\n</details>')
         self.write_delivery_metadata()
         meta = json.loads((self.out / 'metadata.json').read_text())
@@ -625,7 +660,7 @@ class AutomationResultTests(unittest.TestCase):
 
     def test_incomplete_initial_draft_cannot_be_delivered_as_ready(self):
         self.task.update(id='knowledge-base-governance', title='知识库治理')
-        self.result['report_markdown'] = '## 完整待审稿\n只有提纲，没有完整文件。'
+        self.result['report_markdown'] = '## 完整待审稿\n只有提纲，没有完整文件。[依据](https://example.com/a)'
         self.write_delivery_metadata()
         with patch.object(automation, 'destination', return_value='owner/public'), patch.object(automation, 'gh') as api:
             with self.assertRaisesRegex(ValueError, '完整文件'):

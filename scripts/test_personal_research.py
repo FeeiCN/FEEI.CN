@@ -358,7 +358,7 @@ class PersonalResearchTests(unittest.TestCase):
         with patch.object(runner, 'run_codex', side_effect=respond):
             runner.CodexExecutor(self.out)('verify-range', 'calculate', research.CHECKS)
 
-    def test_first_prototype_needs_only_frozen_evidence_and_independent_replay(self):
+    def test_frozen_prototype_keeps_offline_replay_and_adds_live_challenge(self):
         history = [{'html_url': 'first', 'body': '研究实验 · `tsmc-guidance` · 来源'}]
         state = ledger.rebuild(history, '2027-01-01')
         audit = dict(population=24, closer=17, quarters=['2020/q4', '2021/q3', '2022/q2', '2024/q4', '2026/q2'])
@@ -372,14 +372,20 @@ class PersonalResearchTests(unittest.TestCase):
         for bad in [dict(boundary='unknown'), dict(boundary='2020/q4'), dict(outside='2026/q2')]:
             with self.assertRaises(research.Rejected):
                 research.execute('prepare', context, Mock(side_effect=[audit, self.checks, dict(objections, **bad)]))
-        call = Mock(side_effect=[audit, self.checks, objections, self.verdict])
+        live = {'items': [dict(self.objections['items'][0], topic='guidance-range-check')]}
+        with self.assertRaisesRegex(research.Rejected, 'challenge_unverified'):
+            missing = {'items': [dict(live['items'][0], sources=[])]}
+            research.execute('prepare', context, Mock(side_effect=[audit, self.checks, objections, missing]))
+        call = Mock(side_effect=[audit, self.checks, objections, live, self.verdict])
         with patch.object(sources, 'extract') as network:
             envelope = research.execute('prepare', context, call)
             network.assert_not_called()
         self.assertEqual([c.args[0] for c in call.call_args_list],
-                         ['verify-range', 'review-public', 'challenge-range', 'adjudicate'])
+                         ['verify-range', 'review-public', 'challenge-range', 'challenge', 'adjudicate'])
         result = research.public_result(envelope, '2027-01-01T00:30:00+00:00', state)
         body = result['report_markdown']
+        self.assertIn('本轮必须联网检索', call.call_args_list[3].args[1])
+        self.assertIn('offline_objections', call.call_args.args[1])
         self.assertIn('2026/q3', call.call_args.args[1])
         self.assertIn('5季仍在区间内', body)
         self.assertIn('5 组，对照均值 0.3，实验均值 0.02', body)

@@ -61,8 +61,8 @@ class DefensePublicationTests(unittest.TestCase):
         self.result = {
             'status': 'completed', 'report_markdown': '补入原文的验收方法',
             'sources': ['https://example.org/a', 'https://example.org/b'], 'artifacts': [],
-            'audit': {'summary': '已有身份检查缺少反例', 'data_cutoff': '2027-01-01', 'deduplication_reason': '新增反例'},
-            'files': [{'path': self.article, 'content': self.old + '拒绝已经过期的请求。\n'}],
+            'audit': {'summary': '检索：权限时效；核验：已有身份检查缺少反例；融入：拒绝过期请求', 'data_cutoff': '2027-01-01', 'deduplication_reason': '新增反例'},
+            'files': [{'path': self.article, 'content': self.old + '拒绝已经过期的请求。[原文](https://example.org/a)\n'}],
         }
 
     def put(self, name, text):
@@ -113,7 +113,7 @@ class DefensePublicationTests(unittest.TestCase):
     def add_article(self):
         self.result['files'] = [
             {'path': str(Path(self.article).with_name('撤销.md')),
-             'content': "---\nslug: /revoke\ntitle: 撤销\nicon: lock-icon\ndescription: 审批撤销\npublished_at: '2027-01-01'\n---\n检查旧会话。\n"},
+             'content': "---\nslug: /revoke\ntitle: 撤销\nicon: lock-icon\ndescription: 审批撤销\npublished_at: '2027-01-01'\n---\n检查旧会话。[依据](https://example.org/a)\n"},
             {'path': self.guide, 'content': self.intro + '\n用[权限回收](/revoke)核对旧会话。\n'},
         ]
 

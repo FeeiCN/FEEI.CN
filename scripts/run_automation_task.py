@@ -180,8 +180,8 @@ class CodexExecutor:
     def __call__(self, phase, prompt, schema):
         remaining = int(self.deadline - time.monotonic())
         reserved = PHASE_TIMEOUTS['review'] if phase.startswith('revise-') else 0
-        reserved = {'research': 780, 'verify-range': 780, 'format-public': 630, 'review-public': 480,
-                    'challenge': 180, 'challenge-range': 180}.get(phase, reserved)
+        reserved = {'research': 780, 'verify-range': 960, 'format-public': 630, 'review-public': 480,
+                    'challenge': 180, 'challenge-range': 360}.get(phase, reserved)
         if phase == 'improve':
             reserved = 300
         if remaining <= 0:

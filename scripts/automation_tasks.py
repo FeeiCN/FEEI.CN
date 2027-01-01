@@ -2,6 +2,7 @@
 """Read documented automation prompts and validate/deliver actual run results."""
 import argparse
 import hashlib
+from ipaddress import ip_address
 import json
 import os
 from pathlib import Path
@@ -12,7 +13,7 @@ from datetime import date, datetime, timedelta, timezone
 from concurrent.futures import ThreadPoolExecutor
 import gzip
 from urllib.error import HTTPError, URLError
-from urllib.parse import quote, urlparse
+from urllib.parse import quote, unquote, urlparse
 from urllib.request import Request, urlopen
 from zoneinfo import ZoneInfo
 
@@ -34,6 +35,7 @@ RESEARCH = WRITING_TASKS | {'hk-ipo-alerts'}
 REVIEW = RESEARCH | {'knowledge-base-governance'}
 PERSONAL = {'personal-health-trend-research', 'update-weight-wallpaper', 'daily-personal-record'}
 READING = {'daily-reading-selection', 'weekly-reading-review'}
+ONLINE_RESEARCH = REVIEW | goals.NEW | READING | {'personal-health-trend-research', personal_research.TASK}
 SCHEMA = {
     'type': 'object', 'additionalProperties': False,
     'properties': {
@@ -125,6 +127,10 @@ def task_prompt(t):
         if delivery == 'issue':
             sections.append('issue-writing')
     parts = [prompt(COMMON)]
+    if task in ONLINE_RESEARCH:
+        parts.append(prompt(COMMON, section='online-research'))
+        if task != personal_research.TASK:
+            parts.append(prompt(COMMON, section='research-audit'))
     parts.extend(prompt(COMMON, section=name) for name in sections)
     if task in RESEARCH:
         parts.append(research_sources())
@@ -473,6 +479,60 @@ def validate_research_draft(report, files=None, *, defense_task=False):
             raise ValueError(f'{name}: 研究待审稿缺少文章正文')
 
 
+def external_source(url):
+    parsed = urlparse(url)
+    host = (parsed.hostname or '').lower().rstrip('.')
+    if (not host or '.' not in host or parsed.username is not None or any(c.isspace() for c in url)
+            or host.endswith(('.localhost', '.internal', '.local'))):
+        return False
+    try:
+        return ip_address(host).is_global
+    except ValueError:
+        pass
+    if any(host == site or host.endswith('.' + site) for site in ('feei.cn', 'wufeifei.com')):
+        return False
+    repo = os.getenv('GITHUB_REPOSITORY', 'FeeiCN/FEEI.CN').lower()
+    path = unquote(parsed.path).lower().strip('/') + '/'
+    if host in ('github.com', 'www.github.com', 'raw.githubusercontent.com', 'api.github.com'):
+        if path.removeprefix('repos/').startswith(repo + '/'):
+            return False
+    return True
+
+
+def validate_online_research(task, result, report, out):
+    if task not in ONLINE_RESEARCH or result['status'] == 'blocked':
+        return
+    if task == 'weekly-reading-review' and result['status'] == 'no_update' and result == reading_review_preflight(out):
+        return
+    external = [url for url in result['sources'] if external_source(url)]
+    if not external:
+        raise ValueError('研究缺少本轮核验的站外原文')
+    if task == personal_research.TASK:
+        return  # The separate candidate and objection schemas are checked before rendering.
+    summary = result['audit']['summary']
+    fields = re.split(r'(检索|核验|融入)[：:]', summary.strip(), maxsplit=3)
+    if (fields[0] or fields[1::2] != ['检索', '核验', '融入']
+            or any(not value.strip(' ；;。\n\t') for value in fields[2::2])):
+        raise ValueError('研究摘要须记录检索问题、核验发现和融入位置或无增量原因')
+    if result['status'] == 'completed':
+        if task in WRITING_TASKS:
+            if 'files' in result:
+                texts = [f['content'] for f in result['files'] if f['path'].endswith(('.md', '.mdx'))]
+            else:
+                from scheduled_issue_review import draft_contents
+                texts = draft_contents(report).values()
+            paragraphs = []
+            for text in texts:
+                body = re.sub(r'\A---\n.*?\n---\n', '', text, count=1, flags=re.S)
+                for line in body.splitlines():
+                    prose = re.sub(r'\[[^\]]*\]\(https?://[^)]*\)|https?://\S+', '', line)
+                    if re.search(r'\w', prose) and not line.lstrip().startswith('#'):
+                        paragraphs.append(line)
+            report = '\n'.join(paragraphs)
+        if not any(re.search(re.escape(url) + r'(?=$|[\s)>\]，。；、])', report) for url in external):
+            raise ValueError('交付正文缺少与本轮站外来源对应的引用')
+
+
 def validate_result(t, result, out):
     if set(result) not in (set(SCHEMA['required']), set(SCHEMA['required']) | {'files'}):
         raise ValueError('结果字段不符合 schema')
@@ -498,7 +558,8 @@ def validate_result(t, result, out):
     for url in result['sources']:
         if not isinstance(url, str) or urlparse(url).scheme not in {'https', 'http'} or not urlparse(url).netloc:
             raise ValueError('无效的来源 URL')
-    if status == 'completed' and t['id'] in RESEARCH and len(set(result['sources'])) < RESEARCH_MIN_SOURCES:
+    if status == 'completed' and t['id'] in RESEARCH and len(
+            {url.split('#', 1)[0] for url in result['sources']}) < RESEARCH_MIN_SOURCES:
         raise ValueError(f'研究结果缺少至少 {RESEARCH_MIN_SOURCES} 个不同的本轮核验来源')
     if status == 'no_update' and not result['sources']:
         raise ValueError('无更新结果必须记录实际检查的来源')
@@ -546,6 +607,7 @@ def validate_result(t, result, out):
         with Image.open(image) as img:
             if img.size != (1320, 2868):
                 raise ValueError('壁纸尺寸必须为 1320×2868')
+    validate_online_research(t['id'], result, report, out)
     return status, report
 
 

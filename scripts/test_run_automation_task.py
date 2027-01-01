@@ -34,9 +34,9 @@ class WritingLoopTests(unittest.TestCase):
             'status': 'completed', 'report_markdown': (
                 '# 一个问题\n\n## 完整待审稿\n### docs/一个问题.md\n````markdown\n'
                 '---\nslug: /one-question\ntitle: 一个问题\nicon: book-icon\n'
-                'description: 解释一个问题的原因。\n---\n有来源的完整初稿。\n````\n'),
+                'description: 解释一个问题的原因。\n---\n有来源的完整初稿。[原文](https://example.com/a)\n````\n'),
             'sources': ['https://example.com/a', 'https://example.com/b'], 'artifacts': [],
-            'audit': {'summary': '核验两份来源', 'data_cutoff': '2026-11-07', 'deduplication_reason': '包含新增分析'},
+            'audit': {'summary': '检索：事件原文；核验：两份来源一致；融入：正文补充适用条件', 'data_cutoff': '2026-11-07', 'deduplication_reason': '包含新增分析'},
         }
         self.brief = {'reader': '工程师', 'question': '为什么失效', 'takeaway': '理解机制', 'scope': '一个案例'}
         self.calls = []
@@ -212,6 +212,8 @@ class WritingLoopTests(unittest.TestCase):
                 self.assertNotIn('result.files', phases['review'])
                 self.assertIn('findings 返回空数组', phases['review'])
                 self.assertNotIn('no_update', phases['revise'])
+                self.assertIn('融入：具体位置', phases['revise'])
+                self.assertIn('独立检索并打开一手来源', phases['review'])
 
     def test_withdrawn_cause_does_not_require_another_experiment(self):
         original = copy.deepcopy(self.result)

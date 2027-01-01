@@ -10,10 +10,13 @@
   --ifm-font-color-base: #262626;
   --ifm-background-color: #fafafa;
   --ifm-background-surface-color: #ffffff;
-  --feei-text-secondary: #666666;
+  --feei-heading: #191919;
+  --feei-text-secondary: #525252;
   --feei-text-muted: #707070;
   --feei-border: #e5e5e5;
-  --feei-link-underline: #999999;
+  --feei-link-underline: #858585;
+  --feei-control-radius: 6px;
+  --feei-surface-subtle: #f7f7f7;
 }
 
 [data-theme='dark'] {
@@ -27,10 +30,16 @@
   --ifm-font-color-base: #ededed;
   --ifm-background-color: #111111;
   --ifm-background-surface-color: #181818;
-  --feei-text-secondary: #a3a3a3;
+  --feei-heading: #f5f5f5;
+  --feei-surface-subtle: #222;
+  --feei-text-secondary: #bdbdbd;
   --feei-text-muted: #969696;
   --feei-border: #2a2a2a;
-  --feei-link-underline: #808080;
+  --feei-link-underline: #929292;
+}
+
+.theme-doc-markdown :is(h1, h2, h3) {
+  color: var(--feei-heading);
 }
 
 ::selection {
@@ -184,11 +193,16 @@
 }
 .topic-guide li:focus-within { outline: 1px solid var(--ifm-color-emphasis-500); }
 .theme-doc-markdown .topic-guide.security-overview li { padding: 0; }
-.security-overview li::before,
-.security-overview li > a:first-child::after { content: none; }
+.security-overview li::before { content: none; }
+.security-overview li > a:first-child::after {
+  grid-column: -2;
+  grid-row: 1;
+  align-self: center;
+  color: var(--feei-text-muted);
+}
 .theme-doc-markdown .security-overview li > a:first-child:not(.hash-link) {
   display: grid;
-  grid-template-columns: 9em 1fr;
+  grid-template-columns: 9em 1fr auto;
   gap: 3px 12px;
   padding-block: 12px;
   line-height: 1.5;
@@ -197,10 +211,10 @@
 .security-overview small { margin: 0; font-size: 14px; line-height: 1.6; text-wrap: pretty; }
 @media (max-width: 660px) {
   .theme-doc-markdown .security-overview li > a:first-child:not(.hash-link) {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr) auto;
     padding-block: 10px;
   }
-  .security-overview small { font-size: 13px; }
+  .security-overview small { grid-column: 1 / -1; font-size: 13px; }
 }
 .security-flow, .security-roles, .security-journey {
   margin: 1.3rem 0;

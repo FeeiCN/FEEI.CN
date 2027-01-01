@@ -32,6 +32,8 @@ export default function PanoramaGraph({index, selected, evidence, evidenceLoadin
   const [showCoreLines, setShowCoreLines] = useState(true);
   const legalEdges = useMemo(() => edges.filter(edge => legalRelationTypes.includes(edge.predicate)), [edges]);
   const [page, setPage] = useState(1);
+  const [showFilters, setShowFilters] = useState(false);
+  const filterCount = [kind, topic, extended].filter(Boolean).length;
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   const [retry, setRetry] = useState(0);
   const canvasRef = useRef<HTMLDivElement>(null);
@@ -197,11 +199,17 @@ export default function PanoramaGraph({index, selected, evidence, evidenceLoadin
     <h2>看懂法律、规定与标准怎样关联</h2>
     <p className={styles.hint}>从一份文件出发，读清名称和关系，再沿连线继续查。所有关系都有原文依据；目录仅用于检索。</p>
     <div className={styles.filters}>
-      <div><label htmlFor="panorama-query">搜索文件</label><Input id="panorama-query" value={query} placeholder="个人信息保护法、数据出境、GB/T 35273" onChange={event => onFilter({oq: event.target.value})} /></div>
-      <div><label htmlFor="panorama-kind">文件类别</label><NativeSelect.Root><NativeSelect.Field id="panorama-kind" value={kind} onChange={event => onFilter({okind: event.target.value})}><option value="">全部类别</option>{Object.entries(fileKindLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</NativeSelect.Field><NativeSelect.Indicator /></NativeSelect.Root></div>
-      <div><label htmlFor="panorama-topic">按目录筛选</label><NativeSelect.Root><NativeSelect.Field id="panorama-topic" value={topic} onChange={event => onFilter({otopic: event.target.value})}><option value="">全部目录</option>{topics.map(value => <option key={value} value={value}>{topicLabel(value)}</option>)}</NativeSelect.Field><NativeSelect.Indicator /></NativeSelect.Root></div>
-      <div><label htmlFor="panorama-scope">收录范围</label><NativeSelect.Root><NativeSelect.Field id="panorama-scope" value={extended ? 'extended' : ''} onChange={event => onFilter({oscope: event.target.value})}><option value="">全部站内资料</option><option value="extended">含仅被引用的标准</option></NativeSelect.Field><NativeSelect.Indicator /></NativeSelect.Root></div>
-      <Button variant="outline" onClick={() => {onFilter({oq: '', okind: '', otopic: '', oscope: ''}); setShowLines(false); setShowCoreLines(true);}}>重置筛选</Button>
+      <div><label htmlFor="panorama-query">搜索文件</label><Input id="panorama-query" value={query} placeholder="文件名、主题或标准号" onChange={event => onFilter({oq: event.target.value})} /></div>
+      <Button variant="outline" className={styles.filterToggle} aria-controls="panorama-options"
+        aria-expanded={showFilters} onClick={() => setShowFilters(value => !value)}>
+        {showFilters ? '收起筛选' : '更多筛选'}{filterCount > 0 && ` (${filterCount})`}
+      </Button>
+      <div className={styles.options} id="panorama-options" data-open={showFilters}>
+        <div><label htmlFor="panorama-kind">文件类别</label><NativeSelect.Root><NativeSelect.Field id="panorama-kind" value={kind} onChange={event => onFilter({okind: event.target.value})}><option value="">全部类别</option>{Object.entries(fileKindLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</NativeSelect.Field><NativeSelect.Indicator /></NativeSelect.Root></div>
+        <div><label htmlFor="panorama-topic">按目录筛选</label><NativeSelect.Root><NativeSelect.Field id="panorama-topic" value={topic} onChange={event => onFilter({otopic: event.target.value})}><option value="">全部目录</option>{topics.map(value => <option key={value} value={value}>{topicLabel(value)}</option>)}</NativeSelect.Field><NativeSelect.Indicator /></NativeSelect.Root></div>
+        <div><label htmlFor="panorama-scope">收录范围</label><NativeSelect.Root><NativeSelect.Field id="panorama-scope" value={extended ? 'extended' : ''} onChange={event => onFilter({oscope: event.target.value})}><option value="">全部站内资料</option><option value="extended">含仅被引用的标准</option></NativeSelect.Field><NativeSelect.Indicator /></NativeSelect.Root></div>
+        <Button variant="outline" onClick={() => {onFilter({oq: '', okind: '', otopic: '', oscope: ''}); setShowLines(false); setShowCoreLines(true);}}>重置筛选</Button>
+      </div>
     </div>
     <p className={styles.count} aria-live="polite">检索到 {entries.length} / {total} 份文件。{overview && <>当前范围有 {network.coreEdges.length} 条核心关系，{network.isolatedCount} 份文件暂未连接核心关系。</>}</p>
     <div className={styles.viewSwitch} aria-label="关系图阅读方式"><Button variant="outline" aria-pressed={!overview} onClick={() => setOverview(false)}>逐份读关系</Button><Button variant="outline" aria-pressed={overview} onClick={() => setOverview(true)}>全站总览 · {total} 份</Button><span>{overview ? '总览用于看分布；切回“逐份读关系”可读清文件名称与依据。' : '每次最多展开 6 个直接关联文件，支持翻页与继续展开。'}</span></div>

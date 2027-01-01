@@ -6,6 +6,9 @@ import {fileKindLabels, readableNeighborhood, type Catalog, type CatalogEntry} f
 import {relationLabels, type KnowledgeEdge} from './model';
 import styles from './panorama.module.css';
 
+const diagramWidth = 1060;
+const sideInset = 140;
+
 type Props = {
   catalog: Catalog; matches: CatalogEntry[]; extended: boolean; selected: string;
   requestedCenter: string;
@@ -37,8 +40,8 @@ export default function ReadableGraph({catalog, matches, extended, selected, req
   const gap = cardHeight + 34;
   const height = Math.max(400, rows * gap + 60);
   const positions = useMemo(() => {
-    const result = new Map([[center, {x: 550, y: height / 2}]]);
-    for (const [edges, x] of [[incoming, 150], [outgoing, 950]] as const) {
+    const result = new Map([[center, {x: diagramWidth / 2, y: height / 2}]]);
+    for (const [edges, x] of [[incoming, sideInset], [outgoing, diagramWidth - sideInset]] as const) {
       edges.forEach((edge, i) => result.set(edge.subject === center ? edge.object : edge.subject, {x, y: height / 2 + (i - (edges.length - 1) / 2) * gap}));
     }
     return result;
@@ -103,7 +106,7 @@ export default function ReadableGraph({catalog, matches, extended, selected, req
     <p className={styles.readableCount}>共 {graph.total} 个直接关联文件，本页显示 {graph.edges.length} 个。每个文件优先展示一条核心关系，全部关系可在详情中核对。筛选用于找中心文件，关联可跨目录和类别。</p>
     <div className={styles.readableDesktop}>
       <div className={styles.readableScroll} tabIndex={0} aria-label="文件关联图，可横向滚动">
-        <div className={styles.readableDiagram} style={{height}}>
+        <div className={styles.readableDiagram} style={{width: diagramWidth, height}}>
           <div ref={canvasRef} className={styles.readableCanvas} aria-hidden="true" />
           {graph.entries.map(entry => {
             const p = positions.get(entry.node.id)!;

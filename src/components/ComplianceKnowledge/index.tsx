@@ -26,10 +26,10 @@ const modes: {value: QueryMode; title: string; hint: string}[] = [
 ];
 
 const questions = [
-  {mode: 'browse', title: '这个主题有哪些资料？', description: '例如：个人信息保护', query: '个人信息', action: '找相关资料'},
-  {mode: 'impact', title: '标准换版了，要复核哪里？', description: '例如：网络安全事件分类', query: '20986', action: '查标准换版'},
-  {mode: 'missing', title: '哪些标准还缺原文？', description: '区分解读文章与标准原文', query: '', action: '找缺失原文'},
-  {mode: 'clauses', title: '某项要求具体写在哪？', description: '例如：访问控制', query: '访问控制', action: '搜具体条款'},
+  {mode: 'browse', title: '这个主题有哪些资料？', description: '例如：个人信息保护', query: '个人信息'},
+  {mode: 'impact', title: '标准换版了，要复核哪里？', description: '例如：网络安全事件分类', query: '20986'},
+  {mode: 'missing', title: '哪些标准还缺原文？', description: '区分解读文章与标准原文', query: ''},
+  {mode: 'clauses', title: '某项要求具体写在哪？', description: '例如：访问控制', query: '访问控制'},
 ];
 
 function Example({index, evidence, loading, onEvidence, onSelect, onExplore}: {
@@ -243,13 +243,13 @@ export default function ComplianceKnowledge() {
     {data.loading && !data.error && <p role="status" className={styles.loading}>正在读取{mode === 'clauses' ? '试点章节' : '合规知识'}…</p>}
     {isStart ? <>
       <div className={styles.graphEntry}>
-        <div><strong>用一张图，看全貌与关联</strong><p>沿真实关系看法律、规定和标准如何相连，再围绕一份文件查依据。</p></div>
+        <div><strong>用一张图，看全貌与关联</strong><p>看法律、规定和标准如何相连，查每条关系的依据。</p></div>
         <div className={styles.graphEntryActions}><Button variant="outline" onClick={openPanorama}>看全景 →</Button><Button variant="outline" onClick={() => openGraph(EXAMPLE_VERSION)}>查关联 →</Button></div>
       </div>
       <section aria-labelledby="compliance-question-title">
         <h2 className={styles.sectionTitle} id="compliance-question-title">你想查什么？</h2>
         <div className={styles.questionGrid}>{questions.map(question => <Button key={question.mode} variant="outline" className={styles.questionCard} onClick={() => startQuery({mode: question.mode, q: question.query, id: '', topic: '', kind: ''})}>
-          <strong>{question.title}</strong><span>{question.description}</span><span className={styles.questionAction}>{question.action} →</span>
+          <strong>{question.title}</strong><span>{question.description}</span><span className={styles.questionAction} aria-hidden="true">→</span>
         </Button>)}</div>
       </section>
       <Example index={index} evidence={data.evidenceIndex} loading={!exampleEvidence || data.evidenceLoading} onEvidence={() => setExampleEvidence(true)} onSelect={choose} onExplore={() => startQuery({mode: 'impact', q: '20986', id: EXAMPLE_VERSION})} />
@@ -274,7 +274,7 @@ export default function ComplianceKnowledge() {
       </Suspense>}
     </>}
     <div hidden={isStart || graphView || panoramaView}>
-    <Tabs.Root value={mode} onValueChange={event => update({mode: event.value, kind: '', id: ''})} variant="line" colorPalette="blue">
+    <Tabs.Root value={mode} onValueChange={event => update({mode: event.value, kind: '', id: ''})} variant="line" colorPalette="gray">
       <Tabs.List className={styles.tabs} aria-label="查询方式">
         {modes.map(item => <Tabs.Trigger key={item.value} value={item.value}>{item.title}</Tabs.Trigger>)}
       </Tabs.List>

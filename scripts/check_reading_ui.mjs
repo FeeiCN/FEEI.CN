@@ -165,6 +165,7 @@ async function check(browser, width, height, dark) {
     }
   }).toString() + ')()'});
   await page.route('**/data/**', route => {
+    if (new URL(route.request().url()).pathname.startsWith('/data/compliance/')) return route.continue();
     if (new URL(route.request().url()).pathname === '/data/hk-ipo/data.json') {
       return route.fulfill({json: {rows, trades: [], summary: {totalCount: 2, totalPnl: 80, currency: 'HKD'}}});
     }
@@ -311,7 +312,111 @@ async function check(browser, width, height, dark) {
   await checkAccessibility(page, '[aria-label="港股打新交易明细"]');
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
   await checkArticleDetails(page, goto, width, dark);
+  await checkVisualLayout(page, goto, width, dark);
   await page.close();
+}
+
+async function checkVisualLayout(page, goto, width, dark) {
+  const mobile = width <= 640;
+  const capture = async name => {
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+    assert.ok(overflow <= 1, `${name} 在 ${width}px 下溢出 ${overflow}px`);
+    if (process.env.FEEI_VISUAL_DIR) {
+      const file = `${name}-${width}-${dark ? 'dark' : 'light'}.png`;
+      await page.screenshot({path: join(process.env.FEEI_VISUAL_DIR, file), animations: 'disabled'});
+    }
+  };
+  const visit = async path => {
+    await goto(path);
+    await page.waitForFunction(() => window.docusaurusRoot);
+    await page.evaluate(() => document.fonts.ready);
+    await expect(page.locator('html')).toHaveAttribute('data-theme', dark ? 'dark' : 'light');
+  };
+
+  await visit('/');
+  for (const name of ['概览', '精选阅读', '年度总结']) {
+    await page.getByRole('tab', {name, exact: true}).click();
+    await expect(page.getByRole('tab', {name, exact: true})).toHaveAttribute('aria-selected', 'true');
+    const scene = await page.locator('main canvas').boundingBox();
+    const footer = await page.locator('main footer').boundingBox();
+    assert.ok(scene.height > 0 && scene.y + scene.height <= footer.y + 1, `${name} 粒子进入页脚`);
+    await capture(name);
+  }
+  await visit('/security-engineering/');
+  await expect(page.locator('.security-overview a').first()).toBeVisible();
+  await capture('专题');
+  await visit('/ai-personal-to-org-efficiency/');
+  if (width >= 1280) {
+    const toc = page.locator('aside[aria-label="文章目录"] .table-of-contents');
+    await expect(toc.locator('a[aria-current="location"]').first()).toHaveCSS('font-weight', '600');
+    await expect(toc.locator(':scope > li > a:not([aria-current])').first()).toHaveCSS('font-weight', '500');
+    await expect(toc.locator('ul li a:not([aria-current])').first()).toHaveCSS('font-weight', '400');
+  }
+  await capture('长文');
+  await visit('/security-design/');
+  const article = page.locator('article .theme-doc-markdown');
+  const comparison = article.locator('.feei-table-comparison').first();
+  const table = article.locator('.feei-table-wrap').filter({hasText: '上午审批'}).first();
+  await expect(article.locator('.markdownImageCaption').first()).toBeVisible();
+  const longLabel = article.locator('.feei-table-wrap[data-long-labels]').first();
+  await expect(longLabel).toBeVisible();
+  if (mobile) {
+    await comparison.getByRole('button', {name: '晚上执行'}).click();
+    await expect(comparison.locator('dd')).toHaveCount(2);
+    await expect(comparison.locator('dd').last()).toContainText('暂停并要求重新审批');
+    await expect(table).toBeHidden();
+    await capture('分步阅读');
+    await comparison.getByRole('button', {name: '全表'}).click();
+    await expect(table).toBeVisible();
+    await expect(table).toHaveAttribute('tabindex', '0');
+    const first = table.locator('tbody td').first();
+    await expect(first).toHaveCSS('position', 'sticky');
+    const before = await first.boundingBox();
+    await table.evaluate(el => {el.scrollLeft = el.scrollWidth;});
+    assert.ok(await table.evaluate(el => el.scrollLeft > 0));
+    assert.ok(Math.abs((await first.boundingBox()).x - before.x) < 2, '横滑后环节名称移出了表格');
+    await capture('全表');
+  } else {
+    await expect(comparison).toBeHidden();
+    await expect(table).toBeVisible();
+    assert.ok((await longLabel.locator('th').first().boundingBox()).width > (await table.locator('th').first().boundingBox()).width);
+  }
+  await visit('/about/');
+  await checkAccessibility(page, 'article h1');
+  await capture('关于');
+  await visit('/compliance-knowledge/');
+  const questions = page.locator('section[aria-labelledby="compliance-question-title"] button');
+  await expect(questions).toHaveCount(4);
+  await expect(page.getByText('用一个真实例子看懂')).toBeVisible();
+  if (width === 390) await expect(questions.last()).toBeInViewport({ratio: 1});
+  await capture('查询');
+  await page.getByRole('button', {name: '看全景 →'}).click();
+  await expect(page.locator('#panorama-query')).toBeVisible();
+  if (mobile) {
+    const filters = page.locator('button[aria-controls="panorama-options"]');
+    await expect(page.locator('#panorama-kind')).toBeHidden();
+    await filters.click();
+    await page.locator('#panorama-kind').selectOption({index: 1});
+    await filters.click();
+    await expect(filters).toContainText('(1)');
+    await filters.click();
+    await page.getByRole('button', {name: '重置筛选'}).click();
+    await expect(page.locator('#panorama-kind')).toHaveValue('');
+    await filters.click();
+  } else await expect(page.locator('#panorama-kind')).toBeVisible();
+  await capture('全景');
+  if (!mobile) {
+    const diagram = page.locator('[aria-label="文件关联图，可横向滚动"]');
+    await expect(diagram).toBeVisible();
+    assert.ok(await diagram.evaluate(el => el.scrollWidth <= el.clientWidth + 1), '桌面图谱未完整显示');
+    await page.setViewportSize({width: 1024, height: 768});
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
+    await diagram.focus();
+    await page.keyboard.press('ArrowRight');
+    await expect.poll(() => diagram.evaluate(el => el.scrollLeft)).toBeGreaterThan(0);
+    await capture('平板图谱');
+  }
+  console.log(width, '首页边界、目录层级、图表、关于页与合规查询检查通过');
 }
 
 async function checkArticleDetails(page, goto, width, dark) {

@@ -277,8 +277,8 @@
 .security-roles > div { gap: .5rem; }
 .security-roles a { flex: 1; }
 .security-roles small { display: block; font-size: .85rem; }
-.markdown:has(.security-roles) .article-diagram :is(.article-diagram-main, .article-diagram-control) rect {
-  fill: var(--ifm-color-emphasis-100);
+.markdown:has(.security-roles) .article-diagram .diagram-node[data-tone] {
+  background: var(--ifm-color-emphasis-100);
 }
 .security-journey li {
   border-top: 1px solid var(--feei-border);

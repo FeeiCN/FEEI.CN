@@ -1,5 +1,6 @@
 import resumePdfPlugin from './plugins/resumePdfPlugin';
 import readingTemplate from './plugins/readingTemplate';
+import rehypeDiagrams from './plugins/rehypeDiagrams';
 import rehypeShiki from './plugins/rehypeShiki';
 import pagePerformancePlugin from './plugins/pagePerformancePlugin';
 import {themes as prismThemes} from 'prism-react-renderer';
@@ -39,7 +40,7 @@ const config: Config = {
     {tagName: 'meta', attributes: {name: 'theme-color', content: '#ffffff'}},
     {tagName: 'link', attributes: {rel: 'icon', href: staticAssetUrl('/img/feei-icon.svg'), type: 'image/svg+xml'}},
   ],
-  presets: [['classic', {docs: {routeBasePath: '/', sidebarPath: './sidebars.ts', beforeDefaultRemarkPlugins: [remarkStaticMedia], remarkPlugins: [remarkMath], rehypePlugins: [rehypeKatex, rehypeComplianceReferences, rehypeShiki], async sidebarItemsGenerator(args) { const items = await args.defaultSidebarItemsGenerator(args); return attachDocFrontMatterToSidebar(items, args.docs); }, editUrl: 'https://github.com/FeeiCN/FEEI.CN/tree/main/'}, blog: false, sitemap: {ignorePatterns: ['/security-event-research-task-prompt{,/}', '/my-playlist{,/}']}, theme: {customCss: [...(process.env.NODE_ENV === 'production' ? [] : [require.resolve('katex/dist/katex.min.css')]), './src/css/custom.css', './src/css/neutral.css', './src/css/reading.css', './src/css/sliding-indicator.css', './src/css/friend-links.css', './src/css/year-records.css', './src/css/contact.css']}} satisfies Preset.Options]],
+  presets: [['classic', {docs: {routeBasePath: '/', sidebarPath: './sidebars.ts', beforeDefaultRemarkPlugins: [remarkStaticMedia], remarkPlugins: [remarkMath], rehypePlugins: [rehypeKatex, rehypeComplianceReferences, rehypeDiagrams, rehypeShiki], async sidebarItemsGenerator(args) { const items = await args.defaultSidebarItemsGenerator(args); return attachDocFrontMatterToSidebar(items, args.docs); }, editUrl: 'https://github.com/FeeiCN/FEEI.CN/tree/main/'}, blog: false, sitemap: {ignorePatterns: ['/security-event-research-task-prompt{,/}', '/my-playlist{,/}']}, theme: {customCss: [...(process.env.NODE_ENV === 'production' ? [] : [require.resolve('katex/dist/katex.min.css')]), './src/css/custom.css', './src/css/neutral.css', './src/css/reading.css', './src/css/sliding-indicator.css', './src/css/friend-links.css', './src/css/year-records.css', './src/css/contact.css']}} satisfies Preset.Options]],
   themes: ['@docusaurus/theme-mermaid'],
   plugins: [pagePerformancePlugin, docMtimePlugin, copyMarkdownPlugin, homeRecordsPlugin, complianceOntologyPlugin, [fastSearchPlugin, searchOptions], developmentMemoryPlugin, siteShareImagePlugin, resumePdfPlugin], clientModules: ['./src/clientModules/slidingIndicator.ts', './src/clientModules/linkIntent.ts', './src/clientModules/readingPosition.ts', './src/clientModules/readingVitals.ts'],
   themeConfig: {

@@ -12,7 +12,7 @@ import DocItemContent from '@theme/DocItem/Content';
 import DocBreadcrumbs from '@theme/DocBreadcrumbs';
 import ContentVisibility from '@theme/ContentVisibility';
 import SidebarIcon from '@site/src/components/SidebarIcon';
-import DailyRecordSidebar from '@site/src/components/DailyRecordSidebar';
+import {diaryFor} from '../diary';
 import type {Props} from '@theme/DocItem/Layout';
 import styles from './styles.module.css';
 
@@ -23,7 +23,7 @@ export default function DocItemLayout({children}: Props): ReactNode {
   }, [metadata.permalink, metadata.unlisted]);
   const isMdx = metadata.source.endsWith('.mdx');
   const hasTOC = !frontMatter.hide_table_of_contents && toc.length > 0;
-  const diaryDate = typeof frontMatter.slug === 'string' ? frontMatter.slug.match(/^\/(\d{4}-\d{2}-\d{2})\/?$/)?.[1] : undefined;
+  const diary = diaryFor(frontMatter.slug);
   const [tocCollapsed, toggleTOC] = useRailPreference('right');
 
   return (
@@ -37,23 +37,23 @@ export default function DocItemLayout({children}: Props): ReactNode {
           <DocItemContent>{children}</DocItemContent>
           <DocItemFooter />
         </article>
-        {diaryDate ? <div className={styles.diaryPaginator}><DocItemPaginator /></div> : <DocItemPaginator />}
+        {diary ? <div className={styles.diaryPaginator}><DocItemPaginator /></div> : <DocItemPaginator />}
       </div>
       {!isMdx && (
-        <aside className={clsx(styles.desktopTOC, diaryDate && styles.diaryRail)} aria-label={diaryDate ? '日记回顾' : hasTOC ? '文章目录' : '阅读侧栏'}>
-          {hasTOC && !diaryDate && !tocCollapsed && <div className={styles.toolbar}>
+        <aside className={clsx(styles.desktopTOC, diary && styles.diaryRail)} aria-label={diary ? '日记回顾' : hasTOC ? '文章目录' : '阅读侧栏'}>
+          {hasTOC && !diary && !tocCollapsed && <div className={styles.toolbar}>
             本页目录<div data-rail-actions />
           </div>}
           <div className={styles.tocContent} data-doc-toc-scroll>
-            {diaryDate && <DailyRecordSidebar key={diaryDate} date={diaryDate} />}
+            {diary && <diary.Sidebar key={diary.date} date={diary.date} />}
             {hasTOC && <ReadingGuide key={metadata.permalink} />}
           </div>
           <button
             type="button"
             className={`docRailToggle ${styles.tocCollapseButton}`}
             aria-expanded={!tocCollapsed}
-            aria-label={tocCollapsed ? diaryDate ? '展开回顾' : '展开目录' : diaryDate ? '收起回顾' : '收起目录'}
-            title={tocCollapsed ? diaryDate ? '展开回顾' : '展开目录' : diaryDate ? '收起回顾' : '收起目录'}
+            aria-label={tocCollapsed ? diary ? '展开回顾' : '展开目录' : diary ? '收起回顾' : '收起目录'}
+            title={tocCollapsed ? diary ? '展开回顾' : '展开目录' : diary ? '收起回顾' : '收起目录'}
             onClick={toggleTOC}>
             <SidebarIcon icon="arrow-big-left-dash-icon" disableHover />
           </button>

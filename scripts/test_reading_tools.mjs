@@ -92,6 +92,50 @@ test('按需创建并复用页面组件，保留预加载和移动导航查找�
   assert.ok(registry.includes(entry('@generated/docs.json')));
 });
 
+test('直达文章先匹配当前路由，保留动态路由和大小写冲突的优先级', () => {
+  function order(path, exact = true) {
+    const source = `export default [{path: '/', routes: [
+      {path: '${path}', exact: ${exact}, component: ComponentCreator('${path}', 'ab')},
+      {path: '/current/', exact: true, sidebar: 'docs', component: ComponentCreator('/current/', 'cd')}
+    ]}, {path: '*'}];`;
+    const code = lazyRoutes.call({resourcePath: 'routes.js'}, source).replace('export default siteRoutes;', 'siteRoutes;');
+    const routes = runInNewContext(code, {window: {location: {pathname: '/current/'}}});
+    assert.equal(routes[1].path, '*');
+    return routes[0].routes[0].path;
+  }
+  assert.equal(order('/article/'), '/current/');
+  assert.equal(order('/章节/'), '/current/');
+  assert.equal(order('/:id/'), '/:id/');
+  assert.equal(order('/CURRENT'), '/CURRENT');
+  assert.equal(order('/', false), '/');
+});
+
+test('顶栏跳过无关的静态路径，其余路径仍交给路由匹配', () => {
+  const source = 'const activeDoc = activeVersion?.docs.find((doc) => !!matchPath(pathname, {path: doc.path})); activeDoc;';
+  const code = lazyRoutes.call({resourcePath: 'docsClientUtils.js'}, source);
+  const calls = [];
+  const docs = ['/other', '/中文', '/:id', '/current'].map(path => ({path}));
+  const found = runInNewContext(code, {
+    activeVersion: {docs}, pathname: '/CURRENT/',
+    matchPath(pathname, {path}) { calls.push(path); return path === '/current'; },
+  });
+  assert.deepEqual(calls, ['/中文', '/:id', '/current']);
+  assert.equal(found, docs.at(-1));
+});
+
+test('文章只创建已匹配的路由元素，切换时保留独立的页面标识', () => {
+  const source = `const currentDocRoute = docRoutes.find(route => route.path === pathname);
+    const docElement = renderRoutes(docRoutes); docElement;`;
+  const code = lazyRoutes.call({resourcePath: 'docsUtils.js'}, source);
+  const docRoutes = [{path: '/a/'}, {path: '/b/'}];
+  for (const {path: pathname} of docRoutes) {
+    const rendered = runInNewContext(code, {docRoutes, pathname, renderRoutes: list => list});
+    assert.equal(rendered.length, 1);
+    assert.equal(rendered[0].key, pathname);
+    assert.equal(rendered[0].path, pathname);
+  }
+});
+
 test('首屏、键盘交互、后台和超时各路径都只启动一次，且维持脚本顺序', () => {
   const template = load('../plugins/readingTemplate.ts').default;
   const script = template.match(/<script>([\s\S]+?)<\/script>/)[1];
@@ -145,6 +189,29 @@ test('各栏数据按需加载，公共包不携带所有文章摘要', () => {
   assert.match(transform('?sidebar=one'), /甲/);
   assert.doesNotMatch(transform('?sidebar=one'), /文章摘要|乙/);
   assert.throws(() => transform('?sidebar=missing'), /未知侧栏/);
+});
+
+test('手机主菜单只保留首层条目，进入具体栏目后能还原原有次序和计数', () => {
+  const {navigationIndex, menu, buildSection} = load('../src/theme/Navbar/MobileSidebar/Layout/model.ts');
+  const link = (id, label) => ({type: 'link', docId: id, label, href: '/' + id});
+  const category = {type: 'category', label: '专题', items: [link('detail', '文章正文')]};
+  const entries = [{label: '安全', docId: 'intro'}, {label: '生活', items: [{label: '健康', sidebarId: 'health'}]}];
+  const full = {docs: {intro: {sidebar: 'security'}}, docsSidebars: {
+    security: [link('intro', '安全'), category],
+    health: [link('health', '健康'), link('sport', '运动')],
+  }};
+  const navigation = {sections: navigationIndex(full, entries), latest: ''};
+  assert.doesNotMatch(JSON.stringify(navigation), /文章正文|运动/);
+  const [root] = menu({docs: {}, docsSidebars: {}}, entries, '', navigation);
+  assert.equal(root.children[0].children[0].href, '/intro');
+  const item = root.children[0].children[1];
+  assert.equal(item.count, 1);
+  const {entry, index} = item.deferred;
+  assert.equal(buildSection(full, entry).children[index].children[0].label, '文章正文');
+  const health = root.children[1].children[0];
+  assert.equal(buildSection(full, health.deferred.entry).children[1].label, '运动');
+  const path = menu(full, entries, '/detail', navigation);
+  assert.equal(path.at(-1).label, '专题');
 });
 
 test('内联样式保留明暗主题和媒体规则，增量构建能还原原始入口', () => {

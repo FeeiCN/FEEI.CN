@@ -1,6 +1,5 @@
 import type {PropSidebarItem, PropVersionMetadata} from '@docusaurus/plugin-content-docs';
-import registry from '@generated/registry';
-import {countArticles} from '@site/src/utils/countArticles';
+import {countArticles} from '../../../../utils/countArticles';
 
 export type Item = {
   label: string;
@@ -12,6 +11,7 @@ export type Item = {
   date?: string;
   incident?: boolean;
   current?: boolean;
+  deferred?: {entry: Entry; index?: number};
 };
 
 export type Entry = {
@@ -22,19 +22,7 @@ export type Entry = {
   items?: Entry[];
 };
 
-export async function loadVersion() {
-  // Reuse the docs route chunk, including on pages outside the docs provider.
-  const route = Object.values(registry).find(([, path]) =>
-    /^@generated\/docusaurus-plugin-content-docs\/default\/p\/index-[\da-f]+\.json$/.test(path));
-  if (!route) throw new Error('Missing docs route');
-  const data = await route[0]() as {
-    default?: {version: PropVersionMetadata}; version?: PropVersionMetadata; loadNavigation?: () => Promise<unknown>;
-  };
-  await data.loadNavigation?.();
-  const version = data.default?.version ?? data.version;
-  if (!version) throw new Error('Missing docs version');
-  return version;
-}
+export type NavigationIndex = {sections: Record<string, Item>; latest: string};
 
 function section(label: string, items: PropSidebarItem[], href?: string, articleLabel = label): Item {
   const children: Item[] = [];
@@ -63,24 +51,48 @@ function section(label: string, items: PropSidebarItem[], href?: string, article
   return {label, children, count: countArticles(items)};
 }
 
-export function menu(version: PropVersionMetadata, entries: Entry[], pathname: string) {
-  function build(entry: Entry): Item[] {
-    if (!entry.label) return [];
-    const {label, icon} = entry;
-    if (entry.items) {
-      const children = entry.items.flatMap(build);
-      const count = children.reduce((total, child) => total + (child.count ?? 1), 0);
-      return [{label, icon, children, count}];
-    }
-    const id = entry.sidebarId ?? (entry.docId && version.docs[entry.docId]?.sidebar);
-    const items = id && version.docsSidebars[id];
-    if (!items) return [];
-    const first = items[0];
-    const intro = first?.type === 'link' && !first.unlisted &&
-      (first.label === label || id === 'aboutMeSidebar' || first.docId === entry.docId && entry.docId);
-    return [{...section(intro ? first.label : label, intro ? items.slice(1) : items,
-      intro ? first.href : undefined), icon}];
+export function buildSection(version: PropVersionMetadata, entry: Entry, navigation?: NavigationIndex): Item | undefined {
+  const {label, icon} = entry;
+  if (!label) return;
+  if (entry.items) {
+    const children = entry.items.flatMap(child => buildSection(version, child, navigation) ?? []);
+    const count = children.reduce((total, child) => total + (child.count ?? 1), 0);
+    return {label, icon, children, count};
   }
+  const key = entry.sidebarId ?? entry.docId;
+  const summary = key && navigation?.sections[key];
+  const id = entry.sidebarId ?? (entry.docId && version.docs[entry.docId]?.sidebar);
+  const items = id && version.docsSidebars[id];
+  if (!items) return summary || undefined;
+  const first = items[0];
+  const intro = first?.type === 'link' && !first.unlisted &&
+    (first.label === label || id === 'aboutMeSidebar' || first.docId === entry.docId && entry.docId);
+  return {...section(intro ? first.label : label, intro ? items.slice(1) : items,
+    intro ? first.href : undefined), icon};
+}
+
+// At build time retain just the two levels visible in the mobile main menu.
+export function navigationIndex(version: PropVersionMetadata, entries: Entry[]) {
+  const sections: Record<string, Item> = {};
+  function collect(entry: Entry, nested: boolean) {
+    if (entry.items) return entry.items.forEach(item => collect(item, true));
+    const key = entry.sidebarId ?? entry.docId;
+    const sidebarId = entry.sidebarId ?? (entry.docId && version.docs[entry.docId]?.sidebar);
+    const item = buildSection(version, entry);
+    if (!item || !key || !sidebarId) return;
+    const source = {sidebarId, label: entry.label, icon: entry.icon, docId: entry.docId};
+    function defer(child: Item, index?: number) {
+      const {children, ...row} = child;
+      return children ? {...row, deferred: {entry: source, index}} : row;
+    }
+    sections[key] = nested ? defer(item) : {...item, children: item.children?.map(defer)};
+  }
+  entries.forEach(entry => collect(entry, false));
+  return sections;
+}
+
+export function menu(version: PropVersionMetadata, entries: Entry[], pathname: string, navigation?: NavigationIndex) {
+  const build = (entry: Entry) => buildSection(version, entry, navigation) ?? [];
   const root: Item = {label: '主菜单', children: entries.flatMap(build)};
   function locate(item: Item): Item[] | undefined {
     if (item.href?.replace(/\/$/, '') === pathname) return [];
@@ -93,7 +105,7 @@ export function menu(version: PropVersionMetadata, entries: Entry[], pathname: s
   let path = locate(root);
   if (!path) {
     for (const [sidebarId, label] of [['lifeFoundationsSidebar', '万事可成'], ['lifeProgressSidebar', '三省吾身']]) {
-      const [extra] = build({sidebarId, label});
+      const extra = buildSection(version, {sidebarId, label});
       if (extra && locate(extra)) {
         root.children!.push(extra);
         path = locate(root);
@@ -106,13 +118,13 @@ export function menu(version: PropVersionMetadata, entries: Entry[], pathname: s
   return [root, ...(path?.slice(2) ?? [])];
 }
 
-export function shortcuts(root: Item, recent: string[]) {
+export function shortcutIndex(root: Item) {
   const articles = new Map<string, Item>();
   let latest = '';
   function visit(item: Item) {
     if (item.date && item.date > latest) latest = item.date;
     const key = item.href?.replace(/\/$/, '');
-    if (key && recent.includes(key)) {
+    if (key) {
       const year = key.match(/^\/annual-review\/(\d{4})\/\d{2}$/)?.[1];
       const label = item.date ? `${item.date} · ${item.label}` : year ? `${year}年${item.label}` : item.label;
       articles.set(key, {label, href: item.href});
@@ -120,8 +132,5 @@ export function shortcuts(root: Item, recent: string[]) {
     item.children?.forEach(visit);
   }
   visit(root);
-  return {
-    latest: latest && '/' + latest,
-    history: recent.flatMap(path => articles.get(path) ?? []),
-  };
+  return {latest: latest && '/' + latest, articles};
 }

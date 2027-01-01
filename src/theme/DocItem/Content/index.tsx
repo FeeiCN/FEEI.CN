@@ -7,8 +7,7 @@ import MDXContent from '@theme/MDXContent';
 import type {Props} from '@theme/DocItem/Content';
 import DocTitleWithIcon from '@site/src/components/DocTitleWithIcon';
 import DocArticleHeader from '@site/src/components/DocArticleHeader';
-import DailyRecordMeta from '@site/src/components/DailyRecordMeta';
-import DailyRecordPhotos from '@site/src/components/DailyRecordPhotos';
+import {diaryFor} from '../diary';
 import {getDocIcon} from '@site/src/utils/docIcons';
 import styles from './styles.module.css';
 
@@ -77,7 +76,7 @@ export default function DocItemContent({children}: Props): ReactNode {
   }, [children]);
   const syntheticTitle = useSyntheticTitle();
   const {frontMatter, metadata} = useDoc();
-  const diary = typeof frontMatter.slug === 'string' && /^\/\d{4}-\d{2}-\d{2}\/?$/.test(frontMatter.slug);
+  const diary = diaryFor(frontMatter.slug);
   const icon = getDocIcon(frontMatter as Record<string, unknown>);
 
   return (
@@ -90,10 +89,10 @@ export default function DocItemContent({children}: Props): ReactNode {
           </Heading>
         </DocArticleHeader>
       )}
-      {diary && <DailyRecordMeta />}
+      {diary && <diary.Meta />}
       <ReadingMode />
       <MDXContent>{children}</MDXContent>
-      {diary && <DailyRecordPhotos />}
+      {diary && <diary.Photos />}
       <span ref={status} role="status" className={styles.feedback} />
     </div>
   );

@@ -10,6 +10,10 @@ export default function MobileSidebarToggle(): ReactNode {
   const button = useRef<HTMLButtonElement>(null);
   const wasOpen = useRef(false);
   useEffect(() => {
+    const boot = window as Window & {feeiTakeMenu?: () => boolean};
+    if (boot.feeiTakeMenu?.() && !shown) toggle();
+  }, [shown, toggle]);
+  useEffect(() => {
     if (!shown) {
       if (wasOpen.current) button.current?.focus({preventScroll: true});
       wasOpen.current = false;

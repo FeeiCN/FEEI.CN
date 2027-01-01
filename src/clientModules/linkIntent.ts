@@ -1,10 +1,11 @@
+import {limitedConnection} from './connection';
+
 type Router = {preload: (path: string) => Promise<unknown> | false; prefetch: (path: string) => Promise<unknown> | false};
 
 const pending = new Set<string>();
 
 function load(link: HTMLAnchorElement, idle = false) {
-  const network = (navigator as Navigator & {connection?: {saveData?: boolean; effectiveType?: string}}).connection;
-  if (!navigator.onLine || document.hidden || network?.saveData || /2g|3g/.test(network?.effectiveType ?? '')) return;
+  if (document.hidden || limitedConnection()) return;
   if (link.origin !== location.origin || link.pathname === location.pathname || pending.has(link.pathname) ||
       !/^https?:$/.test(link.protocol) || /\.[a-z\d]{2,8}$/i.test(link.pathname) || link.closest('[data-no-prefetch]') ||
       link.hasAttribute('download') || (link.target && link.target !== '_self') || !link.isConnected) return;
@@ -46,7 +47,7 @@ if (typeof window !== 'undefined' && process.env.NODE_ENV === 'production') {
 }
 
 export function onRouteDidUpdate() {
-  if (process.env.NODE_ENV !== 'production' || !window.requestIdleCallback) return;
+  if (process.env.NODE_ENV !== 'production' || !window.requestIdleCallback || limitedConnection()) return;
   const path = location.pathname;
   window.requestIdleCallback(() => {
     if (path !== location.pathname) return;

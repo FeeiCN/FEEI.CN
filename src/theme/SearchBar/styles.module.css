@@ -1,4 +1,3 @@
-.hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .trigger, .field, .row, .chapter, .full {
   display: flex;
   align-items: center;
@@ -24,11 +23,17 @@
 }
 .trigger kbd { margin-left: auto; border: none; box-shadow: none; background: none; font-size: 12px; }
 .trigger svg, .field svg { flex-shrink: 0; }
-.backdrop, .positioner { position: fixed; inset: 0; z-index: 2100; }
-.backdrop { background: rgb(0 0 0 / 32%); }
-.positioner { display: flex; justify-content: center; align-items: flex-start; padding: 14dvh 12px 12px; }
-.panel {
+html:has(.panel[open]) { overflow: hidden; }
+.panel::backdrop { background: rgb(0 0 0 / 32%); }
+.panel:not([open]) { display: none; }
+.panel[open] {
   display: flex;
+  position: fixed;
+  margin: 14dvh auto 0;
+  padding: 0;
+  max-width: calc(100vw - 24px);
+  white-space: normal;
+  text-align: left;
   flex-direction: column;
   width: min(620px, 100%);
   max-height: 72dvh;
@@ -40,7 +45,7 @@
   box-shadow: 0 4px 18px rgb(0 0 0 / 8%);
   font-size: 15px;
 }
-.field { padding: 14px 18px; border-bottom: 1px solid var(--feei-border); }
+.field { margin: 0; padding: 14px 18px; border-bottom: 1px solid var(--feei-border); }
 .field input { flex: 1; min-width: 0; font: inherit; font-size: 16px; background: transparent; color: inherit; border: none; outline: none; }
 .field button { position: static; padding: 3px 7px; border: 1px solid var(--feei-border); border-radius: 6px; font-size: 12px; color: var(--feei-text-secondary); }
 .list { overflow-y: auto; overscroll-behavior: contain; padding: 8px; }
@@ -54,8 +59,11 @@
   .trigger { width: 44px; height: 44px; justify-content: center; background: transparent; }
   .panel .row, .panel .chapter { min-height: 44px; }
   .trigger span, .trigger kbd { display: none; }
-  .positioner { padding-top: 12px; }
-  .panel { max-height: min(68dvh, 460px); }
+  .panel[open] {
+    margin-top: max(12px, env(safe-area-inset-top));
+    max-width: calc(100vw - 2 * max(12px, env(safe-area-inset-left), env(safe-area-inset-right)));
+    max-height: min(68dvh, 460px);
+  }
   .field button { position: static; width: 32px; height: 32px; border: none; font-size: 22px; }
   .field button span { display: none; }
   .field button::after { content: '×'; }

@@ -58,9 +58,13 @@ export default function pagePerformancePlugin(context: import('@docusaurus/types
           rules: [markdownRule, imageRule, {
             test: /[\\/]docusaurus-plugin-content-docs[\\/]default[\\/]p[\\/]index-[a-f0-9]+\.json$/,
             type: 'javascript/auto',
-            use: [path.resolve(__dirname, '../scripts/reading_version_loader.cjs')],
+            use: [{loader: path.resolve(__dirname, '../scripts/reading_version_loader.cjs'),
+              options: {entries: (context.siteConfig.themeConfig.navbar as {items: unknown[]}).items}}],
           }, {
-            test: /[\\/]\.docusaurus[\\/](?:routes|registry)\.js$/,
+            test: [
+              /[\\/]\.docusaurus[\\/](?:routes|registry)\.js$/,
+              /[\\/]@docusaurus[\\/]plugin-content-docs[\\/]lib[\\/]client[\\/](?:docsClientUtils|docsUtils)\.js$/,
+            ],
             enforce: 'pre',
             use: [path.resolve(__dirname, '../scripts/lazy_routes_loader.cjs')],
           }, {
@@ -77,6 +81,13 @@ export default function pagePerformancePlugin(context: import('@docusaurus/types
                 chunks: 'initial',
                 name: 'framework',
                 priority: 45,
+                enforce: true,
+              },
+              icons: {
+                test: /[\\/]ItsHoverIcon[\\/]icons[\\/].*\.tsx$/,
+                chunks: 'initial',
+                name: 'icons',
+                priority: 50,
                 enforce: true,
               },
               formulas: {

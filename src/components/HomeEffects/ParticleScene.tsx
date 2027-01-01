@@ -1,6 +1,6 @@
 import {useEffect, useRef, useState, type ReactNode} from 'react';
 import {useColorMode} from '@docusaurus/theme-common';
-import {Geometry, Mesh, Program, Renderer} from 'ogl';
+import {limitedConnection} from '@site/src/clientModules/connection';
 import {useHomeMotion} from './index';
 import styles from './styles.module.css';
 
@@ -81,17 +81,25 @@ export function ParticleScene(): ReactNode {
   const theme = useRef(colorMode);
   const [ready, setReady] = useState(false);
   const [generation, setGeneration] = useState(0);
-  const [canRender, setCanRender] = useState(false);
+  const [graphics, setGraphics] = useState<typeof import('ogl')>();
 
   useEffect(() => {
-    const begin = () => setCanRender(true);
-    if (window.requestIdleCallback) {
-      const id = window.requestIdleCallback(begin, {timeout: 600});
-      return () => window.cancelIdleCallback(id);
-    }
-    const timer = window.setTimeout(begin, 32);
-    return () => window.clearTimeout(timer);
-  }, []);
+    if (graphics || reducedMotion || limitedConnection()) return;
+    let active = true;
+    const begin = () => {
+      if (!active || document.hidden || limitedConnection()) return;
+      void import('ogl').then(module => { if (active) setGraphics(module); }).catch(() => {});
+    };
+    const idle = window.requestIdleCallback?.(begin, {timeout: 900});
+    const timer = idle == null ? window.setTimeout(begin, 80) : undefined;
+    document.addEventListener('visibilitychange', begin);
+    return () => {
+      active = false;
+      document.removeEventListener('visibilitychange', begin);
+      if (idle != null) window.cancelIdleCallback(idle);
+      clearTimeout(timer);
+    };
+  }, [graphics, reducedMotion]);
 
   useEffect(() => {
     preference.current = reducedMotion;
@@ -106,7 +114,8 @@ export function ParticleScene(): ReactNode {
   useEffect(() => {
     const host = hostRef.current;
     const canvas = canvasRef.current;
-    if (!canRender || !host || !canvas) return;
+    if (!graphics || !host || !canvas) return;
+    const {Geometry, Mesh, Program, Renderer} = graphics;
     const interactionHost = host.closest('section') ?? host;
     setReady(false);
     if (!canvas.getContext('webgl', {alpha: true, depth: false, antialias: false, premultipliedAlpha: false})) return;
@@ -257,7 +266,7 @@ export function ParticleScene(): ReactNode {
         gl.deleteShader(program.fragmentShader);
       }
     };
-  }, [canRender, generation]);
+  }, [graphics, generation]);
 
   return (
     <div ref={hostRef} className={styles.particleScene} data-ready={ready ? '' : undefined} aria-hidden="true">

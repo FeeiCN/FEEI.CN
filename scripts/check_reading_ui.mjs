@@ -16,6 +16,13 @@ const rows = ['测试甲', '测试乙'].map((stockName, index) => ({
   pnl: index ? -20 : 100, pnlPct: index ? -2 : 10,
 }));
 
+function watchClientErrors(page) {
+  page.on('pageerror', error => errors.push(error.message));
+  page.on('console', message => {
+    if (message.type() === 'error' && message.text().includes('onRecoverableError')) errors.push(message.text());
+  });
+}
+
 async function checkAccessibility(page, selector) {
   if (!await page.evaluate(() => Boolean(window.axe))) {
     await page.addScriptTag({path: require.resolve('axe-core/axe.min.js')});
@@ -35,6 +42,110 @@ async function checkAccessibility(page, selector) {
   }
 }
 
+async function checkFirstTap(browser) {
+  const page = await browser.newPage({
+    viewport: {width: 390, height: 844}, hasTouch: true, isMobile: true, colorScheme: 'dark',
+  });
+  watchClientErrors(page);
+  const button = name => page.getByRole('button', {name, exact: true});
+  const drawer = page.getByRole('dialog', {name: '导航'});
+  const search = page.getByRole('combobox', {name: '搜索文章和章节'});
+  const sidebars = () => page.evaluate(() => performance.getEntriesByType('resource')
+    .filter(entry => entry.name.includes('/assets/js/sidebar-')).length);
+  async function early(path, act) {
+    let release;
+    const hold = new Promise(resolve => { release = resolve; });
+    const intercept = async route => { await hold; await route.continue(); };
+    await page.route('**/assets/js/*.js', intercept);
+    try {
+      await page.goto(new URL(path, site.url).href, {waitUntil: 'domcontentloaded'});
+      await expect(page.locator('h1').first()).toBeVisible();
+      assert.ok(await page.evaluate(() => !window.docusaurusRoot));
+      await act();
+    } finally {
+      release();
+      await page.unrouteAll({behavior: 'wait'});
+    }
+    await page.waitForFunction(() => window.docusaurusRoot && !window.feeiTakeSearch && !window.feeiTakeMenu);
+  }
+  await early('/security-design/', async () => {
+    await button('切换导航栏').tap();
+    await expect(drawer.getByRole('link', {name: '安全目标'})).toBeVisible();
+  });
+  await expect(drawer.getByRole('link', {name: '安全目标'})).toBeVisible();
+  assert.equal(await sidebars(), 1);
+  await page.keyboard.press('Escape');
+  await expect(drawer).not.toBeVisible();
+  await expect(button('切换导航栏')).toBeFocused();
+
+  await early('/', async () => {
+    await button('切换导航栏').tap();
+    await expect(drawer.getByRole('link', {name: '精选阅读'})).toBeVisible();
+    await page.keyboard.press('Escape');
+  });
+  await expect(drawer).not.toBeVisible();
+  await button('切换导航栏').tap();
+  const group = drawer.getByRole('button', {name: /健康幸福/});
+  await expect(group).toBeVisible();
+  assert.equal(await sidebars(), 0);
+  await group.tap();
+  await expect(drawer.getByRole('link', {name: '心理健康'})).toBeVisible();
+  assert.equal(await sidebars(), 1);
+  await page.keyboard.press('Escape');
+
+  await early('/', async () => {
+    await page.keyboard.press('Control+k');
+    await expect(search).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(button('搜索')).toBeFocused();
+  });
+  await expect(search).not.toBeVisible();
+
+  await early('/security-design/', async () => {
+    await button('搜索').tap();
+    await expect(search).toBeFocused();
+    await search.fill('安全体系');
+    await search.evaluate(el => { window.firstInput = el; el.setSelectionRange(2, 2); });
+  });
+  await expect(search).toBeFocused();
+  await expect(search).toHaveValue('安全体系');
+  await expect(page.getByRole('option').first()).toBeVisible();
+  await checkAccessibility(page, '#quick-search');
+  assert.ok(await search.evaluate(el => el === window.firstInput && el.selectionStart === 2));
+  await page.keyboard.press('Escape');
+  await expect(button('搜索')).toBeFocused();
+
+  await early('/security-design/', async () => {
+    await button('本页目录').tap();
+    const link = page.getByRole('navigation', {name: '本页章节'}).getByRole('link').first();
+    const hash = await link.evaluate(el => el.hash);
+    assert.ok(hash);
+    await link.tap();
+    await expect.poll(() => new URL(page.url()).hash).toBe(hash);
+  });
+  const diaryRequests = () => page.evaluate(() => performance.getEntriesByType('resource')
+    .filter(entry => entry.name.includes('/assets/js/diary.')).length);
+  assert.equal(await diaryRequests(), 0);
+  await page.route('**/data/**', route => route.abort());
+  await page.goto(site.url.origin, {waitUntil: 'domcontentloaded'});
+  await page.waitForFunction(() => window.docusaurusRoot && !window.feeiTakeMenu);
+  await page.evaluate(() => { window.readingRoot = window.docusaurusRoot; });
+  await button('切换导航栏').tap();
+  await drawer.getByRole('link', {name: '最新日记'}).tap();
+  await expect(page.locator('[aria-label="日记时间与回顾"]')).toHaveCount(1);
+  assert.ok(await page.evaluate(() => window.readingRoot && window.readingRoot === window.docusaurusRoot));
+  assert.equal(await diaryRequests(), 1);
+  await page.reload({waitUntil: 'domcontentloaded'});
+  await page.waitForFunction(() => window.docusaurusRoot && !window.feeiTakeSearch);
+  await expect(page.locator('[aria-label="日记时间与回顾"]')).toHaveCount(1);
+  assert.equal(await diaryRequests(), 1);
+  await page.goto(new URL('/404.html', site.url).href, {waitUntil: 'domcontentloaded'});
+  await page.waitForFunction(() => window.docusaurusRoot);
+  await expect(page.locator('h1').first()).toHaveText('找不到页面');
+  await page.close();
+  console.log('入口脚本暂停时的首次点击、输入和章节跳转通过');
+}
+
 async function check(browser, width, height, dark) {
   const mobile = width < 768;
   const page = await browser.newPage({
@@ -42,7 +153,7 @@ async function check(browser, width, height, dark) {
     colorScheme: dark ? 'dark' : 'light', permissions: ['clipboard-read', 'clipboard-write'],
   });
   page.setDefaultTimeout(10000);
-  page.on('pageerror', error => { console.error(error.message); errors.push(error.message); });
+  watchClientErrors(page);
   const button = name => page.getByRole('button', {name, exact: true});
   const goto = path => page.goto(new URL(path, site.url).href, {waitUntil: 'domcontentloaded'});
   await page.addInitScript({content: vitals + '\nwindow.webVitals = webVitals;\n(' + (() => {
@@ -157,6 +268,7 @@ async function check(browser, width, height, dark) {
   await expect(search).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(button('搜索')).toBeFocused();
+  await page.waitForFunction(() => window.docusaurusRoot && !window.feeiTakeSearch);
   await page.getByRole('tab', {name: '精选阅读'}).click();
   await expect(page.locator('[role="tabpanel"][aria-label="三篇精选阅读"]')).toBeVisible();
   assert.ok(await page.evaluate(() => Array.from(document.querySelectorAll('.footer-beian-link, .footer-copyright'))
@@ -213,6 +325,7 @@ try {
   await expect(staticPage.locator('link[href*="/formulas."]')).toHaveCount(1);
   await expect(staticPage.locator('.katex .katex-mathml').first()).toHaveCSS('position', 'absolute');
   await staticPage.close();
+  if (!process.argv[2]) await checkFirstTap(browser);
   for (const size of [[1360, 850, false], [390, 844, true], [320, 568, false]]) await check(browser, ...size);
   assert.deepEqual(errors, []);
   console.log('桌面、手机和窄屏检查通过');

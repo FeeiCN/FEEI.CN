@@ -9,7 +9,8 @@ import SidebarIcon from '@site/src/components/SidebarIcon';
 import {sidebarLabel} from '@site/src/utils/sidebarLabel';
 import Magnifier from '@site/src/theme/SearchBar/Magnifier';
 import {clearRecentArticles, recentArticles} from '@site/src/utils/recentArticles';
-import {loadVersion, menu, shortcuts, type Entry, type Item} from './model';
+import {loadVersion} from './loadVersion';
+import {buildSection, menu, shortcutIndex, type Entry, type Item} from './model';
 import styles from './styles.module.css';
 
 type Frame = {item: Item; top?: number; selected?: Item};
@@ -19,21 +20,57 @@ type Version = Awaited<ReturnType<typeof loadVersion>>;
 function Navigation({version, pathname, close}: {version: Version; pathname: string; close: () => void}) {
   const {navbar} = useThemeConfig();
   const [stack, setStack] = useState<Frame[]>(() => {
-    const path = menu(version, navbar.items as Entry[], pathname);
+    const path = menu(version.version, navbar.items as Entry[], pathname, version.navigation);
     return path.map((item, i) => ({item, selected: path[i + 1]}));
   });
   const root = stack[0].item;
-  const [{latest, history}, setShortcuts] = useState(() =>
-    shortcuts(root, recentArticles().filter(path => path !== pathname)));
+  const [recent, setRecent] = useState(() => recentArticles().filter(path => path !== pathname));
+  const [links] = useState(() => shortcutIndex(root));
+  const [otherLinks, setOtherLinks] = useState<Record<string, Item>>({});
+  const latest = version.navigation?.latest || links.latest;
+  const history = recent.flatMap(path => links.articles.get(path) ?? otherLinks[path] ?? []);
+  const [pending, setPending] = useState<Item>();
+  const [failed, setFailed] = useState<Item>();
+  const request = useRef(0);
   const [showAllRecent, setShowAllRecent] = useState(false);
   const [collapsed, setCollapsed] = useState<string[]>([]);
   const list = useRef<HTMLDivElement>(null);
   const touch = useRef<{x: number; y: number} | null>(null);
   const frame = stack[stack.length - 1];
   const parent = stack[stack.length - 2]?.item;
+  useEffect(() => {
+    if (parent || !version.recentLinks || !recent.some(path => !links.articles.has(path))) return;
+    let active = true;
+    version.recentLinks().then(data => { if (active) setOtherLinks(data.default); }).catch(() => {});
+    return () => { active = false; };
+  }, [parent, recent, links, version]);
   const back = () => parent ? setStack(stack.slice(0, -1)) : close();
-  function enter(item: Item) {
-    setStack([...stack.slice(0, -1), {...frame, top: list.current!.scrollTop, selected: item}, {item}]);
+  async function enter(item: Item) {
+    const id = ++request.current;
+    let next = item;
+    setFailed(undefined);
+    setPending(undefined);
+    if (item.deferred) {
+      const {entry, index} = item.deferred;
+      setPending(item);
+      try {
+        if (!version.prepareSidebar || !entry.sidebarId) throw new Error('Missing sidebar loader');
+        await version.prepareSidebar(entry.sidebarId);
+        const group = buildSection(version.version, entry);
+        const loaded = index == null ? group : group?.children?.[index];
+        if (!loaded?.children) throw new Error('Missing sidebar section');
+        next = loaded;
+      } catch {
+        if (id === request.current) setFailed(item);
+        return;
+      } finally {
+        if (id === request.current) setPending(undefined);
+      }
+    }
+    if (!list.current || id !== request.current) return;
+    const top = list.current.scrollTop;
+    setStack(current => current.at(-1) !== frame ? current :
+      [...current.slice(0, -1), {...frame, top, selected: item}, {item: next}]);
   }
   useLayoutEffect(() => {
     const el = list.current!;
@@ -47,6 +84,7 @@ function Navigation({version, pathname, close}: {version: Version; pathname: str
     const period = item.incident && item.label.match(/^(\d{4}(?:[—–-]\d{4})?)(?:年|-)\s*(.+)$/);
     const {name, number} = sidebarLabel(period ? period[2] : item.label);
     const current = item.href?.replace(/\/$/, '') === pathname;
+    const branch = item.children || item.deferred;
     const content = <>
       {item.incident ? <span className={styles.year}>{period && period[1].replace(/[—–-]/, '–\n')}</span> :
         item.date ? <time dateTime={item.date}>{item.date.slice(-2)}</time> :
@@ -55,10 +93,11 @@ function Navigation({version, pathname, close}: {version: Version; pathname: str
         <span>{name}</span>{number && <small>{number}</small>}
       </span>
       {item.badge && <small>{item.badge}</small>}
-      {item.count != null && <small>{item.count}</small>}
-      {item.children && <span className={styles.arrow} aria-hidden>›</span>}
+      {pending === item ? <small role="status">加载中…</small> : failed === item ?
+        <small role="alert">加载失败，重试</small> : item.count != null && <small>{item.count}</small>}
+      {branch && <span className={styles.arrow} aria-hidden>›</span>}
     </>;
-    return item.children
+    return branch
       ? <button type="button" className={styles.row} key={index} data-selected={frame.selected === item || undefined}
           data-current={item.current} onClick={() => enter(item)}>{content}</button>
       : <Link className={styles.row} key={index} to={item.href!} onClick={close}
@@ -98,7 +137,7 @@ function Navigation({version, pathname, close}: {version: Version; pathname: str
                 onClick={() => setShowAllRecent(!showAllRecent)}>{showAllRecent ? '收起' : `全部 ${history.length} 篇`}</button>}
               <button type="button" className="clean-btn" aria-label="清空最近阅读" onClick={() => {
                 clearRecentArticles();
-                setShortcuts({latest, history: []});
+                setRecent([]);
                 list.current?.focus({preventScroll: true});
               }}>清空</button>
             </div>

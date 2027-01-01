@@ -1,5 +1,5 @@
 import {ChakraProvider} from '@chakra-ui/react';
-import {feeiSystem} from '@site/src/components/ui/system';
+import {getFeeiSystem} from '@site/src/components/ui/system';
 import {lazy, Suspense, useEffect, useState, type ReactNode} from 'react';
 import {useLocation} from '@docusaurus/router';
 import DeferredPlayer from '@site/src/components/GlobalMusicPlayer/DeferredPlayer';
@@ -28,7 +28,7 @@ function ArticleImages() {
 
 export default function Root({children}: {children: ReactNode}) {
   return (
-    <ChakraProvider value={feeiSystem}>
+    <ChakraProvider value={getFeeiSystem()}>
       {children}
       <DeferredPlayer />
       <ArticleImages />

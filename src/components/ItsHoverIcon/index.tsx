@@ -72,10 +72,10 @@ function createControlledIcon(RawIcon: RawIconComponent): ControlledIconComponen
       [],
     );
 
+    const hoverDisabled = useRef(disableHover);
     useEffect(() => {
-      if (disableHover) {
-        innerRef.current?.stopAnimation();
-      }
+      if (disableHover && !hoverDisabled.current) innerRef.current?.stopAnimation();
+      hoverDisabled.current = disableHover;
     }, [disableHover]);
 
     const wrapperStyle: CSSProperties = {

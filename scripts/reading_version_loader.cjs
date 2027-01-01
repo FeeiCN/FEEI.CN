@@ -13,6 +13,17 @@ module.exports = function readingVersion(source) {
     return 'export default ' + JSON.stringify({items: docsSidebars[name], titles});
   }
 
+  const entries = this.getOptions?.().entries ?? [];
+  const file = '../src/theme/Navbar/MobileSidebar/Layout/model.ts';
+  this.addDependency?.(require.resolve(file));
+  this.addDependency?.(require.resolve('../src/utils/countArticles.ts'));
+  const {menu, navigationIndex, shortcutIndex} = require('jiti')(__filename)(file);
+  const {latest, articles} = shortcutIndex(menu(version, entries, '')[0]);
+  if (new URLSearchParams(this.resourceQuery).has('recent')) {
+    return 'export default ' + JSON.stringify(Object.fromEntries(articles));
+  }
+  const navigation = {latest, sections: navigationIndex(version, entries)};
+  const recent = JSON.stringify('./' + require('node:path').basename(this.resourcePath) + '?recent');
   const imports = Object.keys(docsSidebars).map(key => {
     const path = JSON.stringify('./' + require('node:path').basename(this.resourcePath) + '?sidebar=' + encodeURIComponent(key));
     return JSON.stringify(key) + ': () => import(/* webpackChunkName: "sidebar-' + key.replace(/\W/g, '') + '" */ ' + path + ')';
@@ -27,9 +38,8 @@ export function prepareSidebar(name) {
     for (const [id, title] of titles) version.docs[id] = {id, title, sidebar: name};
   });
 }
-export function loadNavigation() {
-  return Promise.all(Object.keys(loaders).map(prepareSidebar));
-}
+export const navigation = ${JSON.stringify(navigation)};
+export const recentLinks = () => import(/* webpackChunkName: "recent-links" */ ${recent});
 export default {version};
 `;
 };

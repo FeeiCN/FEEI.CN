@@ -1,3 +1,5 @@
+import {readFileSync} from 'node:fs';
+import path from 'node:path';
 import template from '@docusaurus/core/lib/ssg/ssgTemplate.html';
 
 // Pages with inline styles can paint before competing with the first bundle.
@@ -11,25 +13,7 @@ const preload = `<% if (script === it.scripts[0] && !it.appHtml.includes('theme-
 const boot = `<script>
 (function () {
   var observer, timer, started = false;
-  var search = document.querySelector('button[data-feei-search]');
-  if (search) {
-    var pending = false;
-    function queueSearch(event) {
-      if (event.key === 'Escape') pending = false;
-      if (event.isComposing || !(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== 'k') return;
-      event.preventDefault();
-      pending = true;
-    }
-    function clicked() { pending = true; }
-    search.addEventListener('click', clicked);
-    document.addEventListener('keydown', queueSearch);
-    window.feeiTakeSearch = function () {
-      search.removeEventListener('click', clicked);
-      document.removeEventListener('keydown', queueSearch);
-      delete window.feeiTakeSearch;
-      return pending;
-    };
-  }
+  ${readFileSync(path.join(__dirname, 'earlyReading.js'), 'utf8')}
   function start() {
     if (started) return;
     started = true;

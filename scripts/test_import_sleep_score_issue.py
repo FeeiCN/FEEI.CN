@@ -67,6 +67,17 @@ class SleepScoreImportTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             submission(issue(body=text))
 
+    def test_score_in_explanation_and_duration_before_highlights(self):
+        text = BODY.replace('\n83\n', '\n').replace(
+            '睡眠\n生命体征\n7小时', '昨晚睡眠不足将得分拉低至83。\n睡眠\n生命体征\n●\n83\n6小时12分钟')
+        record = submission(issue(body=text + '\n提要\n7小时'))['record']
+        self.assertEqual(record['score'], 83)
+        self.assertEqual(record['components']['duration']['detail'], '6小时12分钟')
+        for invalid in [text.replace('至83', '至84'), '83\n' + text.replace('至83', '至84'),
+                        text.replace('至83。', '至83.5。')]:
+            with self.subTest(body=invalid), self.assertRaises(ValueError):
+                submission(issue(body=invalid))
+
     def test_multiple_scores_in_score_panel_remain_ambiguous(self):
         text = BODY.replace('\n83\n', '\n83\n82\n')
         with self.assertRaises(ValueError):

@@ -85,6 +85,11 @@ def parse_issue(issue, repo):
     totals = re.findall(r'^[ \t]*(\d{1,3})[ \t]*$', score_panel, re.M)
     if not totals:
         totals = re.findall(r'睡眠评分\s*[:：]?\s*(\d{1,3})(?!\d|\s*/)', score_panel)
+    explained = re.findall(r'将得分拉低至\s*(\d{1,3})(?=[ \t]*分?[ \t]*(?:[。!！]|$))', score_panel, re.M)
+    if not totals:
+        totals = explained
+    elif any(value != totals[0] for value in explained):
+        raise ScoreParseError(len(totals) + len(explained))
     if len(totals) != 1:
         raise ScoreParseError(len(totals))
     created = datetime.fromisoformat(issue['created_at'].replace('Z', '+00:00'))
@@ -103,7 +108,8 @@ def parse_issue(issue, repo):
     if len(grades) == 1:
         record['classification'] = grades[0]
     observations = {}
-    duration = re.findall(r'^\s*(\d+小时(?:\s*\d+分钟)?|\d+分钟)\s*$', text, re.M)
+    summary = re.split(r'^[ \t]*提要[ \t]*$', text, maxsplit=1, flags=re.M)[0]
+    duration = re.findall(r'^\s*(\d+小时(?:\s*\d+分钟)?|\d+分钟)\s*$', summary, re.M)
     if len(duration) == 1:
         observations['durationDisplay'] = duration[0]
         observations['durationPrecision'] = 'minutes' if '分钟' in duration[0] else 'display_hours'

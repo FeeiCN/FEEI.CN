@@ -4,9 +4,10 @@ import styles from './styles.module.css';
 
 const dates: Record<string, string> = require('@generated/home-records-plugin/default/articleDates.json');
 
-function articleDate(date: string) {
+function articleDate(date: string, published?: string) {
   const [year, month, day] = date.split('-');
-  return `${year}年${Number(month)}月${Number(day)}日`;
+  const monthDay = `${Number(month)}月${Number(day)}日`;
+  return published?.startsWith(`${year}-`) ? monthDay : `${year}年${monthDay}`;
 }
 
 export function ArticleByline() {
@@ -23,6 +24,6 @@ export function ArticleByline() {
     {talk && <span>演讲原稿</span>}
     {published && <span><time dateTime={published} title="首次发布">{articleDate(published)}</time></span>}
     {!talk && updated && (!published || updated > published) &&
-      <span><time dateTime={updated}>{articleDate(updated)}</time>更新</span>}
+      <span><time dateTime={updated}>{articleDate(updated, published)}</time>更新</span>}
   </div>;
 }

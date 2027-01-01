@@ -4,7 +4,6 @@
  * work well for content-centric websites.
  */
 
-@import 'katex/dist/katex.min.css';
 @import './article-diagrams.css';
 
 html {
@@ -43,6 +42,14 @@ html {
   input[type='search'][name='q'],
   select[name='search-context'] {
     font-size: 16px;
+  }
+}
+
+@media (max-width: 640px) {
+  .theme-doc-markdown p:has(> .katex) {
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
+    padding-block: 0.25em;
   }
 }
 
@@ -232,11 +239,6 @@ html:has(.main-wrapper > .docs-doc-page) {
   font-weight: 700;
 }
 
-::selection {
-  background: rgba(46, 133, 85, 0.18);
-  color: inherit;
-}
-
 .theme-doc-markdown > h1:first-child,
 .theme-doc-markdown > div:first-child + h1 {
   --ifm-h1-font-size: 2rem;
@@ -305,16 +307,23 @@ html:has(.main-wrapper > .docs-doc-page) {
   text-align: center;
   font-size: 16px;
   line-height: 1.6;
-}
-
-.theme-doc-markdown .hash-link {
-  opacity: 0;
+  opacity: 0.38;
   transition: opacity 0.15s ease;
 }
 
-.theme-doc-markdown :is(h2, h3, h4, h5, h6):hover .hash-link,
-.theme-doc-markdown .hash-link:focus-visible {
-  opacity: 0.7;
+@media (hover: hover) {
+  .theme-doc-markdown :is(h2, h3, h4, h5, h6) > .hash-link {
+    opacity: 0;
+  }
+
+  .theme-doc-markdown :is(h2, h3, h4, h5, h6):hover > .hash-link {
+    opacity: 0.7;
+  }
+}
+
+.theme-doc-markdown :is(h2, h3, h4, h5, h6) > .hash-link:is(:focus-visible, :active) {
+  opacity: 1;
+  transition: none;
 }
 
 .markdown ul,
@@ -368,8 +377,8 @@ html:has(.main-wrapper > .docs-doc-page) {
 
 .markdownImageCaption {
   display: block;
-  margin-top: 0.72rem;
-  color: var(--ifm-color-emphasis-700);
+  margin-top: 0.65rem;
+  color: var(--feei-text-secondary);
   font-family: var(--ifm-font-family-base);
   font-size: 0.86rem;
   line-height: 1.55;
@@ -443,7 +452,7 @@ html:has(.main-wrapper > .docs-doc-page) {
 
 .markdown p:not(:has(:is(.markdownImageFrame, .markdownImageBlock) ~ :is(.markdownImageFrame, .markdownImageBlock))) > .markdownImageFrame--loading,
 .markdown p:not(:has(:is(.markdownImageFrame, .markdownImageBlock) ~ :is(.markdownImageFrame, .markdownImageBlock))) > .markdownImageBlock:has(> .markdownImageFrame--loading) {
-  width: min(100%, 42rem);
+  width: 100%;
   margin: 0 auto;
 }
 
@@ -464,8 +473,36 @@ html:has(.main-wrapper > .docs-doc-page) {
   box-shadow: none;
 }
 
-[data-theme='dark'] .markdownImageCaption {
-  color: var(--ifm-color-emphasis-600);
+.markdown[data-security] .markdownImageCaption {
+  text-align: start;
+  text-wrap: pretty;
+  line-height: 1.7;
+}
+
+.markdown[data-security] .markdownImageBlock:has(img.markdownImage--wideScreenshot) {
+  margin-block: 1.25rem;
+}
+
+@media screen {
+  [data-theme='dark'] .markdown[data-security] .markdownImageFrame > img.markdownImage--wideScreenshot {
+    filter: brightness(.84);
+  }
+
+  [data-theme='dark'] .markdown[data-security] .markdownImageFrame > img.markdownImage--wideScreenshot:is(:hover, :focus-visible) {
+    filter: none;
+  }
+
+  .markdown[data-security] .markdownImageFrame--loaded:has(> img.markdownImage--wideScreenshot[role='button'])::after {
+    content: '';
+    position: absolute;
+    right: 6px;
+    top: 6px;
+    width: 24px;
+    height: 24px;
+    border-radius: var(--feei-control-radius);
+    background: rgb(255 255 255 / 88%) center / 16px no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' stroke='%23333' stroke-width='1.7' stroke-linecap='round' fill='none'%3E%3Ccircle cx='10' cy='10' r='7'/%3E%3Cpath d='M15 15l6 6M7 10h6m-3-3v6'/%3E%3C/svg%3E");
+    pointer-events: none;
+  }
 }
 
 /* Single standalone image: constrain portrait photos automatically.
@@ -481,10 +518,21 @@ html:has(.main-wrapper > .docs-doc-page) {
 
 .markdown p:not(:has(:is(.markdownImageFrame, .markdownImageBlock) ~ :is(.markdownImageFrame, .markdownImageBlock))) > .markdownImageFrame img,
 .markdown p:not(:has(:is(.markdownImageFrame, .markdownImageBlock) ~ :is(.markdownImageFrame, .markdownImageBlock))) > .markdownImageBlock > .markdownImageFrame img {
-  border-radius: 0.75rem;
+  border-radius: inherit;
+}
+
+.markdown[data-security] .markdownImageFrame:has(> img.markdownImage--wideScreenshot) {
+  border-radius: 0;
+  box-shadow: none;
+  outline: 1px solid var(--feei-border);
 }
 
 @media (max-width: 640px) {
+  .markdown[data-security] > p:has(> :only-child img.markdownImage--wideScreenshot) .markdownImageFrame {
+    margin-inline: -8px;
+    max-width: calc(100% + 16px);
+  }
+
   .markdown p:has(> :is(.markdownImageFrame, .markdownImageBlock) + :is(.markdownImageFrame, .markdownImageBlock)):not([data-justified]) {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 0.4rem;
@@ -670,8 +718,8 @@ html:has(.main-wrapper > .docs-doc-page) {
 
 /* Normalize color mode toggle button to same size as music icon */
 .navbar__items--right .clean-btn {
-  width: 2rem;
-  height: 2rem;
+  width: 32px;
+  height: 32px;
   padding: 0;
   border-radius: 50%;
   display: flex;
@@ -728,11 +776,20 @@ html:has(.main-wrapper > .docs-doc-page) {
 }
 
 @media (max-width: 996px) {
+  .navbar__inner {
+    flex-wrap: nowrap;
+  }
+  .navbar__items--right {
+    align-self: center;
+    padding-block: 0;
+  }
   .navbar__items .navbar__item {
     display: none;
   }
   .navbar__toggle {
     min-width: 44px;
+    height: 44px;
+    align-self: center;
     margin-inline-start: -10px;
     display: flex;
     align-items: center;
@@ -829,10 +886,10 @@ html:has(.main-wrapper > .docs-doc-page) {
 }
 
 .theme-doc-sidebar-menu {
-  --sidebar-text: color-mix(in srgb, var(--feei-text-secondary) 94%, var(--ifm-background-color));
+  --sidebar-text: var(--feei-text-secondary);
   --sidebar-current: var(--ifm-font-color-base);
   --sidebar-hover: var(--feei-nav-hover);
-  --sidebar-selected: color-mix(in srgb, var(--ifm-font-color-base) 5%, transparent);
+  --sidebar-selected: var(--feei-nav-selected);
   --sidebar-guide: var(--feei-nav-guide);
   --ifm-menu-link-padding-vertical: 5px;
   --ifm-menu-link-padding-horizontal: 9px;
@@ -929,15 +986,17 @@ html:has(.main-wrapper > .docs-doc-page) {
 
 .theme-doc-sidebar-menu > .menu__list-item > .menu__link,
 .theme-doc-sidebar-menu > .menu__list-item > .menu__list-item-collapsible > .menu__link {
-  font-size: 13px;
+  font-size: 13.5px;
   font-weight: 500;
+  color: color-mix(in srgb, var(--ifm-font-color-base) 65%, var(--feei-text-secondary));
 }
 
 .theme-doc-sidebar-menu .sidebarIcon {
   width: 14px;
   height: 14px;
   flex-basis: 14px;
-  color: var(--feei-text-secondary);
+  margin-top: 1px;
+  color: var(--feei-text-muted);
 }
 
 .theme-doc-sidebar-menu .menu__link:hover {
@@ -970,14 +1029,15 @@ html:has(.main-wrapper > .docs-doc-page) {
   transition: background-color var(--ifm-transition-fast) ease;
 }
 
-.theme-doc-sidebar-menu .menu__link--active::before,
-.theme-doc-sidebar-menu .menu__link--sublist.menu__link--active::before,
-.theme-doc-sidebar-menu .menu__list-item-collapsible > .menu__link--sublist.menu__link--active::before {
-  background: transparent;
+.theme-doc-sidebar-menu .menu__link[aria-current='page']::before,
+.theme-doc-sidebar-menu .menu__link--active:not(.menu__link--sublist)::before {
+  inset-block: 5px;
+  background: var(--sidebar-current);
 }
 
-.theme-doc-sidebar-menu .menu__list-item--collapsed > .menu__list .menu__link--active::before {
-  background: var(--feei-accent);
+.theme-doc-sidebar-menu .menu__link[aria-current='page'] {
+  color: var(--sidebar-current);
+  font-weight: 650;
 }
 
 .theme-doc-sidebar-menu .menu__list-item-collapsible {
@@ -1157,7 +1217,7 @@ html:has(.main-wrapper > .docs-doc-page) {
   height: 2.35rem;
   font-size: 2.35rem;
   flex: 0 0 2.35rem;
-  color: rgb(133, 133, 133);
+  color: var(--feei-text-muted);
   stroke-width: 1.6;
   vertical-align: middle;
 }
@@ -1274,6 +1334,7 @@ html:has(.main-wrapper > .docs-doc-page) {
 
 .table-of-contents > li > .table-of-contents__link {
   font-size: 13px;
+  text-wrap: pretty;
   font-weight: 500;
 }
 
@@ -1408,6 +1469,16 @@ html:has(.main-wrapper > .docs-doc-page) {
   }
 }
 
+@media (min-width: 997px) and (hover: none) {
+  .docRailToggle::before {
+    display: none;
+  }
+
+  .docRailToggle .sidebarIcon {
+    opacity: 0.65;
+  }
+}
+
 /* Give dense reference tables a stable reading hierarchy. */
 .feei-table-wrap {
   width: 100%;
@@ -1432,16 +1503,12 @@ html:has(.main-wrapper > .docs-doc-page) {
   table-layout: fixed;
 }
 
-.feei-table-wrap[data-columns='3'] > table th:nth-child(1),
-.feei-table-wrap[data-columns='3'] > table td:nth-child(1) {
-  width: 14%;
+.feei-table-wrap[data-columns='3'] > table th:first-child {
+  width: 16%;
 }
 
-.feei-table-wrap[data-columns='3'] > table th:nth-child(2),
-.feei-table-wrap[data-columns='3'] > table td:nth-child(2),
-.feei-table-wrap[data-columns='3'] > table th:nth-child(3),
-.feei-table-wrap[data-columns='3'] > table td:nth-child(3) {
-  width: 43%;
+.feei-table-wrap[data-columns='3'][data-long-labels] > table th:first-child {
+  width: 26%;
 }
 
 .feei-table-wrap[data-columns='4'] > table {
@@ -1473,11 +1540,13 @@ html:has(.main-wrapper > .docs-doc-page) {
 }
 
 .feei-table-scroll-hint {
+  position: sticky;
+  left: 0;
   display: block;
   margin-top: 0.35rem;
-  color: var(--feei-text-muted);
+  color: var(--feei-text-secondary);
   font-family: var(--ifm-font-family-base);
-  font-size: 0.72rem;
+  font-size: 12px;
   line-height: 1.4;
   text-align: right;
 }
@@ -1508,38 +1577,79 @@ html:has(.main-wrapper > .docs-doc-page) {
 }
 
 @media (max-width: 640px) {
-  .feei-table-wrap[data-columns] {
-    padding-bottom: 0.05rem;
-  }
-
   .feei-table-wrap[data-columns] > table {
-    width: max-content;
-    min-width: 36rem;
+    overflow-wrap: anywhere;
   }
 
-  .feei-table-wrap[data-scrollable='true']::after {
-    content: '›';
-    position: sticky;
-    right: 0;
-    float: right;
-    display: block;
-    width: 1.35rem;
-    height: 1.35rem;
-    margin-top: -2.1rem;
-    border-radius: 50%;
-    background: color-mix(in srgb, var(--ifm-background-surface-color) 88%, transparent);
-    color: var(--feei-text-muted);
-    font-family: var(--ifm-font-family-base);
-    font-size: 1.1rem;
-    line-height: 1.15rem;
-    text-align: center;
-    pointer-events: none;
+  .feei-table-wrap[data-columns='3'] > table {
+    width: calc(200% - 30vw);
+    min-width: 28rem;
   }
 
   .feei-table-wrap[data-columns='3'] > table th:first-child,
-  .feei-table-wrap[data-columns='3'] > table td:first-child {
-    min-width: 0;
+  .feei-table-wrap[data-columns='3'][data-long-labels] > table th:first-child,
+  .feei-table-wrap[data-columns='4'] > table th:nth-child(1) {
+    width: 30vw;
   }
+
+  .feei-table-wrap[data-columns='4'] > table {
+    min-width: 42rem;
+  }
+
+  .feei-table-wrap[data-columns='4'] > table th:nth-child(4) {
+    width: auto;
+  }
+
+  .feei-table-wrap[data-scrollable][data-pin-first] > table > :is(thead, tbody) > tr > :first-child {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    background: var(--ifm-background-surface-color);
+    box-shadow: 1px 0 var(--feei-border);
+  }
+
+  .feei-table-wrap[data-scrollable][data-pin-first] > table thead tr > :first-child,
+  .feei-table-wrap[data-scrollable][data-pin-first] > table tbody tr:nth-child(even) > :first-child {
+    background: var(--feei-surface-subtle);
+  }
+}
+
+.feei-table-comparison { display: none; }
+
+@media screen and (max-width: 640px) {
+  .feei-table-comparison { display: block; margin-bottom: 1rem; }
+  .feei-table-comparison:has(dl) + .feei-table-wrap { display: none; }
+  .feei-table-comparison [role='group'] {
+    display: flex;
+    flex-wrap: wrap;
+    border-bottom: 1px solid var(--feei-border);
+  }
+  .feei-table-comparison button {
+    flex: 1 0 auto;
+    padding: .55rem .35rem;
+    min-height: 44px;
+    border: 0;
+    border-bottom: 2px solid transparent;
+    background: transparent;
+    color: var(--feei-text-secondary);
+    font: 13px/1.5 var(--ifm-font-family-base);
+    cursor: pointer;
+  }
+  .feei-table-comparison button[aria-pressed='true'] {
+    color: var(--feei-heading);
+    border-color: currentColor;
+    font-weight: 600;
+  }
+  .feei-table-comparison dl { margin: 0; }
+  .feei-table-comparison dl > div {
+    padding-block: .7rem;
+    border-bottom: 1px solid var(--feei-border);
+  }
+  .feei-table-comparison dt {
+    color: var(--feei-text-secondary);
+    font: 500 13px/1.6 var(--ifm-font-family-base);
+  }
+  .feei-table-comparison dd { margin: .25rem 0 0; }
 }
 
 .theme-doc-markdown .standard-subclauses {
@@ -2048,13 +2158,21 @@ table.standard-consent-example .feei-table-wrap[data-columns='3'] > table :is(th
 .theme-doc-markdown .hash-link::after { content: none; }
 
 @media (hover: none), (max-width: 996px) {
+  .theme-doc-markdown :is(h2, h3, h4, h5, h6)[id]:has(> .hash-link) {
+    padding-inline-end: 16px;
+    letter-spacing: -0.025em;
+    text-wrap: balance;
+  }
   .theme-doc-markdown :is(h2, h3, h4, h5, h6) > .hash-link {
-    position: static;
-    display: inline-block;
-    vertical-align: middle;
+    inset-inline-end: -16px;
+    top: -3px;
     width: 32px;
+    height: 32px;
     line-height: 32px;
-    opacity: 0.62;
+  }
+  .theme-doc-markdown :is(h2, h3, h4, h5, h6) > .hash-link::before {
+    width: 14px;
+    height: 14px;
   }
 }
 
@@ -2064,6 +2182,15 @@ table.standard-consent-example .feei-table-wrap[data-columns='3'] > table :is(th
   border: 1px solid var(--feei-border);
   border-radius: 5px;
   overflow-wrap: anywhere;
+}
+
+.theme-doc-markdown details.alert {
+  background: var(--feei-surface-subtle);
+  color: var(--ifm-font-color-base);
+  border: 1px solid var(--feei-border);
+  border-radius: var(--feei-control-radius);
+  --docusaurus-details-decoration-color: var(--feei-text-secondary);
+  box-shadow: none;
 }
 
 .theme-doc-markdown :is(.theme-code-block, .feei-table-wrap, .theme-admonition, blockquote) {
@@ -2098,4 +2225,36 @@ table.standard-consent-example .feei-table-wrap[data-columns='3'] > table :is(th
   border-radius: 6px;
   border-color: var(--feei-border);
   background: var(--ifm-background-surface-color);
+}
+
+@media (hover: none) {
+  .theme-doc-markdown .theme-code-block > :only-child > pre {
+    padding-block-start: 28px;
+  }
+
+  .theme-doc-markdown .theme-code-block > :has(+ div > pre) {
+    min-height: 44px;
+    padding-inline-end: 92px;
+    overflow-wrap: anywhere;
+  }
+
+  .theme-doc-markdown .theme-code-block pre + div {
+    top: 2px;
+    right: 4px;
+  }
+
+  .theme-doc-markdown .theme-code-block > :not(:first-child) > pre + div {
+    top: auto;
+    bottom: calc(100% + 4px);
+  }
+
+  .theme-doc-markdown .theme-code-block button.clean-btn {
+    width: 40px;
+    height: 40px;
+    justify-content: center;
+    border-color: transparent;
+    background: transparent;
+    opacity: 0.65;
+    transition: none;
+  }
 }

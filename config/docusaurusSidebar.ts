@@ -67,10 +67,6 @@ function getDocSidebarBadge(
   };
 }
 
-function overviewLabel(categoryLabel: string | undefined): string {
-  return categoryLabel === '人工智能安全' ? '人工智能安全体系' : '总览';
-}
-
 export function attachDocFrontMatterToSidebar<
   Item extends SidebarItemWithProps,
   Doc extends LoadedDocWithFrontMatter,
@@ -284,6 +280,11 @@ export function attachDocFrontMatterToSidebar<
 
       if (item.link?.type === 'doc' && item.link.id) {
         nextItem.customProps = applyDocFields(item, item.link.id);
+        const doc = docsById.get(item.link.id);
+        const articleLabel = doc?.frontMatter?.sidebar_label ?? doc?.title;
+        if (typeof articleLabel === 'string' && articleLabel !== item.label) {
+          nextItem.customProps.articleLabel = articleLabel;
+        }
         children = children.filter((child) => child.type !== 'doc' || child.id !== item.link?.id);
       }
 
@@ -292,18 +293,7 @@ export function attachDocFrontMatterToSidebar<
       // Keep explicitly configured category index documents as navigation targets.
       if (item.link?.type !== 'doc') delete nextItem.link;
 
-      const visitedChildren = sortMonthCategories(children.map((child) => visit(child, depth + 1)));
-      nextItem.items = visitedChildren.map((child) => {
-        if (
-          child.type === 'doc'
-          && typeof item.label === 'string'
-          && typeof child.label === 'string'
-          && child.label.trim() === item.label.trim()
-        ) {
-          return {...child, label: overviewLabel(item.label)};
-        }
-        return child;
-      });
+      nextItem.items = sortMonthCategories(children.map((child) => visit(child, depth + 1)));
     }
 
     return nextItem;

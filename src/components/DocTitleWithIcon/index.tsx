@@ -11,8 +11,11 @@ type Props = {
 
 export default function DocTitleWithIcon({icon, children, className}: Props) {
   let isStandard = false;
+  let headline: unknown;
   try {
-    isStandard = (useDoc().frontMatter as Record<string, unknown>).standard_source === true;
+    const frontMatter = useDoc().frontMatter as Record<string, unknown>;
+    isStandard = frontMatter.standard_source === true;
+    headline = frontMatter.headline;
   } catch {
     // Titles can also be rendered outside documentation pages.
   }
@@ -28,7 +31,9 @@ export default function DocTitleWithIcon({icon, children, className}: Props) {
           : part
       ))}</span>
     </>
-  ) : children;
+  ) : Array.isArray(headline) && headline.every(part => typeof part === 'string') && headline.length === 2
+    ? <><span data-headline="">{headline[0]}<span className="docHeadlineBreak">，</span></span><span data-headline="">{headline[1]}</span></>
+    : children;
   if (!icon) {
     return <>{title}</>;
   }

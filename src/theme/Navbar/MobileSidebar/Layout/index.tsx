@@ -15,16 +15,22 @@ import styles from './styles.module.css';
 type Frame = {item: Item; top?: number; selected?: Item};
 
 type Version = Awaited<ReturnType<typeof loadVersion>>;
+const visits = new Map<string, {stack: Frame[]; collapsed: string[]; showAll: boolean}>();
 
 function Navigation({version, pathname, close}: {version: Version; pathname: string; close: () => void}) {
   const {navbar} = useThemeConfig();
+  const visit = useLocation().key ?? pathname;
+  const saved = visits.get(visit);
   const [stack, setStack] = useState<Frame[]>(() => {
+    if (saved) return saved.stack;
     const path = menu(version, navbar.items as Entry[], pathname);
     return path.map((item, i) => ({item, selected: path[i + 1]}));
   });
   const root = stack[0].item;
-  const [{latest, history}, setShortcuts] = useState(() => shortcuts(root, recentArticles()));
-  const [collapsed, setCollapsed] = useState<string[]>([]);
+  const [{latest, history}, setShortcuts] = useState(() =>
+    shortcuts(root, recentArticles().filter(path => path !== pathname)));
+  const [showAllRecent, setShowAllRecent] = useState(saved?.showAll ?? false);
+  const [collapsed, setCollapsed] = useState<string[]>(saved?.collapsed ?? []);
   const list = useRef<HTMLDivElement>(null);
   const touch = useRef<{x: number; y: number} | null>(null);
   const frame = stack[stack.length - 1];
@@ -41,10 +47,24 @@ function Navigation({version, pathname, close}: {version: Version; pathname: str
     (target ?? el).focus({preventScroll: true});
   }, [frame]);
 
+  useLayoutEffect(() => {
+    const el = list.current!;
+    const save = () => {
+      visits.set(visit, {stack: [...stack.slice(0, -1), {...frame, top: el.scrollTop}], collapsed, showAll: showAllRecent});
+      if (visits.size > 24) visits.delete(visits.keys().next().value!);
+    };
+    el.addEventListener('scroll', save, {passive: true});
+    save();
+    return () => el.removeEventListener('scroll', save);
+  }, [stack, frame, collapsed, showAllRecent, visit]);
+
   function row(item: Item, index: number) {
-    const {name, number} = sidebarLabel(item.label);
+    const period = item.incident && item.label.match(/^(\d{4}(?:[—–-]\d{4})?)(?:年|-)\s*(.+)$/);
+    const {name, number} = sidebarLabel(period ? period[2] : item.label);
+    const current = item.href?.replace(/\/$/, '') === pathname;
     const content = <>
-      {item.date ? <time dateTime={item.date}>{item.date.slice(-2)}</time> :
+      {item.incident ? <span className={styles.year}>{period && period[1].replace(/[—–-]/, '–\n')}</span> :
+        item.date ? <time dateTime={item.date}>{item.date.slice(-2)}</time> :
         <SidebarIcon icon={item.icon} disableHover />}
       <span className={styles.text} data-standard={number ? true : undefined}>
         <span>{name}</span>{number && <small>{number}</small>}
@@ -57,7 +77,8 @@ function Navigation({version, pathname, close}: {version: Version; pathname: str
       ? <button type="button" className={styles.row} key={index} data-selected={frame.selected === item || undefined}
           data-current={item.current} onClick={() => enter(item)}>{content}</button>
       : <Link className={styles.row} key={index} to={item.href!} onClick={close}
-          aria-current={item.href === pathname ? 'page' : undefined}>{content}</Link>;
+          data-incident={item.incident} aria-label={period ? item.label : undefined}
+          aria-current={current ? 'page' : undefined}>{content}</Link>;
   }
 
   return (
@@ -85,6 +106,19 @@ function Navigation({version, pathname, close}: {version: Version; pathname: str
             <Link to="/#featured" onClick={close}>精选阅读</Link>
             <Link to="/#annual" onClick={close}>年度总结</Link>
           </div>
+          {!!history.length && <section className={styles.group} data-recent>
+            <div className={styles.recent}>
+              <strong>最近阅读</strong>
+              {history.length > 2 && <button type="button" className="clean-btn" aria-expanded={showAllRecent}
+                onClick={() => setShowAllRecent(!showAllRecent)}>{showAllRecent ? '收起' : `全部 ${history.length} 篇`}</button>}
+              <button type="button" className="clean-btn" aria-label="清空最近阅读" onClick={() => {
+                clearRecentArticles();
+                setShortcuts({latest, history: []});
+                list.current?.focus({preventScroll: true});
+              }}>清空</button>
+            </div>
+            {(showAllRecent ? history : history.slice(0, 2)).map(row)}
+          </section>}
           {root.children?.map((item, index) => {
             if (!item.children) return row(item, index);
             const open = !collapsed.includes(item.label);
@@ -99,17 +133,6 @@ function Navigation({version, pathname, close}: {version: Version; pathname: str
               {open && item.children.map(row)}
             </section>;
           })}
-          {!!history.length && <section className={styles.group} data-recent>
-            <div className={styles.recent}>
-              <strong>最近阅读</strong>
-              <button type="button" className="clean-btn" aria-label="清空最近阅读" onClick={() => {
-                clearRecentArticles();
-                setShortcuts({latest, history: []});
-                list.current?.focus({preventScroll: true});
-              }}>清空</button>
-            </div>
-            {history.map(row)}
-          </section>}
         </>}
       </div>
     </nav>
@@ -121,13 +144,24 @@ export default function Layout(props: Props) {
   const pathname = useLocation().pathname.replace(/\/$/, '');
   const [version, setVersion] = useState<Version>();
   const [failed, setFailed] = useState(false);
+  const drawer = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (!shown || failed) return;
+    const frame = requestAnimationFrame(() => {
+      const panel = drawer.current;
+      if (!panel || panel.contains(document.activeElement)) return;
+      const target = panel.querySelector<HTMLElement>('[data-selected], [aria-current="page"], nav [tabindex="-1"], .navbar-sidebar__close');
+      (target ?? panel).focus({preventScroll: true});
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [shown, failed, version]);
   useEffect(() => {
     if (shown && !version && !failed) loadVersion().then(setVersion, () => setFailed(true));
   }, [shown, version, failed]);
   if (failed) return <Original {...props} />;
   return (
     <div className={`${ThemeClassNames.layout.navbar.mobileSidebar.container} navbar-sidebar ${styles.drawer}`}
-      role="dialog" aria-modal="true" aria-label="导航" inert={!shown}
+      ref={drawer} tabIndex={-1} role="dialog" aria-modal="true" aria-label="导航" inert={!shown}
       onClick={event => {if ((event.target as Element).closest('.navbar-sidebar__brand a')) toggle();}}
       onKeyDown={event => {
         if (event.key !== 'Tab') return;

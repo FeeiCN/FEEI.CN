@@ -1,14 +1,21 @@
 type Router = {preload: (path: string) => Promise<unknown> | false; prefetch: (path: string) => Promise<unknown> | false};
 
+const pending = new Set<string>();
+
 function load(link: HTMLAnchorElement, idle = false) {
   const network = (navigator as Navigator & {connection?: {saveData?: boolean; effectiveType?: string}}).connection;
-  if (network?.saveData || /2g|3g/.test(network?.effectiveType ?? '')) return;
-  if (link.origin !== location.origin || link.pathname === location.pathname || link.download ||
+  if (!navigator.onLine || document.hidden || network?.saveData || /2g|3g/.test(network?.effectiveType ?? '')) return;
+  if (link.origin !== location.origin || link.pathname === location.pathname || pending.has(link.pathname) ||
+      !/^https?:$/.test(link.protocol) || /\.[a-z\d]{2,8}$/i.test(link.pathname) || link.closest('[data-no-prefetch]') ||
       link.hasAttribute('download') || (link.target && link.target !== '_self') || !link.isConnected) return;
   const router = (window as Window & {docusaurus?: Router}).docusaurus;
   if (!router) return;
   const task = idle ? router.prefetch(link.pathname) : router.preload(link.pathname);
-  if (task) void task.catch(() => {});
+  if (task) {
+    const path = link.pathname;
+    pending.add(path);
+    void task.catch(() => {}).finally(() => pending.delete(path));
+  }
 }
 
 if (typeof window !== 'undefined' && process.env.NODE_ENV === 'production') {
@@ -25,10 +32,15 @@ if (typeof window !== 'undefined' && process.env.NODE_ENV === 'production') {
     const link = anchor(event);
     if (link && (!(event.relatedTarget instanceof Node) || !link.contains(event.relatedTarget))) clearTimeout(timer);
   });
-  for (const name of ['touchstart', 'focusin']) {
+  for (const name of ['touchstart', 'focusin', 'pointerdown']) {
     document.addEventListener(name, event => {
+      if (typeof PointerEvent !== 'undefined' && event instanceof PointerEvent && (!event.isPrimary || event.button !== 0)) return;
+      if ('touches' in event && (event as TouchEvent).touches.length !== 1) return;
       const link = anchor(event);
-      if (link instanceof HTMLAnchorElement) load(link);
+      if (link instanceof HTMLAnchorElement) {
+        clearTimeout(timer);
+        load(link);
+      }
     }, {passive: true});
   }
 }

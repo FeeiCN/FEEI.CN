@@ -9,7 +9,6 @@ export function countArticles(items: PropSidebarItemCategory['items']): number {
       } else if (
         child.type === 'link' && child.docId && !child.unlisted
         && child.href !== categoryHref
-        && child.label !== '总览' && child.label !== '人工智能安全体系'
       ) {
         docIds.add(child.docId);
       }

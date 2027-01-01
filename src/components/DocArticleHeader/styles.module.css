@@ -26,6 +26,27 @@
   align-self: center;
 }
 
+.byline {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0.2rem 1rem;
+  margin-top: .65rem;
+  color: var(--feei-text-secondary);
+  font: 400 .82rem/1.6 var(--ifm-font-family-base);
+  font-variant-numeric: tabular-nums;
+}
+.byline span { white-space: nowrap; }
+:global(.markdown) .header .byline a[rel="author"] {
+  text-decoration: none;
+  color: var(--ifm-font-color-base);
+}
+:global(.markdown) .header .byline a[rel="author"]:hover { text-decoration: underline; }
+.header [data-headline] { display: inline; }
+@media (max-width: 640px) {
+  .header [data-headline] { display: block; }
+  .header [data-headline] :global(.docHeadlineBreak) { display: none; }
+}
 @media (min-width: 997px) {
   :global(.theme-doc-markdown) .header h1 {
     font-size: var(--doc-title-font-size, 2.133333rem);
@@ -41,7 +62,7 @@
   :global(.theme-doc-markdown) .header h1 {
     font-size: clamp(1.55rem, 6.7vw, 1.75rem);
     line-height: 1.28;
-    text-wrap: pretty;
+    text-wrap: balance;
   }
 
   .header :global(.docTitleIdentifier) {
@@ -57,18 +78,10 @@
 
   .header :global(.docTitleName) {
     display: block;
-    text-wrap: pretty;
+    text-wrap: balance;
   }
 
   .header :global(.docTitlePhrase) {
     white-space: nowrap;
   }
-}
-
-.header .lead {
-  margin: 0.65rem 0 0;
-  color: var(--feei-text-secondary);
-  font-size: 1.04rem;
-  line-height: 1.75;
-  text-wrap: pretty;
 }

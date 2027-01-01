@@ -54,6 +54,8 @@
     align-self: center;
   }
 
+  .identity span { display: block; }
+
   .portrait {
     grid-row: 1;
   }
@@ -67,7 +69,7 @@
 .alias {
   font-size: .62em;
   font-weight: 400;
-  color: var(--ifm-color-emphasis-600);
+  color: var(--feei-text-secondary);
 }
 .paths {
   margin: 1.5rem 0 2rem;
@@ -83,8 +85,8 @@
   text-decoration: none;
 }
 .paths a:hover strong { text-decoration: underline; }
-.paths span, .book small, .talk small, .jobs dt, .files small {
-  color: var(--ifm-color-emphasis-700);
+.paths span, .book small, .talk small {
+  color: var(--feei-text-secondary);
   font-size: .86rem;
 }
 .book {
@@ -138,34 +140,6 @@
 .talk strong, .talk a { font-weight: 600; }
 .talk small { display: block; margin-top: .15rem; }
 .talk time { margin-right: .85rem; font-variant-numeric: tabular-nums; }
-.jobs {
-  display: grid;
-  grid-template-columns: max-content 1fr;
-  gap: 1rem 2rem;
-}
-.jobs dt { font-variant-numeric: tabular-nums; font-weight: 400; }
-.jobs dd { margin: 0; font-size: .92rem; }
-.jobs strong { display: block; font-size: 1rem; }
-.files {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: .5rem 1rem;
-  border-top: 1px solid var(--feei-border);
-  margin: 1.5rem 0;
-  padding-top: 1.25rem;
-}
-.files a { padding: .55rem 0; font-size: .9rem; }
-:global(.markdown) .files a[href]:first-child {
-  background: var(--ifm-font-color-base);
-  color: var(--ifm-background-color);
-  --ifm-link-hover-color: var(--ifm-background-color);
-  padding-inline: 1rem;
-  border-radius: .4rem;
-  text-decoration: none;
-}
-.files small { margin-left: auto; }
-.preview { width: 100%; height: 85vh; border: 1px solid var(--feei-border); }
 @media (max-width: 680px) {
   :global(.markdown) nav.paths a[href] { grid-template-columns: 4.25rem 1fr; }
   .paths span:last-child { grid-column: 2; }
@@ -174,7 +148,4 @@
   .cover { grid-row: auto; }
   .synopsis { grid-column: 1 / -1; }
   .year { grid-template-columns: 1fr; gap: .35rem; }
-  .jobs { grid-template-columns: 1fr; gap: .12rem; }
-  .jobs dd { margin-bottom: .85rem; }
-  .files small { flex-basis: 100%; }
 }

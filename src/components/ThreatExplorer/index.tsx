@@ -126,7 +126,7 @@ export default function ThreatExplorer() {
             </optgroup>)}
           </select>
         </label>
-        {caseStep && <Link to={incident.href}>完整复盘 ↗</Link>}
+        {caseStep && <Link to={incident.href}>完整复盘 →</Link>}
         <button type="button" aria-controls="topic-notes" aria-expanded={expanded}
           onClick={() => setExpanded(!expanded)}>{expanded ? '收起' : '相关资料'} {expanded ? '−' : '＋'}</button>
       </div>
@@ -137,7 +137,7 @@ export default function ThreatExplorer() {
         {topics.map(item => <div key={item.id} hidden={item.id !== topic.id}>
           <div className={styles.terms}>{item.terms.join(' · ')}</div>
           <div className={styles.links}>
-            {item.links.map(([label, href]) => <Link key={href} to={href}>{label} ↗</Link>)}
+            {item.links.map(([label, href]) => <Link key={href} to={href}>{label} {href.startsWith('/') ? '→' : '↗'}</Link>)}
           </div>
         </div>)}
       </div>

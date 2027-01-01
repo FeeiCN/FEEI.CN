@@ -1,6 +1,7 @@
 import {useEffect, useState} from 'react';
 import {useDoc} from '@docusaurus/plugin-content-docs/client';
 import {RowsPhotoAlbum} from 'react-photo-album';
+import {dailyPhotoSrcSet} from '../utils/staticAssets';
 import 'react-photo-album/rows.css';
 
 type PhotoIndex = {
@@ -274,6 +275,11 @@ export default function DailyRecordPhotos() {
                     key={`${photo.src}:${itemRetries[photo.src] ?? 0}`}
                     className="react-photo-album--image"
                     src={photo.src}
+                    srcSet={dailyPhotoSrcSet(photo.src, photo.width)}
+                    sizes={Math.ceil(width) + 'px'}
+                    data-original={photo.src}
+                    width={photo.width}
+                    height={photo.height}
                     alt=""
                     data-photo-label={photo.alt}
                     data-caption={photo.caption}
@@ -282,10 +288,19 @@ export default function DailyRecordPhotos() {
                     fetchPriority={index === 0 ? 'high' : 'auto'}
                     onLoad={(event) => {
                       const image = event.currentTarget;
-                      updatePhotoDimensions(photo.src, image.naturalWidth, image.naturalHeight);
+                      if (!image.srcset && photo.width === 4 && photo.height === 3) {
+                        updatePhotoDimensions(photo.src, image.naturalWidth, image.naturalHeight);
+                      }
                       markMediaLoaded(photo.src);
                     }}
-                    onError={() => markMediaError(photo.src)}
+                    onError={({currentTarget}) => {
+                      if (currentTarget.srcset) {
+                        currentTarget.removeAttribute('srcset');
+                        currentTarget.src = photo.src;
+                      } else {
+                        markMediaError(photo.src);
+                      }
+                    }}
                   />
                 )}
                 {photo.mediaType === 'photo' && itemPhases[photo.src] === 'loaded' && (

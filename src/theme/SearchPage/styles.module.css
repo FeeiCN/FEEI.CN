@@ -17,9 +17,9 @@
 .toolbar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.5rem; }
 .toolbar select { margin-left: 0.5rem; }
 .page article { border-bottom: 1px solid var(--feei-border); padding: 1.2rem 0; }
-.page h2 { font-size: 1.25rem; margin-bottom: 0.35rem; }
+.page h2 { word-break: auto-phrase; text-wrap: pretty; font-size: 1.25rem; margin-bottom: 0.35rem; }
 .page p { margin: 0.5rem 0 0; line-height: 1.75; }
-.page mark { background: color-mix(in srgb, #edb520 32%, transparent); color: inherit; }
+.page mark { background: var(--ifm-color-emphasis-200); color: inherit; font-weight: 600; }
 .chapters { padding-left: 0.85rem; border-left: 2px solid var(--feei-border); margin-top: 0.65rem; font-size: 0.92rem; }
 .chapters a, .chapters summary { display: block; width: fit-content; padding-block: 0.3rem; cursor: pointer; }
 .chapters summary { display: list-item; color: var(--feei-text-secondary); }
@@ -27,5 +27,5 @@
   background: linear-gradient(var(--feei-nav-hover) 0 30%, transparent 30% 58%, var(--feei-nav-hover) 58% 78%, transparent 78%); }
 @media (max-width: 640px) {
   .page { margin-block: 1rem; }
-  .chapters a, .chapters summary { padding-block: 0.6rem; }
+  .chapters a, .chapters summary { min-height: 44px; padding-block: 0.6rem; }
 }

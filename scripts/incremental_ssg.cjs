@@ -5,6 +5,7 @@ const path = require('node:path');
 const {createHash} = require('node:crypto');
 const {execFileSync} = require('node:child_process');
 const {isMainThread} = require('node:worker_threads');
+const {originalHtml} = require('./reading_styles.cjs');
 
 const digest = value => createHash('sha256').update(value).digest('hex');
 const hash = value => digest(JSON.stringify(value));
@@ -70,7 +71,7 @@ function restore({previous, outDir, routes, pages, entries, state}) {
     if (!id || old?.id !== id || !old.data?.metadata || hash(old.data) !== old.dataHash) continue;
     const source = htmlFile(previous, route);
     if (!source || !fs.existsSync(source)) continue;
-    const html = fs.readFileSync(source, 'utf8');
+    const html = originalHtml(fs.readFileSync(source, 'utf8'));
     if (digest(html) !== old.htmlHash) continue;
     const updated = rebase(html, state.entries, entries);
     if (!updated) continue;
@@ -89,11 +90,11 @@ async function incremental(run, args) {
   const previous = process.env.FEEI_SSG_PREVIOUS;
   let pages, entries, shared, head, reused;
   try {
-    if (siteConfig.baseUrl !== '/' || siteConfig.trailingSlash !== undefined || args.router === 'hash') return run(args);
+    if (siteConfig.baseUrl !== '/' || siteConfig.trailingSlash === false || args.router === 'hash') return run(args);
     head = git('rev-parse', 'HEAD');
     pages = fingerprints(props);
     entries = entryFiles(read(clientManifestPath));
-    shared = hash([new Date().getFullYear(), props.headTags, props.preBodyTags, props.postBodyTags,
+    shared = hash([new Date().getFullYear(), siteConfig.trailingSlash, props.headTags, props.preBodyTags, props.postBodyTags,
       read(path.join(props.generatedFilesDir, 'globalData.json')),
       read(path.join(props.generatedFilesDir, 'home-records-plugin/default/references.json'))]);
     const state = previousState(file, previous, shared);

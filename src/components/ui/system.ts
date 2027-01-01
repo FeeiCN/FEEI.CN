@@ -1,6 +1,23 @@
-import {createSystem, defaultConfig} from '@chakra-ui/react';
+import {createSystem, defaultBaseConfig} from '@chakra-ui/react';
+import {
+  animationStyles, breakpoints, cssVarsPrefix, cssVarsRoot, keyframes, layerStyles,
+  semanticTokens, textStyles, tokens, buttonRecipe, inputRecipe, spinnerRecipe, iconRecipe,
+  accordionSlotRecipe, collapsibleSlotRecipe, dialogSlotRecipe, drawerSlotRecipe, hoverCardSlotRecipe,
+  menuSlotRecipe, nativeSelectSlotRecipe, popoverSlotRecipe, tabsSlotRecipe, tooltipSlotRecipe,
+} from '@chakra-ui/react/theme';
 
-export const feeiSystem = createSystem({...defaultConfig, globalCss: {}}, {
+export const feeiSystem = createSystem(defaultBaseConfig, {
+  cssVarsPrefix, cssVarsRoot,
+  theme: {
+    breakpoints, keyframes, tokens, semanticTokens, textStyles, layerStyles, animationStyles,
+    recipes: {button: buttonRecipe, input: inputRecipe, spinner: spinnerRecipe, icon: iconRecipe},
+    slotRecipes: {
+      accordion: accordionSlotRecipe, collapsible: collapsibleSlotRecipe, dialog: dialogSlotRecipe,
+      drawer: drawerSlotRecipe, hoverCard: hoverCardSlotRecipe, menu: menuSlotRecipe,
+      nativeSelect: nativeSelectSlotRecipe, popover: popoverSlotRecipe, tabs: tabsSlotRecipe, tooltip: tooltipSlotRecipe,
+    },
+  },
+}, {
   preflight: false,
   theme: {
     tokens: {

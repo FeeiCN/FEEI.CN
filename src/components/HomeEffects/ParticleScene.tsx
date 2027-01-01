@@ -81,6 +81,17 @@ export function ParticleScene(): ReactNode {
   const theme = useRef(colorMode);
   const [ready, setReady] = useState(false);
   const [generation, setGeneration] = useState(0);
+  const [canRender, setCanRender] = useState(false);
+
+  useEffect(() => {
+    const begin = () => setCanRender(true);
+    if (window.requestIdleCallback) {
+      const id = window.requestIdleCallback(begin, {timeout: 600});
+      return () => window.cancelIdleCallback(id);
+    }
+    const timer = window.setTimeout(begin, 32);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   useEffect(() => {
     preference.current = reducedMotion;
@@ -95,21 +106,26 @@ export function ParticleScene(): ReactNode {
   useEffect(() => {
     const host = hostRef.current;
     const canvas = canvasRef.current;
-    if (!host || !canvas) return;
+    if (!canRender || !host || !canvas) return;
     const interactionHost = host.closest('section') ?? host;
     setReady(false);
     if (!canvas.getContext('webgl', {alpha: true, depth: false, antialias: false, premultipliedAlpha: false})) return;
+    const device = navigator as Navigator & {deviceMemory?: number; connection?: {saveData?: boolean}};
+    const light = device.connection?.saveData || (device.deviceMemory ?? 8) <= 4 ||
+      (device.hardwareConcurrency || 8) <= 4;
+    const maxDpr = light ? 1 : 1.5;
+    const maxParticles = light ? 32768 : 65536;
     const renderer = new Renderer({
       canvas,
       alpha: true,
       depth: false,
       antialias: false,
       webgl: 1,
-      dpr: Math.min(window.devicePixelRatio || 1, 1.5),
+      dpr: Math.min(window.devicePixelRatio || 1, maxDpr),
       powerPreference: 'low-power',
     });
     const {gl} = renderer;
-    const seeds = new Float32Array(65536 * 4);
+    const seeds = new Float32Array(maxParticles * 4);
     let random = 41729;
     for (let index = 0; index < seeds.length; index++) {
       random = (Math.imul(random, 1664525) + 1013904223) | 0;
@@ -153,7 +169,7 @@ export function ParticleScene(): ReactNode {
       renderer.render({scene: mesh, frustumCull: false, sort: false});
     }
     function tick(now: number) {
-      const interval = mobile ? 1000 / 30 : 1000 / 45;
+      const interval = 1000 / (light ? (mobile ? 20 : 24) : mobile ? 30 : 45);
       if (!lastTime) lastTime = now;
       if (now - lastTime >= interval) {
         elapsed += Math.min((now - lastTime) / 1000, 0.08);
@@ -180,13 +196,13 @@ export function ParticleScene(): ReactNode {
       if (lost) return;
       const box = host!.getBoundingClientRect();
       if (!box.width || !box.height) return;
-      renderer.dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+      renderer.dpr = Math.min(window.devicePixelRatio || 1, maxDpr);
       renderer.setSize(box.width, box.height);
       uniforms.uAspect.value = box.width / box.height;
       uniforms.uScale.value = Math.min(0.9, Math.max(0.345, uniforms.uAspect.value / 2.5));
       uniforms.uDpr.value = renderer.dpr;
       mobile = box.width < 760;
-      geometry.setDrawRange(0, mobile ? 24576 : 65536);
+      geometry.setDrawRange(0, mobile ? (light ? 12288 : 24576) : maxParticles);
       render();
     }
     function move(event: globalThis.PointerEvent) {
@@ -241,7 +257,7 @@ export function ParticleScene(): ReactNode {
         gl.deleteShader(program.fragmentShader);
       }
     };
-  }, [generation]);
+  }, [canRender, generation]);
 
   return (
     <div ref={hostRef} className={styles.particleScene} data-ready={ready ? '' : undefined} aria-hidden="true">

@@ -23,7 +23,7 @@ export default function Talks({entries}: {entries: Talk[]}) {
         <h2>{year}</h2>
         <div>{talks.map(([date, venue, title, href]) => (
           <div key={date + title} className={styles.talk}>
-            {href ? <Link to={href}>{title} <span aria-hidden="true">↗</span></Link> : <strong>{title}</strong>}
+            {href ? <Link to={href}>{title} <span aria-hidden="true">{href.startsWith('/') ? '→' : '↗'}</span></Link> : <strong>{title}</strong>}
             <small><time dateTime={date}>{date.slice(5).replace('-', '.')}</time>{venue}</small>
           </div>
         ))}</div>

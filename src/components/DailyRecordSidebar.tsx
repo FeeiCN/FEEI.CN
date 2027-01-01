@@ -102,7 +102,7 @@ export default function DailyRecordSidebar({date}: {date: string}) {
             <option key={value} value={value}>{value} 年</option>)}
         </select>
         {viewedYear && <span className={styles.timePercent}>全年 {viewedYear.percent.toFixed(1)}%</span>}
-        {yearLink && <Link to={yearLink} aria-label={`查看 ${year} 全年`}>全年 ↗</Link>}
+        {yearLink && <Link to={yearLink} aria-label={`查看 ${year} 全年`}>全年 →</Link>}
       </header>
       <div className={styles.yearMonthGrid} role="group" aria-label={`${year} 年各月进度，选择月份查看日历`}>
         {Array.from({length: 12}, (_, index) => {

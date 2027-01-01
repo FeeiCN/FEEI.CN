@@ -1,3 +1,4 @@
+import {saveLibrarySession} from '../MusicLibrary/session';
 import {useEffect, useRef, useState} from 'react';
 import {useHistory, useLocation} from '@docusaurus/router';
 import {dispatchMusicPlayerOpen, musicPlayerOpenEventName, musicPlayerPlayEventName, musicPlayerCloseEventName} from './playerEvents';
@@ -46,9 +47,11 @@ export default function DeferredPlayer() {
 
   useEffect(() => {
     const params = new URLSearchParams(location.search);
-    if (params.get('music') !== 'open') return;
+    const music = params.get('music');
+    if (music !== 'open' && music !== 'ambient') return;
     params.delete('music');
     const frame = window.requestAnimationFrame(() => {
+      if (music === 'ambient') saveLibrarySession({groupId: 'ambient', artist: '', query: '', scrollTop: 0});
       dispatchMusicPlayerOpen({view: 'library'});
       history.replace({...location, search: params.toString() ? `?${params}` : ''});
     });

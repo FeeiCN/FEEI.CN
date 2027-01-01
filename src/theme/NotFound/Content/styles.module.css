@@ -1,0 +1,21 @@
+.missing {
+  margin: clamp(3rem, 10vw, 8rem) auto;
+  padding: 3rem 2rem;
+  max-width: 50rem;
+  position: relative;
+  isolation: isolate;
+  text-autospace: normal;
+  line-break: strict;
+}
+.missing svg { position: absolute; right: 0; top: 0; width: 43%; z-index: -1; opacity: .6; }
+.missing small, .missing p { color: var(--feei-text-secondary); }
+.missing h1 { margin-block: .7rem 2rem; font-size: clamp(1.8rem, 5vw, 2.8rem); }
+.missing p { margin-bottom: .5rem; }
+.missing ul { padding: 0; list-style: none; max-width: 72%; }
+.missing a { display: inline-block; min-height: 40px; padding-block: .45rem; overflow-wrap: anywhere; }
+.missing nav { display: flex; gap: 1.8rem; margin-top: 1.5rem; }
+@media (max-width: 600px) {
+  .missing { padding: 1.5rem; }
+  .missing svg { width: 33%; top: -3rem; }
+  .missing ul { max-width: none; }
+}

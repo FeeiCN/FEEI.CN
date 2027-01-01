@@ -1,0 +1,150 @@
+.files {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .5rem 1rem;
+  margin: .5rem 0 1.25rem;
+  font-family: var(--ifm-font-family-base);
+}
+.files a { padding: .55rem 0; font-size: .9rem; }
+:global(.markdown) .files a[href]:first-child {
+  background: var(--ifm-font-color-base);
+  color: var(--ifm-background-color);
+  --ifm-link-hover-color: var(--ifm-background-color);
+  padding-inline: 1rem;
+  border-radius: .4rem;
+  text-decoration: none;
+}
+.files small { margin-left: auto; color: var(--ifm-color-emphasis-700); font-size: .86rem; }
+.resume {
+  container-type: inline-size;
+  --resume-ink: #172e3b;
+  --resume-muted: #4c626e;
+  --resume-accent: #006d68;
+  --resume-rule: #9ac5c1;
+  font-family: Arial, "PingFang SC", "Microsoft YaHei", sans-serif;
+}
+@media screen {
+  :global([data-theme='dark']) .resume {
+    --resume-ink: #e5edf2;
+    --resume-muted: #bac9d2;
+    --resume-accent: #74d9ce;
+    --resume-rule: #437a79;
+  }
+}
+.resume .sheet {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  color: var(--resume-ink);
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+  text-autospace: no-autospace;
+}
+.resume .sheet :is(h1, h2, h3, p, ul, li) {
+  margin: 0;
+  font: inherit;
+  color: inherit;
+  letter-spacing: normal;
+}
+.resume .sheet :is(h1, h2, strong) { font-weight: 700; }
+.resume .sheet header {
+  margin-bottom: 1.1em;
+  padding-bottom: 1em;
+  border-bottom: 2px solid var(--resume-accent);
+  color: var(--resume-muted);
+}
+.resume .sheet h1 { color: var(--resume-ink); font-size: 2em; line-height: 1.3; }
+.resume .sheet header p { margin-top: .25em; font-size: .95em; }
+.resume .sheet header h1 + p { color: var(--resume-accent); font-size: 1em; }
+.resume .sheet header p:has(a) { display: flex; flex-wrap: wrap; gap: 0 1em; }
+.resume .sheet header a { white-space: nowrap; }
+.resume .sheet sup { font-size: .7em; line-height: 0; }
+.resume .sheet h2 {
+  margin: 1.1em 0 .65em;
+  padding-bottom: .22em;
+  border-bottom: 1px solid var(--resume-rule);
+  color: var(--resume-accent);
+  font-size: 1.24em;
+  line-height: 1.45;
+}
+.resume .sheet h3 {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .1em 1em;
+  margin-bottom: .45em;
+  line-height: 1.55;
+}
+.resume .sheet h3 strong { font-size: 1.16em; }
+.resume .sheet h3 b {
+  font-size: .93em;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: var(--resume-muted);
+}
+.resume .sheet ul + h3, .resume .sheet + .sheet { margin-top: 1.35em; }
+.resume .sheet ul { padding-left: 1.15em; list-style: disc; }
+.resume .sheet li::marker { color: var(--resume-accent); }
+.resume .sheet :is(p + ul, ul + p, li + li) { margin-top: .52em; }
+.resume .sheet a[href]:not([href^="#"]) {
+  color: var(--resume-accent);
+  text-underline-offset: .16em;
+  text-decoration-color: var(--resume-rule);
+}
+.resume .sheet a[href]:hover { text-decoration: underline; }
+.resume .sheet footer {
+  margin-top: 1.8em;
+  padding-top: .65em;
+  border-top: 1px solid var(--resume-rule);
+  font-size: .92em;
+  color: var(--resume-muted);
+}
+
+@container (max-width: 460px) {
+  .resume .sheet header h1 + p strong { display: block; }
+  .resume .sheet header h1 + p span { display: none; }
+}
+
+@container (max-width: 540px) {
+  .resume .sheet h2 :global(.hash-link) { right: 0; }
+  .resume .sheet h3 strong { display: block; }
+  .resume .sheet h3 { flex-direction: column; }
+}
+
+/* 桌面与打印使用相同的字号比例和行距，窄屏连续阅读。 */
+@container (min-width: 690px) {
+  .resume .sheet {
+    min-height: calc(100cqi * 842 / 595);
+    padding: 6% 8.4%;
+    box-shadow: 0 0 0 1px var(--feei-border);
+    font-size: calc(100cqi * 10.85 / 595);
+    line-height: 1.56;
+  }
+  .resume .sheet + .sheet { margin-top: 1.5rem; }
+  .resume .sheet li + li { margin-top: .4em; }
+  .resume .sheet footer { margin-top: auto; }
+}
+
+@page resume {
+  size: A4;
+  margin: 0;
+}
+@media print {
+  .resume {
+    page: resume;
+    width: 210mm;
+    font-family: Arial, "Heiti SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+    font-weight: 300;
+    print-color-adjust: exact;
+  }
+  .resume .sheet {
+    min-height: 0;
+    height: 296.8mm;
+    box-shadow: none;
+  }
+  .resume .sheet + .sheet { margin: 0; break-before: page; }
+  .resume :global(.hash-link) { display: none; }
+}

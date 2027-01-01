@@ -1,3 +1,7 @@
+import resumePdfPlugin from './plugins/resumePdfPlugin';
+import readingTemplate from './plugins/readingTemplate';
+import rehypeDiagrams from './plugins/rehypeDiagrams';
+import rehypeShiki from './plugins/rehypeShiki';
 import pagePerformancePlugin from './plugins/pagePerformancePlugin';
 import {themes as prismThemes} from 'prism-react-renderer';
 import type {Config} from '@docusaurus/types';
@@ -21,10 +25,11 @@ import {siteShareImagePath, staticAssetUrl} from './src/utils/staticAssets';
 const isStrictBuild = process.env.CI_STRICT === 'true';
 
 const config: Config = {
+  ssrTemplate: readingTemplate,
   title: '吴飞飞', tagline: '把所有的时间、精力和金钱都投入到长期目标中',
   future: {v4: {removeLegacyPostBuildHeadAttribute: true, useCssCascadeLayers: true, siteStorageNamespacing: true, mdx1CompatDisabledByDefault: true, fasterByDefault: true}, faster: {gitEagerVcs: false, mdxCrossCompilerCache: process.env.FEEI_SPLIT_BUILD !== 'true'}},
-  markdown: {format: 'detect', mermaid: true, hooks: {onBrokenMarkdownLinks: isStrictBuild ? 'throw' : 'warn', onBrokenMarkdownImages: 'ignore'}, preprocessor: ({filePath, fileContent}) => expandMarkdownIncludes(fileContent, filePath).replace(/https?:\/\/\S+/g, (url) => url.replace(/\*/g, '\\*'))},
-  url: 'https://feei.cn', baseUrl: '/', organizationName: 'feeicn', projectName: 'FEEI.CN', onBrokenLinks: isStrictBuild ? 'throw' : 'warn', i18n: {defaultLocale: 'zh-Hans', locales: ['zh-Hans']},
+  markdown: {format: 'detect', mermaid: true, hooks: {onBrokenMarkdownLinks: isStrictBuild ? 'throw' : 'warn', onBrokenMarkdownImages: isStrictBuild ? 'throw' : 'warn'}, preprocessor: ({filePath, fileContent}) => expandMarkdownIncludes(fileContent, filePath).replace(/https?:\/\/\S+/g, (url) => url.replace(/\*/g, '\\*'))},
+  url: 'https://feei.cn', baseUrl: '/', trailingSlash: true, organizationName: 'feeicn', projectName: 'FEEI.CN', onBrokenLinks: isStrictBuild ? 'throw' : 'warn', i18n: {defaultLocale: 'zh-Hans', locales: ['zh-Hans']},
   headTags: [
     {tagName: 'script', attributes: {}, innerHTML: `try {
       for (const side of ['left', 'right']) {
@@ -32,11 +37,12 @@ const config: Config = {
           document.documentElement.setAttribute('data-collapsed-' + side, '');
       }
     } catch {}`},
+    {tagName: 'meta', attributes: {name: 'theme-color', content: '#ffffff'}},
     {tagName: 'link', attributes: {rel: 'icon', href: staticAssetUrl('/img/feei-icon.svg'), type: 'image/svg+xml'}},
   ],
-  presets: [['classic', {docs: {routeBasePath: '/', sidebarPath: './sidebars.ts', beforeDefaultRemarkPlugins: [remarkStaticMedia], remarkPlugins: [remarkMath], rehypePlugins: [rehypeKatex, rehypeComplianceReferences], async sidebarItemsGenerator(args) { const items = await args.defaultSidebarItemsGenerator(args); return attachDocFrontMatterToSidebar(items, args.docs); }, editUrl: 'https://github.com/FeeiCN/FEEI.CN/tree/main/'}, blog: false, theme: {customCss: ['./src/css/custom.css', './src/css/neutral.css', './src/css/sliding-indicator.css', './src/css/friend-links.css', './src/css/year-records.css', './src/css/contact.css']}} satisfies Preset.Options]],
+  presets: [['classic', {docs: {routeBasePath: '/', sidebarPath: './sidebars.ts', beforeDefaultRemarkPlugins: [remarkStaticMedia], remarkPlugins: [remarkMath], rehypePlugins: [rehypeKatex, rehypeComplianceReferences, rehypeDiagrams, rehypeShiki], async sidebarItemsGenerator(args) { const items = await args.defaultSidebarItemsGenerator(args); return attachDocFrontMatterToSidebar(items, args.docs); }, editUrl: 'https://github.com/FeeiCN/FEEI.CN/tree/main/'}, blog: false, sitemap: {ignorePatterns: ['/security-event-research-task-prompt{,/}', '/my-playlist{,/}']}, theme: {customCss: [...(process.env.NODE_ENV === 'production' ? [] : [require.resolve('katex/dist/katex.min.css')]), './src/css/custom.css', './src/css/neutral.css', './src/css/reading.css', './src/css/sliding-indicator.css', './src/css/friend-links.css', './src/css/year-records.css', './src/css/contact.css']}} satisfies Preset.Options]],
   themes: ['@docusaurus/theme-mermaid'],
-  plugins: [pagePerformancePlugin, docMtimePlugin, copyMarkdownPlugin, homeRecordsPlugin, complianceOntologyPlugin, [fastSearchPlugin, searchOptions], developmentMemoryPlugin, siteShareImagePlugin], clientModules: ['./src/clientModules/slidingIndicator.ts', './src/clientModules/linkIntent.ts'],
+  plugins: [pagePerformancePlugin, docMtimePlugin, copyMarkdownPlugin, homeRecordsPlugin, complianceOntologyPlugin, [fastSearchPlugin, searchOptions], developmentMemoryPlugin, siteShareImagePlugin, resumePdfPlugin], clientModules: ['./src/clientModules/slidingIndicator.ts', './src/clientModules/linkIntent.ts', './src/clientModules/readingPosition.ts', './src/clientModules/readingVitals.ts'],
   themeConfig: {
     docs: {sidebar: {hideable: true, autoCollapseCategories: true}}, image: staticAssetUrl(siteShareImagePath), colorMode: {defaultMode: 'light', disableSwitch: false, respectPrefersColorScheme: true},
     navbar: {hideOnScroll: false, logo: {alt: 'FEEI', src: staticAssetUrl('/img/feei-icon.svg')}, items: [

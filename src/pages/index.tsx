@@ -13,7 +13,7 @@ import {ParticleScene} from '../components/HomeEffects/ParticleScene';
 import styles from './index.module.css';
 
 function Arrow(): ReactNode {
-  return <span aria-hidden="true">↗</span>;
+  return <span aria-hidden="true">→</span>;
 }
 
 function HomeReading({reviews}: {reviews: HomeAnnualReview[]}): ReactNode {
@@ -44,21 +44,14 @@ function HomeReading({reviews}: {reviews: HomeAnnualReview[]}): ReactNode {
           <span>从漏洞研究到企业安全建设，</span>
           <span>记录安全与 AI 的实践和判断。</span>
         </p>
-        <p className={styles.heroDescription}>记住生活，改善选择，积累认识。</p>
-        <div className={styles.introLinks}>
-          <button type="button" onClick={() => selectTab('reading')}>阅读精选文章 <Arrow /></button>
-          <Link to="/security-engineering">了解安全体系 <Arrow /></Link>
-        </div>
+        <p className={styles.heroDescription}>平时写日记，想法变了就回来改文章。</p>
+        <Link className={styles.introLink} to="/security-engineering">了解高等级安全体系 <Arrow /></Link>
       </Tabs.Content>
       <Tabs.Content value="reading" className={styles.readingPanel} aria-label="三篇精选阅读">
-        {featuredReading.map((item, index) => (
+        {featuredReading.map(item => (
           <Link key={item.to} to={item.to} className={styles.readingItem}>
-            <span className={styles.itemIndex}>{String(index + 1).padStart(2, '0')}</span>
-            <div>
-              <span className={styles.itemTitle}>{item.title}</span>
-              <p>{item.description}</p>
-            </div>
-            <Arrow />
+            <span className={styles.itemTitle}>{item.title}</span>
+            <p>{item.description}</p>
           </Link>
         ))}
       </Tabs.Content>
@@ -84,7 +77,7 @@ function HomeFooter(): ReactNode {
         <span className={styles.location}>
           <span>杭州</span>
           <span className={styles.editionSlash} aria-hidden="true">
-            /
+            ·
           </span>
           <span>从 2012 年开始记录</span>
         </span>
@@ -126,7 +119,7 @@ export default function Home(): ReactNode {
             <ParticleScene />
           </div>
           <div className={`${styles.container} ${styles.heroContent}`}>
-            <div className={styles.identity} data-home-reveal>
+            <div className={styles.identity}>
               <h1 id="home-title">
                 Feei<span>吴飞飞</span>
               </h1>

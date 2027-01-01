@@ -139,8 +139,12 @@ try {
   await page.getByRole('button', {name: '筛选歌手', exact: true}).click();
   await page.getByRole('searchbox', {name: '搜索歌手', exact: true}).fill('周杰伦');
   await page.getByRole('button', {name: /^周杰伦\s+\d+ 首$/}).click();
-  await page.waitForFunction(() => document.querySelector('[data-music-scroll]')?.scrollHeight > 1000);
-  await page.locator('[data-music-scroll]').evaluate((element) => { element.scrollTop = 500; });
+  await page.waitForFunction(() => JSON.parse(sessionStorage.getItem('feei-music-library-session-v1') ?? '{}').artist === '周杰伦'
+    && document.querySelector('[data-music-scroll]')?.scrollHeight > 1000);
+  await page.locator('[data-music-scroll]').evaluate(async (element) => {
+    await new Promise(resolve => requestAnimationFrame(resolve));
+    element.scrollTop = 500;
+  });
   await page.waitForFunction(() => JSON.parse(sessionStorage.getItem('feei-music-library-session-v1') ?? '{}').scrollTop >= 490);
   const rememberedScroll = await page.locator('[data-music-scroll]').evaluate((element) => element.scrollTop);
   await close().click();
@@ -205,8 +209,8 @@ try {
   });
   await page.waitForFunction(() => window.__playingAudio.currentTime >= 7, null, {timeout: 3000});
   console.log('Before navigation:', await playbackDiagnostic());
-  await page.locator('a[href="/security-engineering"]:visible').first().click();
-  await page.waitForURL('**/security-engineering*');
+  await page.getByRole('link', {name: '了解高等级安全体系', exact: true}).click();
+  await page.waitForURL(url => url.pathname === '/security-engineering/');
   console.log('After navigation:', await playbackDiagnostic());
   assert.equal(await page.evaluate(() => Boolean(window.__playingAudio) && !window.__playingAudio.paused && window.__playingAudio.currentTime >= 7), true);
   assert.equal(await page.locator('.aplayer').count(), 1);
@@ -319,7 +323,7 @@ try {
 
   await close().click();
   const mobileTriggerBox = await trigger().boundingBox();
-  const searchBox = await page.locator('.navbar__search-input').boundingBox();
+  const searchBox = await page.locator('.navbar__items--right').getByRole('button', {name: '搜索', exact: true}).boundingBox();
   assert.ok(mobileTriggerBox && mobileTriggerBox.width >= 44 && mobileTriggerBox.height >= 44);
   assert.ok(searchBox && searchBox.x + searchBox.width <= mobileTriggerBox.x);
   await trigger().click();

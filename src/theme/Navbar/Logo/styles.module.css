@@ -4,19 +4,5 @@
   text-decoration: none !important;
   margin-right: 1rem;
 }
-
-.logoLink:hover {
-  text-decoration: none !important;
-}
-
-.logoText {
-  color: #111111;
-  -webkit-text-stroke: 1px currentColor;
-  font-size: 1.8rem;
-  font-weight: 900;
-  letter-spacing: -0.02em;
-}
-
-:global([data-theme='dark']) .logoText {
-  color: #ffffff;
-}
+.logoText { display: inline-flex; color: var(--ifm-font-color-base); }
+.logoText svg { width: 53.5px; height: 20px; }

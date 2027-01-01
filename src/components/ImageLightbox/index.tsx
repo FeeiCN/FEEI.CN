@@ -282,8 +282,8 @@ export default function ImageLightbox() {
     const slides = pageImages.map((image) => ({
       element: image,
       src: image.dataset.original || image.currentSrc || image.src,
-      width: image.naturalWidth || image.width,
-      height: image.naturalHeight || image.height,
+      width: (image.dataset.original && numberAttribute(image, 'width')) || image.naturalWidth || image.width,
+      height: (image.dataset.original && numberAttribute(image, 'height')) || image.naturalHeight || image.height,
       msrc: image.currentSrc || image.src,
       alt: image.dataset.photoLabel || image.alt || '',
     }));
@@ -345,6 +345,11 @@ export default function ImageLightbox() {
           return;
         }
 
+        if (!image.closest('a, [role="link"]') && width > 48 && height > 48) {
+          image.tabIndex = 0;
+          image.setAttribute('role', 'button');
+          image.setAttribute('aria-label', image.alt ? '放大图片，' + image.alt : '放大图片');
+        }
         const aspectRatio = width / height;
         const metrics = getImageMetrics(image);
         const lightRatio = metrics?.lightRatio ?? 0;
@@ -359,7 +364,8 @@ export default function ImageLightbox() {
           isTallPortrait && !looksLikeDocument && (darkRatio > 0.28 || averageSaturation < 0.32);
         const looksLikePoster = aspectRatio < 0.82 && !looksLikeDataCard && !looksLikeDocument;
         const looksLikeWideScreenshot =
-          aspectRatio > 1.55 && (darkRatio > 0.24 || lightRatio > 0.3 || averageSaturation < 0.34);
+          aspectRatio > 1.75 ||
+          (aspectRatio > 1.55 && (darkRatio > 0.24 || lightRatio > 0.3 || averageSaturation < 0.34));
         const looksLikeAppSnapshot =
           !looksLikeDocument &&
           !looksLikeDataCard &&
@@ -369,14 +375,13 @@ export default function ImageLightbox() {
           aspectRatio <= 1.8 &&
           (lightRatio > 0.3 || darkRatio > 0.3 || averageSaturation < 0.3);
         const looksLikeScreenshot =
-          aspectRatio > 1.75 ||
           looksLikeDocument ||
           looksLikeDataCard ||
           looksLikeAppSnapshot ||
           looksLikeWideScreenshot;
 
         image.classList.toggle('markdownImage--screenshot', looksLikeScreenshot);
-        image.classList.toggle('markdownImage--wideScreenshot', looksLikeWideScreenshot && looksLikeScreenshot);
+        image.classList.toggle('markdownImage--wideScreenshot', looksLikeWideScreenshot);
         image.classList.toggle('markdownImage--document', looksLikeDocument);
         image.classList.toggle('markdownImage--card', looksLikeDataCard);
         image.classList.toggle('markdownImage--appSnapshot', looksLikeAppSnapshot);
@@ -402,6 +407,11 @@ export default function ImageLightbox() {
       }
 
       function markError() {
+        if (image.srcset && image.dataset.original) {
+          image.removeAttribute('srcset');
+          image.src = image.dataset.original;
+          return;
+        }
         frame.classList.remove('markdownImageFrame--loading');
         frame.classList.add('markdownImageFrame--error');
         image.classList.remove('markdownImage--loading');
@@ -492,7 +502,7 @@ export default function ImageLightbox() {
       const frame = target.closest<HTMLElement>('.markdownImageFrame, .dailyRecordOpenPhoto');
       const container = frame?.closest('.dailyRecordMediaFrame') ?? frame;
       const image = target instanceof HTMLImageElement ? target : container?.querySelector<HTMLImageElement>('img');
-      if (!image || image.closest('button, [role="button"]')) {
+      if (!image || image.parentElement?.closest('a, button, [role="button"]')) {
         return;
       }
 
@@ -505,6 +515,7 @@ export default function ImageLightbox() {
         const source = image.currentSrc || image.src;
         const url = new URL(source, window.location.href);
         url.searchParams.set('retry', String(Date.now()));
+        if (image.srcset) image.removeAttribute('srcset');
         image.src = url.toString();
         return;
       }
@@ -517,7 +528,7 @@ export default function ImageLightbox() {
       const pageImages = Array.from(markdownRoot.querySelectorAll('img')).filter(
         (image) => image.closest('.dailyRecordMediaFrame')
           ? !image.closest('.dailyRecordMediaFrame--error')
-          : !image.closest('button, [role="button"]') && image.width > 48 && image.height > 48,
+          : !image.parentElement?.closest('a, button, [role="button"]') && image.width > 48 && image.height > 48,
       );
       const targetIndex = pageImages.indexOf(image);
       if (targetIndex < 0) {
@@ -528,6 +539,15 @@ export default function ImageLightbox() {
       void openPhotoSwipe(pageImages, targetIndex);
     }
 
+    function activateImage(event: KeyboardEvent) {
+      const image = event.target;
+      if (!(image instanceof HTMLImageElement) || !image.matches('.markdown img[data-lightbox-enhanced][role="button"]')) return;
+      if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault();
+        if (!event.repeat) image.click();
+      }
+    }
+    document.addEventListener('keydown', activateImage);
     document.addEventListener('click', handleClick);
     return () => {
       observer.disconnect();
@@ -535,6 +555,7 @@ export default function ImageLightbox() {
       if (frameId !== undefined) cancelAnimationFrame(frameId);
       resizeObserver.disconnect();
       clearTimeout(resizeTimer);
+      document.removeEventListener('keydown', activateImage);
       document.removeEventListener('click', handleClick);
       photoSwipeRef.current?.destroy();
       photoSwipeRef.current = null;

@@ -1,0 +1,5 @@
+.block { margin: 0; padding: 0; }
+.block code { display: block; font: inherit; min-width: 100%; padding: var(--ifm-pre-padding); }
+.block span { color: var(--light); }
+:global([data-theme='dark']) .block span { color: var(--dark); }
+@media print { .block code { white-space: pre-wrap; } }

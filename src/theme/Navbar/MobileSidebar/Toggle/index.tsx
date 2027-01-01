@@ -40,7 +40,7 @@ export default function MobileSidebarToggle(): ReactNode {
       type="button">
       <MenuIcon
         ref={iconAnimation.iconRef}
-        size={18}
+        size={24}
         strokeWidth={1.6}
         disableHover={iconAnimation.disableHover}
       />

@@ -16,8 +16,8 @@
   background-color: var(--nav-background);
   border-bottom-color: var(--nav-border);
   transition:
-    background-color 280ms ease,
-    border-color 280ms ease;
+    background-color 150ms ease,
+    border-color 150ms ease;
 }
 .frame :global(.navbar__inner) {
   --ifm-navbar-link-color: var(--nav-text);
@@ -33,8 +33,8 @@
 .frame :global(.navbar__inner) :global(.sidebarIcon) {
   color: var(--nav-text);
   transition:
-    color 280ms ease,
-    background-color 180ms ease;
+    color 150ms ease,
+    background-color 150ms ease;
 }
 .frame :global(.navbar__inner) :global(.navbar__link:hover),
 .frame :global(.navbar__inner) :global(.navbar__link[data-state='open']) {
@@ -49,19 +49,19 @@
 }
 .frame :global(.navbar__inner) :global(a[aria-label='FEEI 首页']) > span {
   color: var(--nav-strong);
-  transition: color 280ms ease;
+  transition: color 150ms ease;
 }
 .frame :global(.navbar__search),
 .frame :global(.navbar__search) > svg {
   color: var(--nav-text);
-  transition: color 280ms ease;
+  transition: color 150ms ease;
 }
 .frame :global(.navbar__search-input) {
   background-color: var(--nav-search-background);
   color: var(--nav-search-text);
   transition:
-    color 280ms ease,
-    background-color 280ms ease;
+    color 150ms ease,
+    background-color 150ms ease;
 }
 .frame :global(.navbar__search-input)::placeholder {
   color: var(--nav-muted);
@@ -76,8 +76,8 @@
   color: var(--nav-muted);
   box-shadow: none;
   transition:
-    color 280ms ease,
-    border-color 280ms ease;
+    color 150ms ease,
+    border-color 150ms ease;
 }
 @media (prefers-reduced-motion: reduce) {
   .frame :global(.navbar),

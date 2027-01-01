@@ -1,0 +1,86 @@
+.theme-doc-markdown :is(h1, h2, h3, h4, h5, h6, p, li, blockquote, figcaption),
+.menu__link, [role='option'], .table-of-contents {
+  text-autospace: normal;
+  text-spacing-trim: trim-start;
+  line-break: strict;
+}
+.theme-doc-markdown :is(pre, code, kbd, samp, .katex, svg) {
+  text-autospace: no-autospace;
+  text-spacing-trim: space-all;
+}
+.theme-doc-markdown .headingPhrase {
+  display: inline-block;
+  max-width: 100%;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+.theme-doc-markdown :is(h1, h2, h3, h4, h5, h6) {
+  word-break: auto-phrase;
+  overflow-wrap: anywhere;
+}
+:where(time, table, .menu__link, .navbar-sidebar, [data-reading-meta], [role="status"]) {
+  font-variant-numeric: tabular-nums;
+}
+.theme-doc-markdown :is(h2,h3,h4,h5,h6) > .hash-link[data-copied] {
+  color: var(--ifm-font-color-base);
+  opacity: 1;
+}
+.theme-doc-markdown :is(h2,h3,h4,h5,h6) > .hash-link[data-copied]::before {
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 12 5 5L20 6'/%3E%3C/svg%3E");
+}
+@media (prefers-reduced-motion: no-preference) {
+  .theme-doc-markdown :is(h2,h3,h4,h5,h6):target {
+    animation: readingTarget 1.45s ease-out;
+  }
+  @keyframes readingTarget {
+    0%, 24% { background-color: color-mix(in srgb, currentColor 9%, transparent); }
+    100% { background-color: transparent; }
+  }
+  .articleEnd a, .navbar-sidebar :is(a,button), .table-of-contents__link {
+    transition: color 140ms ease, background-color 140ms ease;
+  }
+}
+.articleEnd {
+  display: flex;
+  align-items: baseline;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: .65rem 1rem;
+  color: var(--feei-text-secondary);
+  font-size: .86rem;
+  margin-top: 2rem;
+}
+.articleEnd p { flex: 1 1 26rem; margin: 0; line-height: 1.8; }
+.articleEnd a { color: inherit; display: inline-block; padding-block: .4rem; }
+.articleEnd a:hover { color: var(--ifm-font-color-base); }
+.printSource { display: none; }
+.markdown img[role="button"]:focus-visible { outline: 2px solid currentColor; outline-offset: -3px; }
+@media screen and (max-width: 996px) {
+  .theme-doc-markdown .docTitleWithIcon > :last-child { min-width: 0; }
+  .theme-doc-markdown { overflow-wrap: anywhere; }
+  .navbar__inner, .theme-doc-markdown, .articleEnd, [aria-label="文章翻页导航"] {
+    padding-inline-start: env(safe-area-inset-left, 0px);
+    padding-inline-end: env(safe-area-inset-right, 0px);
+  }
+  .footer { padding-bottom: max(1rem, env(safe-area-inset-bottom)); }
+}
+@media print {
+  @page { margin: 18mm 16mm; }
+  html, body, .main-wrapper, article, .theme-doc-markdown {
+    background: white !important;
+    color: #111 !important;
+    --ifm-font-color-base: #111;
+    --feei-text-secondary: #444;
+    --ifm-color-primary: #111;
+  }
+  .navbar, .theme-doc-sidebar-container, .theme-doc-breadcrumbs, .footer, .hash-link,
+  .articleEnd a, .docRailToggle, [data-rail-actions], .pagination-nav,
+  aside[aria-label="文章目录"], aside[aria-label="日记回顾"], aside[aria-label="阅读侧栏"],
+  .theme-doc-footer, [aria-label="文章翻页导航"], [aria-label="延伸阅读与作者"],
+  [class*="backToTopButton"], .theme-doc-markdown button { display: none !important; }
+  .printSource { display: block; margin-top: 2rem; font: 10pt/1.5 sans-serif; overflow-wrap: anywhere; }
+  .theme-doc-markdown :is(h1,h2,h3,h4) { break-after: avoid; }
+  .theme-doc-markdown :is(figure,img,tr) { break-inside: avoid; }
+  .theme-doc-markdown :is(pre,code) { white-space: pre-wrap; overflow-wrap: anywhere; }
+  .theme-doc-markdown p { orphans: 2; widows: 2; }
+}

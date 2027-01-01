@@ -1,5 +1,7 @@
 import {chartTheme} from '../chartTheme';
-import {useEffect, useMemo, useState} from 'react';
+import {flexRender, getCoreRowModel, getFilteredRowModel, getSortedRowModel, useReactTable,
+  type ColumnDef, type VisibilityState} from '@tanstack/react-table';
+import {Fragment, useEffect, useMemo, useState} from 'react';
 import BrowserOnly from '@docusaurus/BrowserOnly';
 import {useColorMode} from '@docusaurus/theme-common';
 import ReactECharts from 'echarts-for-react';
@@ -335,49 +337,100 @@ function SummaryLine({summary}: {summary: Summary}) {
   );
 }
 
-function IPOTable({rows}: {rows: IPORow[]}) {
-  if (rows.length === 0) return null;
+const columns: ColumnDef<IPORow>[] = [
+  {accessorKey: 'stockName', header: '名称', enableHiding: false},
+  {accessorKey: 'account', header: '账户'},
+  {accessorKey: 'code', header: '代码'},
+  {accessorKey: 'tradeDate', header: '交易时间'},
+  {accessorKey: 'listingDate', header: '上市日期'},
+  {id: 'delta', accessorFn: row => row.delta ?? undefined, header: '距上市', cell: c => c.row.original.deltaText},
+  {accessorKey: 'qty', header: '数量', cell: c => formatValue(c.row.original.qty)},
+  {id: 'issuePrice', accessorFn: row => row.issuePrice ?? undefined, header: '发行价', cell: c => formatValue(c.row.original.issuePrice)},
+  {accessorKey: 'price', header: '交易价', cell: c => formatValue(c.row.original.price)},
+  {accessorKey: 'amount', header: '交易金额', cell: c => formatValue(c.row.original.amount, 0)},
+  {id: 'pnl', accessorFn: row => row.pnl ?? undefined, header: '盈亏', cell: ({row}) =>
+    <span className={toneClass(row.original.pnl)}>{formatPnl(row.original.pnl, 0)}</span>},
+  {id: 'pnlPct', accessorFn: row => row.pnlPct ?? undefined, header: '盈亏率', cell: ({row}) =>
+    <span className={toneClass(row.original.pnlPct)}>{formatPnlPct(row.original.pnlPct)}</span>},
+];
+const mobileColumns = {account: false, code: false, tradeDate: false, listingDate: false, delta: false,
+  qty: false, issuePrice: false, price: false, amount: false};
 
-  return (
+function IPOTable({rows}: {rows: IPORow[]}) {
+  const [keyword, setKeyword] = useState('');
+  const [columnVisibility, setColumnVisibility] = useState<VisibilityState>({});
+  const [expanded, setExpanded] = useState<IPORow | null>(null);
+  const [options, setOptions] = useState(false);
+  useEffect(() => {
+    const mobile = matchMedia('(max-width: 767px)');
+    const sync = () => setColumnVisibility(mobile.matches ? mobileColumns : {});
+    sync();
+    mobile.addEventListener('change', sync);
+    return () => mobile.removeEventListener('change', sync);
+  }, []);
+  const table = useReactTable({
+    data: rows, columns, defaultColumn: {sortUndefined: 'last'},
+    state: {globalFilter: keyword.trim(), columnVisibility},
+    onColumnVisibilityChange: setColumnVisibility,
+    getColumnCanGlobalFilter: column => ['stockName', 'code', 'account'].includes(column.id),
+    getCoreRowModel: getCoreRowModel(), getSortedRowModel: getSortedRowModel(), getFilteredRowModel: getFilteredRowModel(),
+  });
+  if (!rows.length) return null;
+  const filtered = table.getRowModel().rows;
+  const count = table.getVisibleLeafColumns().length;
+  return <>
+    <div className={styles.filters}>
+      <input type="search" aria-label="筛选交易" placeholder="名称、代码或账户" value={keyword}
+        onChange={event => setKeyword(event.target.value)} />
+      <span role="status">{filtered.length} 条</span>
+      <button type="button" aria-expanded={options} onClick={() => setOptions(!options)}>显示列</button>
+    </div>
+    {options && <div className={styles.options} role="group" aria-label="选择显示列">
+      {table.getAllLeafColumns().filter(column => column.getCanHide()).map(column => (
+        <label key={column.id}><input type="checkbox" checked={column.getIsVisible()}
+          onChange={column.getToggleVisibilityHandler()} />{String(column.columnDef.header)}</label>
+      ))}
+    </div>}
     <div className={styles.tableWrap}>
-      <table className={styles.table}>
+      <table className={styles.table} aria-label="港股打新交易明细">
         <thead>
-          <tr>
-            <th>账户</th>
-            <th>代码</th>
-            <th>名称</th>
-            <th>交易时间</th>
-            <th>上市日期</th>
-            <th>距上市</th>
-            <th>数量</th>
-            <th>发行价</th>
-            <th>交易价</th>
-            <th>交易金额</th>
-            <th>盈亏</th>
-            <th>盈亏率</th>
-          </tr>
+          {table.getHeaderGroups().map(group => <tr key={group.id}>
+            {group.headers.map(({column}) => {
+              const sort = column.getIsSorted();
+              return <th key={column.id} scope="col" aria-sort={sort ? (sort === 'asc' ? 'ascending' : 'descending') : undefined}>
+                <button type="button" onClick={column.getToggleSortingHandler()}>
+                  {String(column.columnDef.header)}<span aria-hidden="true">{sort === 'asc' ? ' ↑' : sort ? ' ↓' : ' ↕'}</span>
+                </button>
+              </th>;
+            })}
+          </tr>)}
         </thead>
         <tbody>
-          {rows.map((row, index) => (
-            <tr key={`${row.account}-${row.code}-${row.tradeDate}-${index}`}>
-              <td>{row.account}</td>
-              <td>{row.code}</td>
-              <td>{row.stockName}</td>
-              <td>{row.tradeDate}</td>
-              <td>{row.listingDate}</td>
-              <td>{row.deltaText}</td>
-              <td>{formatValue(row.qty)}</td>
-              <td>{formatValue(row.issuePrice)}</td>
-              <td>{formatValue(row.price)}</td>
-              <td>{formatValue(row.amount, 0)}</td>
-              <td className={toneClass(row.pnl)}>{formatPnl(row.pnl, 0)}</td>
-              <td className={toneClass(row.pnlPct)}>{formatPnlPct(row.pnlPct)}</td>
-            </tr>
-          ))}
+          {filtered.map(row => {
+            const open = expanded === row.original;
+            return <Fragment key={row.id}>
+              <tr>{row.getVisibleCells().map(cell => (
+                <td key={cell.id}>{cell.column.id === 'stockName'
+                  ? <button className={styles.stock} type="button" aria-expanded={open}
+                    onClick={() => setExpanded(open ? null : row.original)}>
+                    <span aria-hidden="true">{open ? '−' : '+'}</span> {row.original.stockName}
+                  </button> : flexRender(cell.column.columnDef.cell, cell.getContext())}</td>
+              ))}</tr>
+              {open && <tr><td colSpan={count}>
+                <dl className={styles.details}>{row.getAllCells().slice(1).map(cell => (
+                  <div key={cell.id}>
+                    <dt>{String(cell.column.columnDef.header)}</dt>
+                    <dd>{flexRender(cell.column.columnDef.cell, cell.getContext())}</dd>
+                  </div>
+                ))}</dl>
+              </td></tr>}
+            </Fragment>;
+          })}
+          {!filtered.length && <tr><td colSpan={count}>未找到匹配的交易</td></tr>}
         </tbody>
       </table>
     </div>
-  );
+  </>;
 }
 
 function Skeleton() {

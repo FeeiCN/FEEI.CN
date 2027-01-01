@@ -164,7 +164,7 @@ export default function DiaryMobileCalendar({date, today, records, annualLink}: 
                 </div>
                 <footer className={styles.footer}>
                   <button type="button" onClick={() => changeMonth(readingMonth)}>本篇所在月</button>
-                  {chooseMonth && yearLink ? <Link to={yearLink} replace>全年回顾 ↗</Link> :
+                  {chooseMonth && yearLink ? <Link to={yearLink} replace>全年回顾 →</Link> :
                     <span aria-live="polite">{chooseMonth ? '选择月份' : count ? count + ' 篇日记' : '本月暂无日记'}</span>}
                   <button type="button" onClick={() => index.has(today) ? select(today) : changeMonth(thisMonth)}>今天</button>
                 </footer>

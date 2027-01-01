@@ -88,7 +88,7 @@ export function locationCandidates(value: string): string[] {
 export function normalizePlaceName(value: string): string {
   return value.normalize('NFKC').toLocaleLowerCase()
     .replace(/[\s·・.,，。'’"“”()（）\-_]/g, '')
-    .replace(/(?:市|县|縣|区|區|町|村|州|省|府)$/u, '');
+    .replace(/(?:自治州|市|县|縣|区|區|町|村|省|府)$/u, '');
 }
 
 function nameScore(query: string, names: Array<string | undefined>): number {
@@ -123,8 +123,12 @@ function geoNamesAlternateNames(item: GeoNamesResult): string[] {
 }
 
 export function chooseGeoNamesResult(location: string, query: string, results: GeoNamesResult[]): GeoNamesResult | undefined {
-  const score = (x: GeoNamesResult) => nameScore(query, [x.name, ...geoNamesAlternateNames(x)])
-    + featureScore(x.featureCode) + populationScore(x.population) + aliasCountryBonus(location, x.countryCode);
+  const score = (x: GeoNamesResult) => {
+    const names = [x.name, ...geoNamesAlternateNames(x)];
+    const localMatch = location !== query && nameScore(location, names) === 100 ? 15 : 0;
+    return nameScore(query, names) + localMatch + featureScore(x.featureCode)
+      + populationScore(x.population) + aliasCountryBonus(location, x.countryCode);
+  };
   return [...results].sort((a, b) => score(b) - score(a))[0];
 }
 

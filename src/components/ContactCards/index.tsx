@@ -7,9 +7,18 @@ import React, {
 import GithubIcon from '../ItsHoverIcon/icons/github-icon';
 import MailFilledIcon from '../ItsHoverIcon/icons/mail-filled-icon';
 import MessageCircleIcon from '../ItsHoverIcon/icons/message-circle-icon';
-import TwitterIcon from '../ItsHoverIcon/icons/twitter-icon';
 import TwitterXIcon from '../ItsHoverIcon/icons/twitter-x-icon';
 import type {AnimatedIconProps} from '../ItsHoverIcon/icons/types';
+
+function WeiboIcon({size, strokeWidth}: AnimatedIconProps) {
+  return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor"
+    strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round">
+    <path d="M13.8 9.1c1.3-3.9-1.4-4.8-5.2-2.6C5.4 8.4 2 12.3 2 15.2c0 3.2 3.9 5.5 8.3 5.5 4.9 0 9.1-3 9.1-6.2 0-1.8-1.5-2.9-3.1-3.3 1-2.4-.6-3-2.5-2.1Z"/>
+    <ellipse cx="10" cy="15" rx="4.2" ry="3.1" transform="rotate(-12 10 15)"/>
+    <circle cx="9.5" cy="15.3" r="1.15" stroke="none" fill="currentColor"/>
+    <path d="M17.3 6.1a2.7 2.7 0 0 1 2.3 3M16.9 3a5.7 5.7 0 0 1 5.4 6.7"/>
+  </svg>;
+}
 
 type ContactIcon = ComponentType<AnimatedIconProps>;
 
@@ -67,7 +76,7 @@ const CONTACTS: ContactItem[] = [
     label: '微博',
     value: '吴飞飞',
     hint: '中文动态与内容分享',
-    icon: TwitterIcon,
+    icon: WeiboIcon,
     href: 'https://weibo.com/u/1625149801',
   },
 ];

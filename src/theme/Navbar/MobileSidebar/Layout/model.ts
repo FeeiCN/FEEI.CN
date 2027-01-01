@@ -10,8 +10,8 @@ export type Item = {
   count?: number;
   badge?: string;
   date?: string;
+  incident?: boolean;
   current?: boolean;
-  overview?: boolean;
 };
 
 export type Entry = {
@@ -27,22 +27,27 @@ export async function loadVersion() {
   const route = Object.values(registry).find(([, path]) =>
     /^@generated\/docusaurus-plugin-content-docs\/default\/p\/index-[\da-f]+\.json$/.test(path));
   if (!route) throw new Error('Missing docs route');
-  const data = await route[0]() as {default?: {version: PropVersionMetadata}; version?: PropVersionMetadata};
+  const data = await route[0]() as {
+    default?: {version: PropVersionMetadata}; version?: PropVersionMetadata; loadNavigation?: () => Promise<unknown>;
+  };
+  await data.loadNavigation?.();
   const version = data.default?.version ?? data.version;
   if (!version) throw new Error('Missing docs version');
   return version;
 }
 
-function section(label: string, items: PropSidebarItem[], href?: string): Item {
+function section(label: string, items: PropSidebarItem[], href?: string, articleLabel = label): Item {
   const children: Item[] = [];
   for (const item of items) {
     if (item.type === 'html' || (item.type === 'link' && (item.unlisted || item.href === href))) continue;
     const child: Item = item.type === 'category'
-      ? section(item.label, item.items, item.linkUnlisted ? undefined : item.href)
+      ? section(item.label, item.items, item.linkUnlisted ? undefined : item.href,
+          item.customProps?.articleLabel as string | undefined)
       : {label: item.label, href: item.href};
     if (!child.href && !child.children) continue;
     child.date = child.href?.match(/^\/(\d{4}-\d{2}-\d{2})\/?$/)?.[1];
     if (child.date) child.label = child.label.replace(/^\d{2}-\d{2}\s*·\s*/, '');
+    else if (item.type === 'link' && href?.replace(/\/$/, '') === '/cyber-incidents') child.incident = true;
     else child.icon = item.customProps?.icon as string | undefined;
     child.badge = (item.customProps?.sidebar_badge as {text?: string})?.text;
     children.push(child);
@@ -54,10 +59,7 @@ function section(label: string, items: PropSidebarItem[], href?: string): Item {
     const month = (item: Item) => item.children?.find(child => child.date)?.date ?? '';
     children.sort((a, b) => month(b).localeCompare(month(a)));
   }
-  if (href) {
-    const title = /^\d{4}$/.test(label) ? '年度总结' : label.endsWith('月') ? '月度总结' : '概览';
-    children.unshift({label: title, href, icon: 'book-open', overview: true});
-  }
+  if (href) children.unshift({label: articleLabel, href, icon: 'book-open'});
   return {label, children, count: countArticles(items)};
 }
 
@@ -81,7 +83,7 @@ export function menu(version: PropVersionMetadata, entries: Entry[], pathname: s
   }
   const root: Item = {label: '主菜单', children: entries.flatMap(build)};
   function locate(item: Item): Item[] | undefined {
-    if (item.href === pathname) return [];
+    if (item.href?.replace(/\/$/, '') === pathname) return [];
     for (const child of item.children ?? []) {
       const path = locate(child);
       if (path) return [item, ...path];
@@ -107,14 +109,15 @@ export function menu(version: PropVersionMetadata, entries: Entry[], pathname: s
 export function shortcuts(root: Item, recent: string[]) {
   const articles = new Map<string, Item>();
   let latest = '';
-  function visit(item: Item, parent?: Item) {
+  function visit(item: Item) {
     if (item.date && item.date > latest) latest = item.date;
-    if (item.href && recent.includes(item.href)) {
-      const label = item.date ? `${item.date} · ${item.label}`
-        : parent && item.overview ? parent.label + (item.label === '概览' ? '' : item.label) : item.label;
-      articles.set(item.href, {label, href: item.href});
+    const key = item.href?.replace(/\/$/, '');
+    if (key && recent.includes(key)) {
+      const year = key.match(/^\/annual-review\/(\d{4})\/\d{2}$/)?.[1];
+      const label = item.date ? `${item.date} · ${item.label}` : year ? `${year}年${item.label}` : item.label;
+      articles.set(key, {label, href: item.href});
     }
-    item.children?.forEach(child => visit(child, item));
+    item.children?.forEach(visit);
   }
   visit(root);
   return {

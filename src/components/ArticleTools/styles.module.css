@@ -1,0 +1,52 @@
+.backdrop { background: rgb(0 0 0 / 42%); z-index: 2100; }
+.positioner { z-index: 2101; padding: 12px; }
+.dialog {
+  display: flex;
+  flex-direction: column;
+  width: min(100%, 760px);
+  max-width: none;
+  max-height: 88dvh;
+  padding: 16px 22px;
+  gap: 12px;
+  color: var(--ifm-font-color-base);
+  background: var(--ifm-background-color);
+  border: 1px solid var(--feei-border);
+  border-radius: 14px;
+  font-size: 14px;
+}
+.dialog[data-view='map'] { width: min(100%, 1120px); height: 86dvh; }
+.dialog header, .controls { display: flex; gap: 6px; align-items: center; }
+.dialog header { justify-content: space-between; }
+.title { font-size: 17px; font-weight: 600; margin: 0; }
+.controls { flex-wrap: wrap; }
+.dialog :is(button, select) {
+  background: var(--ifm-background-color);
+  border: 1px solid var(--feei-border);
+  color: inherit;
+  border-radius: 7px;
+  cursor: pointer;
+  padding: 4px 9px;
+  min-height: 36px;
+  min-width: 36px;
+  font: inherit;
+}
+.dialog button:hover { background: var(--feei-nav-hover); }
+.dialog .close { font-size: 22px; border-color: transparent; line-height: 1; }
+.controls select { flex: 1; min-width: 90px; text-overflow: ellipsis; max-width: 100%; }
+.dialog .map { --mm-link: var(--ifm-font-color-base); flex: 1; width: 100%; min-height: 0; touch-action: none; }
+.note { font-size: 13px; color: var(--feei-text-secondary); margin: 0; }
+.changes { overflow-y: auto; overflow-wrap: anywhere; overscroll-behavior: contain; line-height: 1.8; }
+.changes p { margin: 0 0 10px; }
+.addition { padding: 8px 12px; background: rgba(70, 163, 100, 0.1); border-left: 2px solid #57986c; }
+@media (max-width: 600px) {
+  .dialog { padding: 10px 14px 14px; gap: 8px; }
+  .dialog :is(button, select) { min-height: 40px; }
+  .controls select { flex-basis: 100%; }
+  .controls span { display: none; }
+  .controls { gap: 5px; }
+  .controls button { flex: 1; padding-inline: 5px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .backdrop, .dialog { animation: none; transition: none; }
+}

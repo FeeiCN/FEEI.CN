@@ -256,7 +256,7 @@ def prepare(t, out):
         context['target_date'] = os.environ.get('PERSONAL_DATE') or datetime.now(ZoneInfo('Asia/Shanghai')).date().isoformat()
         context['daily_issue'] = os.environ.get('PERSONAL_ISSUE') or None
     if t['id'] == personal_research.TASK:
-        context['research'] = personal_research.agenda(context['time_utc'])
+        context['research'] = personal_research.plan(context['time_utc'], previous)
     else:
         context['repository_activity'] = subprocess.check_output(
             ['git', 'log', '-25', '--format=%h %aI %s'], cwd=ROOT, text=True)
@@ -466,7 +466,8 @@ def deliver(t, out):
     result = json.loads((out / 'result.json').read_text())
     meta = json.loads((out / 'metadata.json').read_text())
     if t['id'] == personal_research.TASK:
-        result = personal_research.public_result(result, meta['prepared_at'])
+        agenda = personal_research.plan(meta['prepared_at'], json.loads((out / 'history.json').read_text()))
+        result = personal_research.public_result(result, meta['prepared_at'], agenda)
         meta['run_url'] = f"https://github.com/{destination(t)}/actions/runs/{os.environ['GITHUB_RUN_ID']}"
         meta['prompt_sha256'] = hashlib.sha256((prompt(COMMON) + '\n\n' + prompt(t['prompt_source'])).encode()).hexdigest()
         meta['commit'] = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip()

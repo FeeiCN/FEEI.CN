@@ -147,10 +147,8 @@ class CodexExecutor:
     def __call__(self, phase, prompt, schema):
         remaining = int(self.deadline - time.monotonic())
         reserved = PHASE_TIMEOUTS['review'] if phase.startswith('revise-') else 0
-        if phase == 'research':
-            reserved = 300
-        elif phase == 'format-public':
-            reserved = 150
+        reserved = {'research': 780, 'format-public': 630, 'review-public': 480,
+                    'challenge': 180}.get(phase, reserved)
         if remaining <= 0:
             raise WritingBudgetError(phase, remaining, reserved)
         if remaining <= reserved:
@@ -162,11 +160,15 @@ class CodexExecutor:
         log_dir = Path(os.environ.get('RUNNER_TEMP', '/tmp'))
         self.attempts[phase] = self.attempts.get(phase, 0) + 1
         attempt = self.attempts[phase]
-        review_only = phase in ('format-public', 'review-public')
+        review_only = phase in ('format-public', 'review-public', 'challenge', 'adjudicate')
+        model = None
+        if phase == 'challenge':
+            model = 'gpt-6.1-sol' if os.environ['OPENAI_MODEL'] != 'gpt-6.1-sol' else 'gpt-6-astra'
         run_codex(prompt, output=result_path, schema=schema_path, cwd=ROOT,
                   timeout=min(remaining - reserved, phase_limit),
                   permissions=None if review_only else os.environ['AUTOMATION_PERMISSION_CONFIG'],
-                  search='disabled' if review_only else 'live', allow_shell=not review_only,
+                  search='disabled' if review_only and phase != 'challenge' else 'live',
+                  model=model, allow_shell=not review_only,
                   exclude=['AUTOMATION_*'], stage=phase, attempt=attempt,
                   stdout_log=log_dir / f'automation-{phase}-{attempt}.log',
                   stderr_log=log_dir / f'automation-{phase}-{attempt}.err')
@@ -199,7 +201,7 @@ def execute(task_id, out, executor):
     if task_id == personal_research.TASK:
         context = json.loads(output_path(out, 'context.md').read_text(encoding='utf-8'))
         envelope = personal_research.execute(base, context, executor)
-        result = personal_research.public_result(envelope, context['time_utc'])
+        result = personal_research.public_result(envelope, context['time_utc'], context['research'])
         save(out, 'result.json', envelope)
         return result
     if task_id == 'weekly-reading-review':

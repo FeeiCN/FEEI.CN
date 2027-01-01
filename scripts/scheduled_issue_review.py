@@ -430,14 +430,23 @@ def read_task_history(repo, task, comment_limit=10):
 
     errors = []
     try:
-        found = api('search/issues', '--method', 'GET', '-f',
-                    f'q=repo:{repo} is:issue in:body "automation-task:{task}"',
-                    '-f', 'sort=updated', '-f', 'per_page=100')
-        raw = found['items']
-        scope = 'task_search_latest_100'
-        if found.get('incomplete_results') or found.get('total_count', 0) > 100:
-            scope += '_incomplete'
+        if task == 'personal-research':
+            pages = api(f'repos/{repo}/issues', '--method', 'GET', '--paginate', '--slurp',
+                        '-f', 'state=all', '-f', 'labels=任务：个人研究', '-f', 'per_page=100')
+            raw = [issue for page in pages for issue in page]
+            scope = 'research_label_all'
+        else:
+            found = api('search/issues', '--method', 'GET', '-f',
+                        f'q=repo:{repo} is:issue in:body "automation-task:{task}"',
+                        '-f', 'sort=updated', '-f', 'per_page=100')
+            raw = found['items']
+            scope = 'task_search_latest_100'
+            if found.get('incomplete_results') or found.get('total_count', 0) > 100:
+                scope += '_incomplete'
     except (subprocess.CalledProcessError, KeyError, ValueError):
+        if task == 'personal-research':
+            return {'issues': [], 'scope': 'research_incomplete', 'comments_scope': 'unavailable',
+                    'errors': ['个人研究历史读取失败']}
         scope = 'repository_latest_100_fallback_incomplete'
         errors.append('任务搜索不可用，仅回退到最近 100 个议题')
         try:
@@ -457,7 +466,9 @@ def read_task_history(repo, task, comment_limit=10):
             continue
         item = {k: original.get(k) for k in ['html_url', 'title', 'body', 'state', 'created_at', 'updated_at']}
         item['comments_scope'] = 'not_fetched_outside_latest_10'
-        if len(issues) < comment_limit:
+        if task == 'personal-research' and original.get('comments') == 0:
+            item.update(comments=[], comments_scope='all_owner_and_bot_comments')
+        elif len(issues) < comment_limit or task == 'personal-research':
             try:
                 item['comments'] = trusted_comments({'comments': read_comments(repo, match[1])}, owner)
                 item['comments_scope'] = 'all_owner_and_bot_comments'
@@ -465,7 +476,9 @@ def read_task_history(repo, task, comment_limit=10):
                 item['comments_scope'] = 'unavailable'
                 errors.append(f"{original['html_url']}: 评论读取失败")
         issues.append(item)
-    return {'issues': issues, 'scope': scope, 'comments_scope': f'latest_{comment_limit}_issues_all_owner_and_bot_comments',
+    return {'issues': issues, 'scope': scope, 'comments_scope': (
+                'all_owner_and_bot_comments' if task == 'personal-research'
+                else f'latest_{comment_limit}_issues_all_owner_and_bot_comments'),
             'errors': errors}
 
 

@@ -1,4 +1,5 @@
 import copy
+from datetime import date
 import json
 import os
 from pathlib import Path
@@ -8,6 +9,7 @@ from unittest.mock import Mock, patch
 
 import automation_tasks as tasks
 import personal_research as research
+from research import ledger, lab, private_review
 from research.guidance import BASELINE, compare, display
 import run_automation_task as runner
 
@@ -19,11 +21,17 @@ class PersonalResearchTests(unittest.TestCase):
             'topic': 'tsmc-guidance', 'kind': '研究实验', 'title': '如何检验营收指引',
             'evidence': '对比连续两季公布的美元营收。', 'finding': '比较基准会改变结论。',
             'limitation': '一家公司样本有限。', 'next_check': '下季财报发布后复算误差。',
+            'stop_if': '四季后误差未降低就停止。', 'next_date': '2099-01-01', 'decision': '继续',
+            'business': [], 'prediction': [], 'outcome': [], 'experiment': [],
             'sources': ['https://investor.tsmc.com/english/quarterly-results/2026/q2',
                         'https://investor.tsmc.com/english/quarterly-results/2026/q3'],
         }
-        self.candidate = {'status': 'completed', 'blocker': 'none', 'items': [self.item], 'checked_sources': []}
+        self.candidate = {'status': 'completed', 'blocker': 'none', 'items': [self.item], 'checked_sources': [], 'reviews': []}
         self.checks = dict.fromkeys(research.CHECKS['required'], True)
+        self.objections = {'items': [{'topic': self.item['topic'], 'counterexample': '部分季度相反。',
+                                      'alternative': '样本偏差。', 'sources': self.item['sources']}]}
+        self.verdict = dict.fromkeys(research.VERDICT['required'], True)
+        self.state = ledger.rebuild([], '2027-01-01')
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.out = Path(self.temp.name).resolve() / 'output'
@@ -57,9 +65,9 @@ class PersonalResearchTests(unittest.TestCase):
 
     def test_public_issue_and_exact_replay(self):
         self.prepare()
-        executor = Mock(side_effect=[self.candidate, self.checks])
+        executor = Mock(side_effect=[self.candidate, self.checks, self.objections, self.verdict])
         runner.execute(research.TASK, self.out, executor)
-        self.assertEqual([c.args[0] for c in executor.call_args_list], ['research', 'review-public'])
+        self.assertEqual([c.args[0] for c in executor.call_args_list], ['research', 'review-public', 'challenge', 'adjudicate'])
         self.assertIn('原始季报样例', executor.call_args_list[0].args[1])
         packet = json.loads(executor.call_args_list[1].args[1].removeprefix(research.REVIEW))
         self.assertEqual(len(packet['baseline']['逐季出处']), 24)
@@ -77,7 +85,7 @@ class PersonalResearchTests(unittest.TestCase):
         self.assertNotIn('逐季出处', body)
         self.prepare([{'html_url': 'https://github.com/owner/project/issues/8',
                        'title': self.item['title'], 'updated_at': '2027-01-01', 'body': body}])
-        rerun = Mock(side_effect=[self.candidate, self.checks])
+        rerun = Mock(side_effect=[self.candidate, self.checks, self.objections, self.verdict])
         runner.execute(research.TASK, self.out, rerun)
         self.assertNotIn('原始季报样例', rerun.call_args_list[0].args[1])
         with patch.object(tasks, 'gh') as gh:
@@ -107,7 +115,7 @@ class PersonalResearchTests(unittest.TestCase):
                 runner.execute(research.TASK, self.out,
                                Mock(side_effect=[self.candidate, {**self.checks, field: False}]))
         self.assertFalse((self.out / 'result.json').exists())
-        runner.execute(research.TASK, self.out, Mock(side_effect=[self.candidate, self.checks]))
+        runner.execute(research.TASK, self.out, Mock(side_effect=[self.candidate, self.checks, self.objections, self.verdict]))
         result_file = self.out / 'result.json'
         envelope = json.loads(result_file.read_text())
         altered = copy.deepcopy(envelope)
@@ -132,16 +140,17 @@ class PersonalResearchTests(unittest.TestCase):
         with patch.object(runner, 'run_codex', side_effect=respond):
             self.assertEqual(executor('review-public', 'review', research.CHECKS), self.checks)
             self.assertEqual(executor('format-public', 'format', research.CHECKS), self.checks)
+            self.assertEqual(executor('adjudicate', 'judge', research.CHECKS), self.checks)
 
     def test_format_retry_precedes_review_but_sensitive_text_is_not_retried(self):
-        context = {'history_errors': []}
+        context = {'history_errors': [], 'research': self.state}
         malformed = copy.deepcopy(self.candidate)
         malformed['items'][0]['evidence'] = '复算 guidance.py'
-        executor = Mock(side_effect=[malformed, self.candidate, self.checks])
+        executor = Mock(side_effect=[malformed, self.candidate, self.checks, self.objections, self.verdict])
         result = research.execute('prepare', context, executor)
         self.assertEqual(result['candidate'], self.candidate)
         self.assertEqual([c.args[0] for c in executor.call_args_list],
-                         ['research', 'format-public', 'review-public'])
+                         ['research', 'format-public', 'review-public', 'challenge', 'adjudicate'])
         with self.assertRaises(research.FormatError):
             research.execute('prepare', context, Mock(return_value=malformed))
         malformed['items'][0]['evidence'] = '个人持仓'
@@ -161,20 +170,190 @@ class PersonalResearchTests(unittest.TestCase):
             with self.assertRaisesRegex(research.Rejected, 'blocked_sources'):
                 runner.execute(research.TASK, self.out,
                                Mock(return_value={'status': 'blocked', 'blocker': 'sources',
-                                                  'items': [], 'checked_sources': []}))
+                                                  'items': [], 'reviews': [], 'checked_sources': []}))
             gh.assert_not_called()
         self.assertFalse((self.out / 'report.md').exists())
 
     def test_no_update_is_silent(self):
         self.prepare()
         call = Mock(return_value={'status': 'no_update', 'blocker': 'none',
-                                  'items': [], 'checked_sources': self.item['sources']})
+                                  'items': [], 'reviews': [], 'checked_sources': self.item['sources']})
         runner.execute(research.TASK, self.out, call)
         self.assertEqual(call.call_count, 1)
         with patch.object(tasks, 'gh') as gh:
             tasks.deliver(self.task, self.out)
             gh.assert_not_called()
         self.assertEqual(json.loads((self.out / 'metadata.json').read_text())['status'], 'no_update')
+
+    def test_distinct_model_independent_views_and_rejection(self):
+        self.out.mkdir()
+        def respond(prompt, **options):
+            self.assertFalse(options['allow_shell'])
+            self.assertEqual(options['search'], 'live')
+            self.assertNotEqual(options['model'], os.environ['OPENAI_MODEL'])
+            self.assertIsNone(options['permissions'])
+            options['output'].write_text(json.dumps(self.objections))
+
+        for model in ('gpt-6-astra', 'gpt-6.1-sol'):
+            with patch.dict(os.environ, OPENAI_MODEL=model), patch.object(runner, 'run_codex', side_effect=respond):
+                runner.CodexExecutor(self.out)('challenge', 'verify', research.OBJECTIONS)
+        context = {'history_errors': [], 'research': self.state}
+        for failed in self.verdict:
+            call = Mock(side_effect=[self.candidate, self.checks, self.objections, {**self.verdict, failed: False}])
+            with self.assertRaisesRegex(research.Rejected, failed):
+                research.execute('prepare', context, call)
+            self.assertNotIn(self.item['finding'], call.call_args_list[2].args[1])
+            self.assertIn('样本偏差', call.call_args_list[3].args[1])
+        for key, bad in [('sources', []), ('topic', 'other'), ('alternative', '本人账户')]:
+            objections = copy.deepcopy(self.objections)
+            objections['items'][0][key] = bad
+            with self.assertRaises(ValueError):
+                research.check_objections(self.candidate, objections)
+
+    def test_late_cycles_and_published_prototype_replay(self):
+        self.assertEqual(ledger.rebuild([], '2028-01-03')['cycles'],
+                         {'周': '2028-01-02', '月': '2028-01-01', '季': '2028-01-01', '年': '2028-01-01'})
+        self.candidate['reviews'] = [{'cycle': '月', 'finding': '比较预测区间。'}]
+        with self.assertRaisesRegex(ValueError, 'prototype_missing'):
+            research.validate(self.candidate, self.state)
+        self.item['experiment'] = [dict(mode='绝对误差', metric='误差', rows=['1/2/1', '1/2/1.5', '1/2/2'],
+                                        tool='预期核验', inputs=['52.3', '54.3', '53.8'])]
+        call = Mock(side_effect=[self.candidate, self.checks, self.objections, self.verdict])
+        envelope = research.execute('prepare', {'history_errors': [], 'research': self.state}, call)
+        result = research.public_result(envelope, '2027-01-01T00:30:00+00:00', self.state)
+        body = result['report_markdown']
+        self.assertIn('等误差点 53.8', body)
+        self.assertIn('实验胜 1，平 1，负 1', next(lab.reproduce(body)))
+        history = [{'body': body, 'html_url': 'test'}]
+        state = ledger.rebuild(history, '2027-01-02')
+        self.assertNotIn('月', state['cycles'])
+        self.assertIn('月', ledger.rebuild(history, '2027-02-02')['cycles'])
+        self.candidate['reviews'] = []
+        with self.assertRaisesRegex(ValueError, 'duplicate_experiment'):
+            research.validate(self.candidate, state)
+        self.assertIn('净节省 -10', lab.calculate('节省时间', ['3', '2', '2', '10']))
+        self.assertIn('保本订单数 4', lab.calculate('收支平衡', ['10', '5', '2', '8']))
+        self.assertIn('换到乙节省 2', lab.calculate('方案比价', ['0', '2', '0', '1', '2']))
+        for bad in [['1/2', 'x/3'], ['1/2/3', '2/3'], ['1/2'], ['NaN/1', '0/3']]:
+            with self.assertRaises(ValueError):
+                lab.compare('越高越好', bad)
+
+    def test_business_capacity_and_staleness(self):
+        self.item.update(kind='商业机会', topic='fourth')
+        with self.assertRaisesRegex(ValueError, 'business_evidence_missing'):
+            research.validate(self.candidate)
+        self.item['business'] = [dict(stage='需求', user='团队', payer='部门', alternative='手工核对',
+                                      switch='节省时间', channel='公开渠道', proof='出现重复请求', cost_limit='一小时')]
+        issues = [dict(html_url=x, body=f'**研究跟踪** {x} · 2027-01-01 · 2027-01-03 · 继续 · 需求')
+                  for x in ('one', 'two', 'three')]
+        with self.assertRaisesRegex(ValueError, 'too_many_active_businesses'):
+            research.validate(self.candidate, ledger.rebuild(issues, '2027-01-04'))
+        state = ledger.rebuild(issues, '2027-01-15')
+        self.assertEqual(len(state['paused']), 3)
+        self.assertEqual(len(state['due']), 3)
+        research.validate(self.candidate, state)
+        self.item['business'][0]['proof'] = '我的账户'
+        with self.assertRaises(research.Rejected):
+            research.validate(self.candidate, state)
+
+    def test_locked_sample_and_four_quarter_stop(self):
+        history = [{'html_url': 'test', 'body': '研究实验 · `tsmc-guidance` · 来源'}]
+        state = ledger.rebuild(history, '2027-01-14')
+        self.assertFalse(state['due'])
+        self.assertEqual(ledger.rebuild(history, '2027-01-15')['due'], [ledger.TSMC])
+        book = state['predictions']
+        first = dict(period='2026Q4', actual='53.8', disclosed='2027-01-14')
+        with self.assertRaises(ValueError):
+            ledger.settle(book, ledger.TSMC, first, date(2027, 1, 14))
+        with self.assertRaises(ValueError):
+            ledger.record_forecast(book, ledger.TSMC, ledger.SEED, ledger.START)
+        self.assertIn('平 1', ledger.settle(book, ledger.TSMC, first, date(2027, 1, 15)))
+        with self.assertRaises(ValueError):
+            ledger.settle(book, ledger.TSMC, first, date(2027, 1, 16))
+        for i, period in enumerate(ledger.WINDOW[1:]):
+            due = date(2027, 4 + 3*i, 20)
+            ledger.record_forecast(book, ledger.TSMC, dict(ledger.SEED, period=period, due=due.isoformat()),
+                                   date(2027, 1 + 3*i, 21))
+            score = ledger.settle(book, ledger.TSMC, dict(first, period=period, disclosed=due.isoformat(),
+                                                          actual='53.30'), due)
+        self.assertIn('停止外推', score)
+        self.assertIn('累计 4 期', score)
+
+    def test_result_locks_next_observation_and_replays_after_publication(self):
+        original = {'html_url': 'a', 'body': '研究实验 · `tsmc-guidance` · 来源'}
+        state = ledger.rebuild([original], '2027-01-15')
+        self.item.update(outcome=[dict(period='2026Q4', actual='54', disclosed='2027-01-14')],
+                         prediction=[dict(ledger.SEED, period='2027Q1', due='2027-04-20')])
+        with self.assertRaisesRegex(ValueError, 'quarterly_source_missing'):
+            research.validate(self.candidate, state)
+        self.item['sources'] = ['https://investor.tsmc.com/english/quarterly-results/' + x
+                                for x in ('2026/q4', '2027/q1')]
+        research.validate(self.candidate, state)
+        body = '\n'.join(research.tracking(self.item, state))
+        after = ledger.rebuild([original, dict(body=body, html_url='b')], '2027-04-20')
+        self.assertEqual(after['predictions']['tsmc-guidance/2026Q4']['actual'], '54')
+        self.assertIn('tsmc-guidance/2027Q1', after['predictions'])
+        self.assertEqual(after['due'], [ledger.TSMC])
+
+    def test_paginated_history_keeps_old_closed_topics_and_ignores_other_issues(self):
+        from scheduled_issue_review import read_task_history
+        def issue(n):
+            return dict(user={'login': 'github-actions[bot]'}, comments=0, state='closed',
+                        html_url=f'https://github.com/owner/project/issues/{n}',
+                        body='<!-- automation-task:personal-research -->\n公开结果')
+        pages = [[issue(n) for n in range(1, 101)], [issue(101), dict(issue(102), user={'login': 'other'}),
+                                                   dict(issue(103), body='别的任务')]]
+        with patch('subprocess.check_output', return_value=json.dumps(pages)) as call:
+            result = read_task_history('owner/project', research.TASK)
+        self.assertEqual(result['scope'], 'research_label_all')
+        self.assertEqual(len(result['issues']), 101)
+        self.assertIn('--paginate', call.call_args.args[0])
+        self.assertIn('labels=任务：个人研究', call.call_args.args[0])
+        with patch('subprocess.check_output', return_value='invalid'):
+            self.assertTrue(read_task_history('owner/project', research.TASK)['errors'])
+
+    def test_multiple_due_cycles_do_not_publish_unearned_credit(self):
+        state = ledger.rebuild([], '2027-08-01')
+        self.assertEqual(set(state['cycles']), {'周', '月', '季'})
+        self.candidate['reviews'] = [dict(cycle='周', finding='证据不足，停止原假设。')]
+        research.validate(self.candidate, state)
+        self.candidate['reviews'] *= 2
+        with self.assertRaisesRegex(ValueError, 'invalid_review_cycle'):
+            research.validate(self.candidate, state)
+        state = ledger.rebuild([dict(html_url='x', body='**周复核** 2027-08-01 · 已核对')], '2027-08-02')
+        self.assertEqual(set(state['cycles']), {'月', '季'})
+        self.assertEqual(state['coverage']['月']['since'], '2027-07-01')
+        self.assertEqual(state['coverage']['季']['since'], '2027-04-01')
+
+    def test_local_private_review(self):
+        home = Path(self.temp.name)
+        with patch.dict(os.environ, {'HOME': str(home), 'CI': 'true'}):
+            with self.assertRaises(RuntimeError):
+                private_review.database()
+        with patch.dict(os.environ, {'HOME': str(home)}, clear=True):
+            db = private_review.database()
+        self.addCleanup(db.close)
+        self.assertEqual((home / '.local/share/feei-research/review.sqlite3').stat().st_mode & 0o777, 0o600)
+        now = date(2027, 1, 1)
+        later = date(2027, 2, 1)
+        self.assertIsNone(private_review.summary(db, '2027', now)['已记收入（元）'])
+        key = private_review.record(db, 'decide', dict(decision='试用', reason='缩短时间', expected='节省十分钟',
+                                                       due=later.isoformat()), now)
+        private_review.record(db, 'log', dict(item='合成项目', income_cny='10.20', paid=True,
+                                              saved=15, review=5, asset='样例', stopped='假设'), now)
+        report = private_review.summary(db, '2027-Q1', later)
+        self.assertEqual(report['有付费证据的机会'], 1)
+        self.assertEqual(report['净节省分钟'], 10)
+        self.assertEqual(report['待复核'][0]['id'], key)
+        self.assertEqual(report['已记收入（元）'], '10.20')
+        result = dict(id=key, outcome='节省十分钟', lesson='复用')
+        private_review.record(db, 'resolve', result, later)
+        with self.assertRaises(ValueError):
+            private_review.record(db, 'resolve', result, later)
+        feb = private_review.summary(db, '2027-02', later)
+        self.assertEqual(len(feb['实际结果与教训']), 1)
+        self.assertFalse(feb['待复核'])
+        self.assertIsNone(feb['已记收入（元）'])
 
     def test_replay_compares_like_periods_and_excludes_ties(self):
         self.assertEqual(len(BASELINE), 24)

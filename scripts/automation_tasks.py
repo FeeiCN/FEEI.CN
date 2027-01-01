@@ -29,6 +29,7 @@ START = '<!-- automation-prompt:start -->'
 END = '<!-- automation-prompt:end -->'
 WRITING_TASKS = {'security-event-research', 'ai-security-frontier-research',
                  'ai-coding-rd-efficiency', defense.TASK}
+RESEARCH_MIN_SOURCES = 2
 RESEARCH = WRITING_TASKS | {'hk-ipo-alerts'}
 REVIEW = RESEARCH | {'knowledge-base-governance'}
 PERSONAL = {'personal-health-trend-research', 'update-weight-wallpaper', 'daily-personal-record'}
@@ -120,6 +121,11 @@ def task_prompt(t):
             sections.append('issue-writing')
     parts = [prompt(COMMON)]
     parts.extend(prompt(COMMON, section=name) for name in sections)
+    if task in RESEARCH:
+        parts.append(f'任务结果为 completed 时，sources 至少包含 {RESEARCH_MIN_SOURCES} 个本轮实际核验的不同 URL。'
+                     '同一 URL 不重复计数，不用转载凑数。确实无法核足时返回 blocked 并说明缺口。')
+    elif task in goals.NEW and task != 'site-improvement':
+        parts.append('completed 和 no_update 均须在 sources 提供至少一个本轮核验的 URL。')
     parts.append(prompt(t['prompt_source']))
     return '\n\n'.join(parts)
 
@@ -303,9 +309,8 @@ def prepare(t, out):
         'schedule_check': json.loads((out / 'schedule-check.json').read_text()) if (out / 'schedule-check.json').exists() else None,
     }
     commit = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip()
-    if t['id'] in goals.NEW:
-        context['source_base'] = f'https://github.com/{repo}/blob/{commit}/'
     if t['id'] in goals.GOALS:
+        context['source_base'] = f'https://github.com/{repo}/blob/{commit}/'
         context['goal_progress'] = goals.history(repo, t)
         if t['id'] == defense.TASK:
             context['security'] = knowledge.context(ROOT, context['goal_progress'])
@@ -349,10 +354,6 @@ def prepare(t, out):
     if t['id'] == defense.TASK:
         text += '\n本轮唯一研究方向为' + knowledge.LANES[source] + '。按安全架构与防御研究中的分工执行。'
     (out / 'prompt.md').write_text(text)
-    schema = personal_research.CANDIDATE if t['id'] == personal_research.TASK else SCHEMA
-    if t['id'] in goals.NEW:
-        schema = goal_schema()
-    (out / 'schema.json').write_text(json.dumps(schema))
     meta = {
         'task_id': t['id'], 'prompt_source': t['prompt_source'],
         'prompt_sha256': hashlib.sha256(text.encode()).hexdigest(),
@@ -492,8 +493,8 @@ def validate_result(t, result, out):
     for url in result['sources']:
         if not isinstance(url, str) or urlparse(url).scheme not in {'https', 'http'} or not urlparse(url).netloc:
             raise ValueError('无效的来源 URL')
-    if status == 'completed' and t['id'] in RESEARCH and len(set(result['sources'])) < 2:
-        raise ValueError('研究结果缺少至少两个本轮核验来源')
+    if status == 'completed' and t['id'] in RESEARCH and len(set(result['sources'])) < RESEARCH_MIN_SOURCES:
+        raise ValueError(f'研究结果缺少至少 {RESEARCH_MIN_SOURCES} 个不同的本轮核验来源')
     if status == 'no_update' and not result['sources']:
         raise ValueError('无更新结果必须记录实际检查的来源')
     files = []

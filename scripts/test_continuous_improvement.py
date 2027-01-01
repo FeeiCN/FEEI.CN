@@ -129,7 +129,27 @@ class ContinuousImprovementTests(unittest.TestCase):
             prompt = (self.out / 'prompt.md').read_text()
             self.assertIn('本轮长期目标 · 站点体验', prompt)
             self.assertNotIn('本轮长期目标 · 个人决策质量', prompt)
-            self.assertEqual(json.loads((self.out / 'schema.json').read_text()), runner.WRITING_SCHEMA)
+            self.assertFalse((self.out / 'schema.json').exists())
+
+    def test_every_goal_gets_a_source_base_bound_to_the_checkout(self):
+        history = {'issues': [], 'scope': 'empty', 'comments_scope': 'empty', 'errors': []}
+        catalog = {t['id']: t for t in tasks.tasks()}
+        with patch.object(issues, 'read_task_history', return_value=history), \
+                patch.object(goals, 'history', return_value=[]), \
+                patch.object(tasks.knowledge, 'context', return_value={}), \
+                patch.object(tasks.subprocess, 'check_output', return_value=self.commit):
+            for task in goals.GOALS:
+                with self.subTest(task=task):
+                    tasks.prepare(catalog[task], self.out)
+                    context = json.loads((self.out / 'context.md').read_text())
+                    self.assertEqual(context['source_base'], f'https://github.com/owner/site/blob/{self.commit}/')
+
+    def test_objective_respects_phase_status(self):
+        for phase in ('draft', 'improve'):
+            self.assertIn('no_update', goals.objective('目标', phase))
+        for phase in ('revise-1', 'revise-2'):
+            self.assertNotIn('no_update', goals.objective('目标', phase))
+        self.assertIsNone(goals.objective('目标', 'review-0'))
 
     def run_goal(self, decisions, unsafe=False, wrong=False):
         (self.out / 'prompt.md').write_text('goal')

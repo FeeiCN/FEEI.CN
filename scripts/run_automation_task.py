@@ -40,6 +40,9 @@ def object_schema(properties):
 TEXT = {'type': 'string'}
 BRIEF_SCHEMA = object_schema({key: TEXT for key in ('reader', 'question', 'takeaway', 'scope')})
 WRITING_SCHEMA = goal_schema()
+REVISION_SCHEMA = {**WRITING_SCHEMA, 'properties': {
+    **WRITING_SCHEMA['properties'], 'status': {'type': 'string', 'enum': ['completed', 'blocked']},
+}}
 DRAFT_SCHEMA = object_schema({'brief': BRIEF_SCHEMA, 'result': WRITING_SCHEMA})
 
 
@@ -417,19 +420,16 @@ def execute(task_id, out, executor):
             checkpoint()
             revised = call_phase(f'revise-{round_number + 1}', base + '\n\n' + instructions['revise'] + '\n' +
                                f'写作目标在 output/writing/brief.json；编辑基线为 output/writing/draft-{candidate}.json；'
-                               f'本轮意见为 output/writing/review-{len(reviews) - 1}.json。{markup}', WRITING_SCHEMA)
+                               f'本轮意见为 output/writing/review-{len(reviews) - 1}.json。{markup}', REVISION_SCHEMA)
             revised = with_files(revised)
-            validate_shape(revised, WRITING_SCHEMA)
+            validate_shape(revised, REVISION_SCHEMA)
             revised = prepare_review_copy(revised, task_id)
             validate_result({'id': task_id}, revised, out)
             versions.append(revised)
             parents.append(candidate)
             checkpoint()
-            if revised['status'] != 'completed':
-                blocked = revised if revised['status'] == 'blocked' else blocked_result(
-                    versions[0], '修订不能用 no_update 替代尚未解决的审稿问题')
-                return finish(blocked,
-                              'blocked', '修订无法形成可复核的完整稿')
+            if revised['status'] == 'blocked':
+                return finish(revised, 'blocked', '修订无法形成可复核的完整稿')
             if digest(revised) == digest(versions[candidate]):
                 return finish(blocked_result(versions[0], '审稿仍有实质问题，但修订没有改变正文'),
                               'stalled', '修订未取得进展')

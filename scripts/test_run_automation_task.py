@@ -136,6 +136,31 @@ class WritingLoopTests(unittest.TestCase):
         self.assertEqual([phase for phase, _ in self.calls], ['draft'])
         self.assertEqual(self.goal()['state'], 'failed')
 
+    def test_executor_uses_only_the_current_stage_schema(self):
+        candidate = writing.with_files(self.result)
+        responses = {'draft': self.draft(candidate), 'review-0': self.review(candidate, 'logic'),
+                     'revise-1': {**candidate, 'status': 'blocked', 'files': []}}
+        def complete(prompt, *, stage, output, schema, **kwargs):
+            self.assertEqual(schema, self.out / 'stage-schema.json')
+            self.assertFalse((self.out / 'schema.json').exists())
+            current = json.loads(schema.read_text())
+            if stage == 'draft':
+                self.assertEqual(current, writing.DRAFT_SCHEMA)
+                self.assertIn('no_update', current['properties']['result']['properties']['status']['enum'])
+            elif stage == 'review-0':
+                self.assertNotIn('status', current['properties'])
+                self.assertIn('findings', current['properties'])
+            else:
+                self.assertEqual(current['properties']['status']['enum'], ['completed', 'blocked'])
+                with self.assertRaisesRegex(ValueError, '枚举'):
+                    writing.validate_shape({**candidate, 'status': 'no_update'}, current)
+            output.write_text(json.dumps(responses[stage]))
+        with patch.dict('os.environ', {'AUTOMATION_PERMISSION_CONFIG': 'test'}), \
+                patch.object(writing, 'run_codex', side_effect=complete) as call:
+            result = writing.execute('ai-coding-rd-efficiency', self.out, writing.CodexExecutor(self.out))
+        self.assertEqual(call.call_count, 3)
+        self.assertEqual(result['status'], 'blocked')
+
     def test_revision_cannot_drop_approved_file_contract(self):
         revised = copy.deepcopy(self.result)
         revised['report_markdown'] = '# 一个问题\n修订的完整正文，缺少目标文件。'

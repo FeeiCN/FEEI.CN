@@ -53,7 +53,7 @@ class PersonalResearchTests(unittest.TestCase):
         self.assertNotIn('repository_activity', context)
         self.assertNotIn('personal_data_index', context)
         self.assertIn('research', context)
-        self.assertEqual(json.loads((self.out / 'schema.json').read_text()), research.CANDIDATE)
+        self.assertFalse((self.out / 'schema.json').exists())
 
     def test_daily_schedule_and_local_periods(self):
         self.assertEqual(self.task['schedule'], ['30 0 * * *'])

@@ -33,7 +33,13 @@ class TaskPromptTests(unittest.TestCase):
                 self.assertEqual('通过 Issue 交付时，初稿摘要' in text, task['id'] == 'ai-coding-rd-efficiency')
                 self.assertEqual('每日阅读精选与每周阅读回访还须' in text, task['id'] in automation.READING)
                 self.assertEqual('壁纸任务先生成' in text, task['id'] == 'update-weight-wallpaper')
-                self.assertEqual('任务结果使用 output/schema.json' in text, task['id'] != 'personal-research')
+                self.assertNotIn('output/schema.json', text)
+                self.assertEqual('output/stage-schema.json' in text, task['id'] != 'personal-research')
+                minimum = f'至少包含 {automation.RESEARCH_MIN_SOURCES} 个本轮实际核验的不同 URL'
+                self.assertEqual(minimum in text, task['id'] in automation.RESEARCH)
+                if task['id'] == 'site-improvement':
+                    self.assertNotIn('至少一个本轮核验的 URL', text)
+                    self.assertIn('外部原文网址', text)
                 self.assertEqual('研究文章每次只讲透' in text, task['id'] in automation.WRITING_TASKS)
 
 
@@ -203,6 +209,17 @@ class AutomationResultTests(unittest.TestCase):
                        'sources': ['https://example.com/a', 'https://example.com/b'], 'artifacts': [],
                        'audit': {'summary': '已核验两份原始来源', 'data_cutoff': '2026-11-07',
                                  'deduplication_reason': '与已读取历史相比有新增事实'}}
+
+    def test_research_sources_count_distinct_urls_only_for_completed_results(self):
+        one = self.result['sources'][:1]
+        for task in ('ai-coding-rd-efficiency', 'hk-ipo-alerts'):
+            with self.subTest(task=task):
+                for sources in (one, one * 2):
+                    with self.assertRaisesRegex(ValueError, '不同的本轮核验来源'):
+                        automation.validate_result({'id': task}, {**self.result, 'sources': sources}, self.out)
+                for status, sources in [('no_update', one), ('blocked', [])]:
+                    automation.validate_result({'id': task}, {**self.result, 'status': status, 'sources': sources}, self.out)
+        automation.validate_result({'id': 'hk-ipo-alerts'}, self.result, self.out)
 
     def test_research_requires_actual_source_list(self):
         self.result['sources'] = []

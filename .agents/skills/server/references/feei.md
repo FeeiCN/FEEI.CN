@@ -45,4 +45,5 @@
 - 核对时为 CentOS Stream 9，Asia/Shanghai，8 vCPU，约 7.5 GiB 内存、4 GiB 交换空间，根分区 55 GiB，独立 `/data` 分区 98 GiB。Nginx 软件包当时为 `1.20.1-33.el9`。
 - `feei-health.timer` 每 30 秒触发 `/usr/local/sbin/feei-health`，摘要在 `/run/feei-health/state.json`，历史告警用 `journalctl -t feei-health`。看时间戳确认状态新鲜。静态文件缓存由 `feei-cache-assets.path` 和 `feei-cache-assets.timer` 触发 `/usr/local/sbin/feei-cache-assets`。
 - SSH、Nginx 和 crond 均已启用。`feei-firewall.service` 加载 `/etc/nftables/feei-input.nft`。改动管理通道前区分公网端口和主机监听端口。
-- 当时已停用 `open-webui`、`agent-canvas`、`cptr`、`php-fpm`、`mariadb`、`redis`、`zerotier-one`，ZeroTier 配置保留。此前用户选择不做异机备份、不重启整机、不打系统补丁。这些是当时的操作边界，后续以当前任务授权为准。
+- 当时已停用 `open-webui`、`agent-canvas`、`cptr`、`php-fpm`、`mariadb`、`redis`、`zerotier-one`，ZeroTier 配置保留。整机重启和系统补丁按当前任务授权执行。
+- [异机备份由 Mac mini 发起](macmini.md#异机备份)。源端 `/usr/local/libexec/feei-backup/source.py` 检查 `/data` 挂载，采集分区布局、软件包和服务清单，通过 SQLite 在线备份接口生成 `/var/lib/feei-backup/media.sqlite3`。恢复媒体任务时优先核验这份一致性副本，避免直接混用运行中的数据库和日志文件。若重新启用 MariaDB、Redis 或 PostgreSQL，要先补充对应的在线备份方法，脚本检测到这些服务运行时会停止。

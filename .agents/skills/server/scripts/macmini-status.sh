@@ -39,4 +39,23 @@ ps -Ac -o pid=,lstart=,comm= | awk '
 curl --noproxy '*' -sS --max-time 4 -o /dev/null -w 'Netdata load API HTTP %{http_code}\n' \
     'http://127.0.0.1:19999/api/v1/data?chart=system.load&after=-60&points=1&format=json' \
     || echo 'Netdata load API unavailable'
+/usr/bin/python3 -I - <<'PY'
+import datetime, json, pathlib
+
+base = pathlib.Path.home() / 'Library/Application Support/feei-backup'
+for file, fields in (
+    ('scheduler', ('state', 'updated')),
+    ('status', ('phase', 'updated', 'bytes_done', 'failure')),
+    ('last-success', ('finished', 'restore_verified', 'verified_versions')),
+):
+    try:
+        data = json.loads((base / (file + '.json')).read_text())
+        summary = {k: data[k] for k in fields if k in data}
+        if file == 'last-success':
+            age = datetime.datetime.now().astimezone() - datetime.datetime.fromisoformat(data['finished'])
+            summary['overdue'] = age.total_seconds() > 36 * 3600
+        print('backup', file, json.dumps(summary, ensure_ascii=True))
+    except (OSError, ValueError, KeyError, TypeError):
+        print('backup', file, 'unavailable')
+PY
 REMOTE

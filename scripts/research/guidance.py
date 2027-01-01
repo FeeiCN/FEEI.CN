@@ -64,6 +64,21 @@ def replay():
             '分段': windows, '原始季报样例': [SOURCE + BASELINE[i][0] for i in (0, 11, 12, 23)]}
 
 
+def range_trial():
+    """Return the counterexamples separately from the population used to select them."""
+    selected = []
+    closer = 0
+    for quarter, revenue, *_ in BASELINE:
+        actual, low, high = map(lambda value: Decimal(str(value)), revenue)
+        mid = (low + high) / 2
+        if abs(actual-high) < abs(actual-mid):
+            closer += 1
+            if low <= actual <= high:
+                selected.append((quarter, [str(mid), str(high), str(actual)],
+                                 [str(low), str(high), str(actual)]))
+    return len(BASELINE), closer, selected
+
+
 def review_evidence():
     return {**replay(), '样本说明': '台积电投资者关系季度网页 Guidance 表，按实际值、原指引下限、原指引上限排列。'
                                   '只复算历史披露快照，不表示实时访问网页或对未披露季度做出预测。',

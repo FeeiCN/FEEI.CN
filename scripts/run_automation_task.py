@@ -147,7 +147,7 @@ class CodexExecutor:
     def __call__(self, phase, prompt, schema):
         remaining = int(self.deadline - time.monotonic())
         reserved = PHASE_TIMEOUTS['review'] if phase.startswith('revise-') else 0
-        reserved = {'research': 780, 'format-public': 630, 'review-public': 480,
+        reserved = {'research': 780, 'verify-range': 780, 'format-public': 630, 'review-public': 480,
                     'challenge': 180}.get(phase, reserved)
         if remaining <= 0:
             raise WritingBudgetError(phase, remaining, reserved)
@@ -160,7 +160,7 @@ class CodexExecutor:
         log_dir = Path(os.environ.get('RUNNER_TEMP', '/tmp'))
         self.attempts[phase] = self.attempts.get(phase, 0) + 1
         attempt = self.attempts[phase]
-        review_only = phase in ('format-public', 'review-public', 'challenge', 'adjudicate')
+        review_only = phase in ('verify-range', 'format-public', 'review-public', 'challenge', 'adjudicate')
         model = None
         if phase == 'challenge':
             model = 'gpt-6.1-sol' if os.environ['OPENAI_MODEL'] != 'gpt-6.1-sol' else 'gpt-6-astra'

@@ -347,6 +347,34 @@ class PersonalResearchTests(unittest.TestCase):
             self.assertNotIn('--location', run.call_args.args[0])
             self.assertEqual(set(run.call_args.kwargs['env']), {'PATH'})
 
+    def test_first_prototype_needs_only_frozen_evidence_and_independent_replay(self):
+        history = [{'html_url': 'first', 'body': '研究实验 · `tsmc-guidance` · 来源'}]
+        state = ledger.rebuild(history, '2027-01-01')
+        audit = dict(population=24, closer=17, quarters=['2020/q4', '2021/q3', '2022/q2', '2024/q4', '2026/q2'])
+        context = {'history_errors': [], 'research': state}
+        with self.assertRaisesRegex(research.Rejected, 'sample_replay_disagreement'):
+            research.execute('prepare', context, Mock(return_value=dict(audit, closer=16)))
+        objections = copy.deepcopy(self.objections)
+        objections['items'][0]['topic'] = 'guidance-range-check'
+        call = Mock(side_effect=[audit, self.checks, objections, self.verdict])
+        with patch.object(sources, 'extract') as network:
+            envelope = research.execute('prepare', context, call)
+            network.assert_not_called()
+        self.assertEqual([c.args[0] for c in call.call_args_list],
+                         ['verify-range', 'review-public', 'challenge', 'adjudicate'])
+        result = research.public_result(envelope, '2027-01-01T00:30:00+00:00', state)
+        body = result['report_markdown']
+        self.assertIn('5季仍在区间内', body)
+        self.assertIn('5 组，对照均值 0.3，实验均值 0.02', body)
+        self.assertEqual(len(result['sources']), 5)
+        after = ledger.rebuild(history + [dict(html_url='second', body=body)], '2027-01-02')
+        self.assertNotIn('月', after['cycles'])
+        self.assertEqual(after['predictions'], state['predictions'])
+        call = Mock(return_value=dict(status='no_update', blocker='none', items=[], reviews=[],
+                                      checked_sources=self.item['sources']))
+        research.execute('prepare', dict(context, research=after), call)
+        self.assertEqual(call.call_args.args[0], 'research')
+
     def test_local_private_review(self):
         home = Path(self.temp.name)
         with patch.dict(os.environ, {'HOME': str(home), 'CI': 'true'}):

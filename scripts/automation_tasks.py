@@ -272,6 +272,9 @@ def prepare(t, out):
         'reply_to': reply_to,
         'schedule_check': json.loads((out / 'schedule-check.json').read_text()) if (out / 'schedule-check.json').exists() else None,
     }
+    commit = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip()
+    if t['id'] in goals.NEW:
+        context['source_base'] = f'https://github.com/{repo}/blob/{commit}/'
     if t['id'] in goals.GOALS:
         context['goal_progress'] = goals.history(repo, t)
     if t['id'] == 'daily-personal-record':
@@ -304,7 +307,7 @@ def prepare(t, out):
     meta = {
         'task_id': t['id'], 'prompt_source': t['prompt_source'],
         'prompt_sha256': hashlib.sha256(text.encode()).hexdigest(),
-        'commit': subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip(),
+        'commit': commit,
         'trigger_commit': os.environ.get('GITHUB_SHA', ''),
         'run_url': f"https://github.com/{os.environ['GITHUB_REPOSITORY']}/actions/runs/{os.environ['GITHUB_RUN_ID']}",
         'delivery_repository': repo, 'prepared_at': context['time_utc'],

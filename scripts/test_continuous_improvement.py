@@ -67,6 +67,7 @@ class ContinuousImprovementTests(unittest.TestCase):
             context = json.loads((self.out / 'context.md').read_text())
             self.assertEqual(context['goal_progress'], past)
             self.assertEqual(context['history'], [])
+            self.assertEqual(context['source_base'], 'https://github.com/owner/site/blob/' + self.commit + '/')
             prompt = (self.out / 'prompt.md').read_text()
             self.assertIn('本轮长期目标 · 站点体验', prompt)
             self.assertNotIn('本轮长期目标 · 个人决策质量', prompt)
@@ -97,6 +98,24 @@ class ContinuousImprovementTests(unittest.TestCase):
                 self.run_goal(decisions, **options)
             self.assertFalse((self.out / 'result.json').exists())
             self.assertEqual(len(self.calls), 2 if options else 4)
+
+    def test_one_format_correction_still_needs_review(self):
+        candidate = {**self.result, 'sources': ['docs/page.md']}
+        (self.out / 'prompt.md').write_text('goal')
+        calls = []
+
+        def execute(phase, prompt, schema):
+            calls.append(phase)
+            if len(calls) == 1:
+                return candidate
+            if len(calls) == 2:
+                self.assertIn('invalid_url', prompt)
+                return self.result
+            return {'candidate_sha256': re.search(r'candidate_sha256=([0-9a-f]+)', prompt)[1],
+                    'passed': True, 'safe_to_publish': True, 'evidence': '已核对'}
+
+        self.assertEqual(runner.execute(self.task['id'], self.out, execute), self.result)
+        self.assertEqual(calls, ['improve', 'improve', 'goal-review'])
 
     def test_scope_and_status(self):
         for task, name in [('site-experience', 'src/Button.tsx'), ('agent-improvement', 'scripts/test_example.py')]:

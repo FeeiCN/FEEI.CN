@@ -177,7 +177,8 @@ class CodexExecutor:
         if path.stat().st_size > 2_000_000:
             raise ValueError('阶段结果超过大小限制')
         value = json.loads(path.read_text(encoding='utf-8'))
-        validate_shape(value, schema)
+        if phase != 'improve':
+            validate_shape(value, schema)
         return value
 
 

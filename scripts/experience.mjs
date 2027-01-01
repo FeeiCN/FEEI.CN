@@ -11,7 +11,7 @@ const root = path.dirname(path.dirname(script));
 const sources = ['docs/01-网络安全', 'docs/02-人生系统'];
 const cache = 'scripts/cache/experience-index.json';
 const version = 2;
-const usage = '用法：npm run -s experience -- index | search <问题或关键词> [--limit 5] | outline <slug> [标题关键词] | read <slug> [章节标题或起始行]';
+const usage = '用法：npm run -s experience -- index | search <问题> [--angle 角度]... [--limit 5] [--expect slug] | outline <slug> [标题关键词] | read <slug> [章节标题或起始行]';
 
 function* files(dir, relative) {
   const base = path.join(dir, relative);
@@ -151,7 +151,7 @@ function queryTerms(query) {
   return terms;
 }
 
-export function search(docs, query, limit = 5) {
+function rank(docs, query) {
   const terms = queryTerms(query);
   if (!terms.size) return [];
   const text = normalize(query);
@@ -199,12 +199,56 @@ export function search(docs, query, limit = 5) {
       if (!best[key] || best[key].score < score) best[key] = {field, score};
     }
     const score = [...weights.values()].reduce((sum, n) => sum + n, bonus);
-    return {score, result: {
+    return {doc, score, result: {
       slug: doc.slug, title: doc.title, description: doc.description, snapshot: doc.snapshot,
       scenario: best.scenario?.field, question: best.question?.field, heading: best.heading?.field,
     }};
-  }).sort((a, b) => b.score - a.score)
-    .slice(0, limit).filter((row, _, top) => row.score >= top[0].score * 0.12).map(row => row.result);
+  }).sort((a, b) => b.score - a.score);
+}
+
+function diagnose(rows, target, threshold, limit) {
+  if (!target) return {rank: null, status: 'not-indexed'};
+  const index = rows.findIndex(row => row.doc === target);
+  if (index < 0) return {rank: null, status: 'no-match'};
+  const status = rows[index].score < threshold ? 'weak-match' : index >= limit ? 'below-limit' : 'hit';
+  return {rank: index + 1, status};
+}
+
+export function search(docs, query, limit = 5, {angles = [], expect} = {}) {
+  const queries = new Map();
+  for (const [i, input] of [query, ...angles].entries()) {
+    const question = fold(input).trim().replace(/\s+/g, ' ');
+    if (!queries.has(question)) queries.set(question, i === 0 ? 'original' : 'angle' + i);
+  }
+  const targets = expect === undefined ? [] : docs.filter(d => d.slug === expect || d.file === expect);
+  if (targets.length > 1) throw new Error('预期文章不唯一，请用文件路径指定。');
+  const [target] = targets;
+  const attempts = [];
+  const combined = new Map();
+  for (const [question, source] of queries) {
+    const rows = rank(docs, question);
+    const threshold = (rows[0]?.score ?? 0) * 0.12;
+    if (expect !== undefined) attempts.push({source, ...diagnose(rows, target, threshold, limit)});
+    for (const [index, {doc, score, result}] of rows.entries()) {
+      if (score < threshold) break;
+      const entry = combined.get(doc) ?? {best: Infinity, support: 0, matches: []};
+      if (index < entry.best || (index === entry.best && entry.source === 'original')) {
+        entry.best = index;
+        entry.source = source;
+        entry.result = result;
+      }
+      entry.support += 1 / (index + 1);
+      entry.matches.push({source, rank: index + 1});
+      combined.set(doc, entry);
+    }
+  }
+  // 各路分数不可直接比较。先保留各路首选，同名次比较各路排名的倒数和，再优先明确的检索角度。
+  const top = [...combined.values()].sort((a, b) => a.best - b.best || b.support - a.support ||
+    Number(a.source === 'original') - Number(b.source === 'original')).slice(0, limit);
+  const results = top.map(({result, matches}) => queries.size > 1 ? {...result, matches} : result);
+  if (expect === undefined) return results;
+  const position = top.indexOf(combined.get(target));
+  return {results, diagnosis: {expect, rank: position < 0 ? null : position + 1, attempts}};
 }
 
 export function outline(docs, doc, filter = '') {
@@ -228,7 +272,10 @@ export function readSection(dir, doc, key) {
 }
 
 function main() {
-  const {positionals: [action, ...args], values} = parseArgs({allowPositionals: true, options: {limit: {type: 'string'}}});
+  const {positionals: [action, ...args], values} = parseArgs({allowPositionals: true, options: {
+    limit: {type: 'string'}, angle: {type: 'string', multiple: true}, expect: {type: 'string'},
+  }});
+  if (action !== 'search' && (values.angle || values.expect !== undefined)) throw new Error(usage);
   if (action === 'index' && !args.length) {
     const docs = buildIndex(root, true);
     return {cache, documents: docs.length, sections: docs.reduce((n, doc) => n + doc.sections.length, 0)};
@@ -236,7 +283,8 @@ function main() {
   if (action === 'search' && args.length) {
     const limit = Number(values.limit ?? 5);
     if (!Number.isInteger(limit) || limit < 1 || limit > 20) throw new Error('--limit 取值为 1 到 20。');
-    return search(buildIndex(root), args.join(' '), limit);
+    if (values.angle?.some(s => !s.trim()) || values.expect?.trim() === '') throw new Error(usage);
+    return search(buildIndex(root), args.join(' '), limit, {angles: values.angle, expect: values.expect});
   }
   if (['outline', 'read'].includes(action) && [1, 2].includes(args.length)) {
     const docs = buildIndex(root);

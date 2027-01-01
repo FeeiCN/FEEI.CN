@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {execFileSync} from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -75,6 +76,54 @@ test('同一个词反复出现，不能压过同时命中多个关键条件的�
   write(work + '反复.md', '---\nslug: /repeat\nscenarios: [项目]\nquestions: [项目怎么做]\n---\n# 项目\n## 项目');
   write(work + '取舍.md', '---\nslug: /choice\nquestions: [项目何时止损]\n---\n# 取舍');
   assert.equal(search(buildIndex(dir), '这个项目要不要止损')[0].slug, '/choice');
+});
+
+test('漏搜时能分辨未索引、无匹配和排名靠后，修正后用原问法回读', t => {
+  const {dir, write} = fixture(t);
+  const article = questions => write(work + '度量.md',
+    '---\nslug: /measure\n' + questions + '---\n# 检查范围\n## 核对分母\n对比同一批对象。');
+  article('');
+  write(work + '例会.md', '---\nslug: /meeting\n---\n# 红灯少了');
+  write(work + '草稿.md', '---\nslug: /draft\ndraft: true\n---\n# 红灯少了');
+  const docs = buildIndex(dir);
+  const q = '红灯少了';
+  const expect = '/measure';
+  const before = search(docs, q, 1, {expect, angles: ['核对分母']});
+  assert.deepEqual(before.diagnosis.attempts, [
+    {source: 'original', rank: null, status: 'no-match'},
+    {source: 'angle1', rank: 1, status: 'hit'},
+  ]);
+  assert.equal(search(docs, q, 1, {expect: '/draft'}).diagnosis.attempts[0].status, 'not-indexed');
+  assert.equal(search(docs, '红灯少了，核对分母', 1, {expect}).diagnosis.attempts[0].status, 'below-limit');
+  write(work + '样例.md', '---\nslug: /example\n---\n# 检查人员如何比较前后两次抽样的结果');
+  const weak = search(buildIndex(dir), '检查人员如何比较前后两次抽样的结果', 3, {expect});
+  assert.equal(weak.diagnosis.attempts[0].status, 'weak-match');
+  assert.doesNotMatch(fs.readFileSync(path.join(dir, cache), 'utf8'), /草稿|同一批对象|红灯少了，核对分母/);
+  article('questions: [红灯少了就能说明有改善吗]\n');
+  const updated = buildIndex(dir);
+  const after = search(updated, q, 2, {expect});
+  assert.equal(after.diagnosis.rank, 2);
+  const doc = updated.find(d => d.slug === after.results[1].slug);
+  assert.match(readSection(dir, doc, '核对分母').text, /同一批对象/);
+});
+
+test('多个角度保留不同用途，重复输入不增加权重，诊断不影响排序', t => {
+  const {dir, write} = fixture(t);
+  write(work + '决策.md', '---\nslug: /choose\n---\n# 方案取舍');
+  write(work + '汇报.md', '---\nslug: /report\n---\n# 汇报材料');
+  write(work + '验收.md', '---\nslug: /review\n---\n# 验收标准');
+  const docs = buildIndex(dir);
+  const q = '方案取舍';
+  const angles = ['汇报材料', '验收标准'];
+  const all = search(docs, q, 3, {angles});
+  assert.deepEqual(new Set(all.map(d => d.slug)), new Set(['/choose', '/report', '/review']));
+  assert.deepEqual(search(docs, q, 2, {angles}), all.slice(0, 2));
+  assert.deepEqual(search(docs, q, 3, {angles: [...angles, ' 汇报材料 ', q]}), all);
+  const checked = search(docs, q, 3, {angles, expect: '/report'});
+  assert.deepEqual(checked.results, all);
+  assert.equal(checked.results[checked.diagnosis.rank - 1].slug, '/report');
+  assert.deepEqual(all.find(r => r.slug === '/report').matches, [{source: 'angle1', rank: 1}]);
+  assert.deepEqual(search(docs, q, 3, {angles: [q]}), search(docs, q, 3));
 });
 
 test('只索引指定专题，跳过日记、非公开材料、片段与软链接', t => {
@@ -155,6 +204,12 @@ const scenarios = [
   ['规划', '制定季度工作规划', '/set-high-goals'],
   ['规划', '下季度人手只够做两件事，哪些先做，哪些往后放？', '/set-high-goals'],
   ['规划', '今年想做的事情太多，资源有限，怎么给目标排优先级？', '/set-high-goals'],
+  ['决策', '厂商只肯再给两天，签了就退不了，信息还不全，拍不拍板？', '/decision-rules'],
+  ['绩效', '两个人一个天天扑火，一个全年没出过事，年底的分该给谁高？', '/truth-seeking-in-organizations'],
+  ['面试', '他说整个系统都是他带着做的，我怎么分辨到底有几分是他的功劳？', '/sig/judgment'],
+  ['汇报', '台下只给三分钟，我想要两个编制，开口先讲哪句？', '/communication-and-expression'],
+  ['风险', '红灯从五个变成三个，可这回少查了两个部门，能说有进步吗？', '/security-effectiveness'],
+  ['规划', '七八件事都说自己最急，手上就三个人，先砍哪几件？', '/set-high-goals'],
 ];
 
 test('同一任务用关键词或直接描述处境，前三篇里都能找到需要的文章', t => {
@@ -164,10 +219,45 @@ test('同一任务用关键词或直接描述处境，前三篇里都能找到�
   for (const [task, query, ...expected] of scenarios) {
     const top = search(docs, query, 3).map(d => d.slug);
     if (top[0] === expected[0]) first++;
-    if (!expected.every(slug => top.includes(slug))) misses.push({task, query, top, expected});
+    const missing = expected.filter(slug => !top.includes(slug));
+    if (missing.length) misses.push({
+      task, query, top,
+      diagnoses: missing.map(expect => search(docs, query, 3, {expect}).diagnosis),
+    });
   }
   t.diagnostic(`首篇命中 ${first}/${scenarios.length}，前三篇命中 ${scenarios.length - misses.length}/${scenarios.length}`);
   assert.deepEqual(misses, []);
+});
+
+test('只换说法时，助手补充任务角度后仍能找到判断依据', t => {
+  const docs = buildIndex(path.resolve(import.meta.dirname, '..'));
+  const cases = [
+    ['再拖两天报价就没了，合同一生效就不能撤，怎么把关？', '决策 期限 可逆性 承诺', '/decision-making'],
+    ['排障很显眼，把事故挡在前面的人，考评时怎么给他算功？', '绩效评价 预防 隐患 贡献', '/truth-seeking-in-organizations'],
+    ['来应聘的说都是他主导的，有什么办法问出他亲手做了哪块？', '面试官 核实项目贡献', '/sig/judgment'],
+    ['想让上面批一个名额，只有一页能写，该怎么开头？', '向上汇报 争取人手', '/communication-and-expression'],
+    ['发现的问题数是降了，不过这次抽的样本也小了，之前的措施算奏效吗？', '安全度量 效果 分母 复测', '/security-effectiveness'],
+    ['几条线全要本周交，人不够，哪些事情能往后挪？', '工作规划 人手 优先级 目标 取舍', '/set-high-goals'],
+  ];
+  let direct = 0;
+  for (const [query, angle, expect] of cases) {
+    const {diagnosis} = search(docs, query, 3, {angles: [angle], expect});
+    if (diagnosis.attempts[0].status === 'hit') direct++;
+    assert.ok(diagnosis.rank, query + ' → ' + JSON.stringify(diagnosis));
+  }
+  t.diagnostic(`补充角度前命中 ${direct}/${cases.length}，合并后命中 ${cases.length}/${cases.length}`);
+});
+
+test('复合问题用多次 --angle 同时检索评价方法和面试追问', () => {
+  const result = JSON.parse(execFileSync(process.execPath, [
+    path.join(import.meta.dirname, 'experience.mjs'), 'search', '他说项目都是他带着做的，怎么核实？',
+    '--angle', '面试官 追问候选人 项目贡献', '--angle', '绩效校准 岗位要求 个人贡献',
+    '--expect', '/managing-people', '--limit', '3',
+  ], {encoding: 'utf8'}));
+  assert.equal(result.diagnosis.attempts.length, 3);
+  assert.ok(result.results.some(r => r.slug === '/sig/judgment'));
+  assert.ok(result.diagnosis.rank);
+  assert.equal(result.results[result.diagnosis.rank - 1].slug, '/managing-people');
 });
 
 test('只记得处境时，能从检索结果经目录读到判断依据', () => {
@@ -175,6 +265,7 @@ test('只记得处境时，能从检索结果经目录读到判断依据', () =>
   const docs = buildIndex(root);
   for (const [query, slug, heading, evidence] of [
     ['前期投入已经收不回来，后面还值不值得接着做？', '/decision-making', '比较未来代价', /退出成本/],
+    ['上次的决定没达到预期，怎么知道当初有没有选错', '/decision-rules', '后来有了结果', /难度相近/],
     ['每天打卡写日记，怎样把它们用来复盘', '/life-os', '复盘', /时间尺度/],
     ['怎么把平时记的笔记变成以后用得上的知识', '/knowledge-consolidation', '查询入口', /按问题和对象/],
     ['如何把实际询问过程中有价值的信息沉淀到相应位置', '/knowledge-consolidation', '对话里', /退出成本/],

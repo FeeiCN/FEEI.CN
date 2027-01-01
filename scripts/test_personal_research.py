@@ -365,6 +365,8 @@ class PersonalResearchTests(unittest.TestCase):
         context = {'history_errors': [], 'research': state}
         with self.assertRaisesRegex(research.Rejected, 'sample_replay_disagreement'):
             research.execute('prepare', context, Mock(return_value=dict(audit, closer=16)))
+        with self.assertRaisesRegex(research.Rejected, 'disagreement_quarters'):
+            research.execute('prepare', context, Mock(return_value=dict(audit, quarters=audit['quarters'][:-1])))
         objections = copy.deepcopy(self.objections)
         objections['items'][0]['topic'] = 'guidance-range-check'
         call = Mock(side_effect=[audit, self.checks, objections, self.verdict])

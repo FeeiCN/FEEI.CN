@@ -69,10 +69,24 @@ async function check(browser, width, height, dark) {
     const src = entry.href || entry.content.firstElementChild.getAttribute('src');
     return {preload: entry.rel === 'preload', count: performance.getEntriesByName(new URL(src, document.baseURI).href).length};
   }));
-  assert.equal(entries.filter(entry => entry.preload).length, 1);
+  assert.ok(entries.length > 0);
+  assert.equal(entries.filter(entry => entry.preload).length, 0);
+  await expect(page.locator('link[data-feei-sheet]')).toHaveAttribute('rel', 'stylesheet');
   assert.ok(entries.every(entry => entry.count === 1), '入口脚本应只下载一次');
   await expect(page.locator('html')).toHaveAttribute('data-theme', dark ? 'dark' : 'light');
   await expect(page.locator('meta[property="og:image"]')).toHaveAttribute('content', /\/articles\/security-design.png$/);
+  const initialSidebars = await page.evaluate(() => performance.getEntriesByType('resource')
+    .map(entry => new URL(entry.name).pathname).filter(path => path.includes('/assets/js/sidebar-')));
+  assert.equal(initialSidebars.length, 1);
+  assert.match(initialSidebars[0], /sidebar-securityEngineeringSidebar\./);
+  assert.equal(await page.locator('link[href*="/formulas."]').count(), 0);
+  if (mobile) {
+    await button('切换导航栏').click();
+    const drawer = page.getByRole('dialog', {name: '导航'});
+    await expect(drawer.getByRole('link', {name: '安全目标'})).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(drawer).not.toBeVisible();
+  }
   const picture = page.locator('article img[srcset*="/img/responsive/"]').first();
   await picture.scrollIntoViewIfNeeded();
   await expect.poll(() => picture.evaluate(el => el.naturalWidth > 0 && el.currentSrc.includes('/img/responsive/'))).toBe(true);
@@ -139,11 +153,19 @@ async function check(browser, width, height, dark) {
   await expect(page.locator('article h1').first()).toHaveText('安全体系设计');
   assert.ok(await page.evaluate(() => window.readingRoot && window.readingRoot === window.docusaurusRoot));
   await goto('/');
-  await page.waitForFunction(() => window.docusaurusRoot);
+  await page.keyboard.press('Control+k');
+  await expect(search).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(button('搜索')).toBeFocused();
   await page.getByRole('tab', {name: '精选阅读'}).click();
   await expect(page.locator('[role="tabpanel"][aria-label="三篇精选阅读"]')).toBeVisible();
   assert.ok(await page.evaluate(() => Array.from(document.querySelectorAll('.footer-beian-link, .footer-copyright'))
     .every(el => el.getBoundingClientRect().right <= innerWidth + 1 && parseFloat(getComputedStyle(el).fontSize) >= 12)));
+  await page.getByRole('tab', {name: '概览'}).click();
+  await page.locator('main a[href="/about/"]').first().click();
+  await expect(page.locator('article h1').first()).toBeVisible();
+  await expect.poll(() => page.evaluate(() => performance.getEntriesByType('resource')
+    .some(entry => entry.name.includes('/sidebar-about')))).toBe(true);
   await goto('/autossh/');
   const block = page.locator('div.theme-code-block:has([data-highlight="shiki"])').first();
   await expect(block).toBeVisible();
@@ -186,6 +208,10 @@ try {
   await staticPage.goto(new URL('/security-design/', site.url).href, {waitUntil: 'domcontentloaded'});
   await expect(staticPage.locator('article h1').first()).toHaveText('安全体系设计');
   await expect(staticPage.locator('.theme-doc-markdown p').first()).toBeVisible();
+  await expect(staticPage.locator('style[data-feei-critical]')).toHaveCount(1);
+  await staticPage.goto(new URL('/ai-model-alignment-output-security/', site.url).href);
+  await expect(staticPage.locator('link[href*="/formulas."]')).toHaveCount(1);
+  await expect(staticPage.locator('.katex .katex-mathml').first()).toHaveCSS('position', 'absolute');
   await staticPage.close();
   for (const size of [[1360, 850, false], [390, 844, true], [320, 568, false]]) await check(browser, ...size);
   assert.deepEqual(errors, []);

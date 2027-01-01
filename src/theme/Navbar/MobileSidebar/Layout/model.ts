@@ -27,7 +27,10 @@ export async function loadVersion() {
   const route = Object.values(registry).find(([, path]) =>
     /^@generated\/docusaurus-plugin-content-docs\/default\/p\/index-[\da-f]+\.json$/.test(path));
   if (!route) throw new Error('Missing docs route');
-  const data = await route[0]() as {default?: {version: PropVersionMetadata}; version?: PropVersionMetadata};
+  const data = await route[0]() as {
+    default?: {version: PropVersionMetadata}; version?: PropVersionMetadata; loadNavigation?: () => Promise<unknown>;
+  };
+  await data.loadNavigation?.();
   const version = data.default?.version ?? data.version;
   if (!version) throw new Error('Missing docs version');
   return version;

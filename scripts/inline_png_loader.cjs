@@ -5,6 +5,9 @@ const {createHash} = require('node:crypto');
 module.exports = function inlinePngLoader(source) {
   // Docusaurus also inlines local Markdown files via explicit url-loader requests.
   source = source.replace(/(url-loader[\\/][^"'!?]+\?limit=)\d+(?=&name=assets\/images\/)/g, (_match, prefix) => prefix + '2048');
+  if (/\bkatex(?:-display)?\b/.test(source) && /katex-(?:mathml|html)/.test(source)) {
+    source = "import 'katex/dist/katex.min.css';\n" + source;
+  }
   if (!source.includes('data:image/png;base64,')) return source;
   const {isServer} = this.getOptions();
   return source.replace(/(\bsrc\s*:\s*["'])data:image\/png;base64,(iVBORw0KGgo[A-Za-z0-9+/]+=*)(?=["'])/g,

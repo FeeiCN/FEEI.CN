@@ -4,16 +4,20 @@ import {createHash} from 'node:crypto';
 import path from 'node:path';
 import type {Plugin} from '@docusaurus/types';
 
-export default function pagePerformancePlugin(): Plugin {
+export default function pagePerformancePlugin(context: import('@docusaurus/types').LoadContext): Plugin {
   return {
     name: 'page-performance',
+    async postBuild({outDir, routesPaths}) {
+      const {optimizeStyles} = require('../scripts/reading_styles.cjs');
+      await optimizeStyles(outDir, routesPaths);
+    },
     configureWebpack(config, isServer) {
       if (process.env.NODE_ENV !== 'production') return;
       // Rspack can reuse transformed dependency modules even when a local loader changes.
       const cache = config.experiments?.cache as {version?: string} | undefined;
       if (cache?.version) {
         const hash = createHash('sha256');
-        for (const file of ['lazy_routes_loader.cjs', 'link_intent_loader.cjs', 'search_worker_loader.cjs', 'markdown_dependencies_loader.cjs', 'inline_png_loader.cjs']) {
+        for (const file of ['reading_version_loader.cjs', 'lazy_routes_loader.cjs', 'link_intent_loader.cjs', 'search_worker_loader.cjs', 'markdown_dependencies_loader.cjs', 'inline_png_loader.cjs']) {
           hash.update(readFileSync(path.resolve(__dirname, '../scripts', file)));
         }
         if (process.env.FEEI_SPLIT_BUILD === 'true') {
@@ -44,9 +48,18 @@ export default function pagePerformancePlugin(): Plugin {
         use: [{loader: path.resolve(__dirname, '../scripts/inline_png_loader.cjs'), options: {isServer}}],
       };
       if (isServer) return {module: {rules: [markdownRule, imageRule]}};
+      // Keep Prism on code routes when the site has no global grammar extensions.
+      const prism = context.siteConfig.themeConfig.prism as {additionalLanguages?: string[]} | undefined;
       return {
+        resolve: {alias: prism?.additionalLanguages?.length ? {} : {
+          [require.resolve('@docusaurus/theme-classic/lib/prism-include-languages.js')]: false,
+        }},
         module: {
           rules: [markdownRule, imageRule, {
+            test: /[\\/]docusaurus-plugin-content-docs[\\/]default[\\/]p[\\/]index-[a-f0-9]+\.json$/,
+            type: 'javascript/auto',
+            use: [path.resolve(__dirname, '../scripts/reading_version_loader.cjs')],
+          }, {
             test: /[\\/]\.docusaurus[\\/](?:routes|registry)\.js$/,
             enforce: 'pre',
             use: [path.resolve(__dirname, '../scripts/lazy_routes_loader.cjs')],
@@ -64,6 +77,14 @@ export default function pagePerformancePlugin(): Plugin {
                 chunks: 'initial',
                 name: 'framework',
                 priority: 45,
+                enforce: true,
+              },
+              formulas: {
+                type: 'css/mini-extract',
+                test: /[\\/]katex[\\/]dist[\\/]katex\.min\.css$/,
+                chunks: 'async',
+                name: 'formulas',
+                priority: 65,
                 enforce: true,
               },
               dashboards: {

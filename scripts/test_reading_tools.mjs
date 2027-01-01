@@ -4,6 +4,9 @@ import {execFileSync} from 'node:child_process';
 import {mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 import lazyRoutes from './lazy_routes_loader.cjs';
+import readingVersion from './reading_version_loader.cjs';
+import {compileStyles, inlineStyles, originalHtml} from './reading_styles.cjs';
+import {summarize} from './reading_metrics.mjs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import createJiti from 'jiti';
@@ -104,10 +107,12 @@ test('首屏、键盘交互、后台和超时各路径都只启动一次，且�
     }
     const document = {
       hidden: trigger === 'hidden',
+      querySelector: () => null,
       addEventListener: (name, callback) => events.set(name, callback),
       removeEventListener: name => events.delete(name),
       createElement: () => ({}),
       head: {
+        querySelector: () => null,
         querySelectorAll: () => urls.map((src, index) => index === 0 ? {href: src} : {content: {firstElementChild: {src}}}),
         appendChild: node => scripts.push(node),
       },
@@ -128,4 +133,38 @@ test('首屏、键盘交互、后台和超时各路径都只启动一次，且�
     assert.deepEqual(scripts.map(item => item.src), urls);
     assert.ok(scripts.every(item => item.async === false));
   }
+});
+
+test('各栏数据按需加载，公共包不携带所有文章摘要', () => {
+  const data = JSON.stringify({version: {label: 'current', docs: {
+    a: {id: 'a', title: '甲', description: '文章摘要', sidebar: 'one'},
+    b: {id: 'b', title: '乙', sidebar: 'two'},
+  }, docsSidebars: {one: [{docId: 'a'}], two: [{docId: 'b'}]}}});
+  const transform = resourceQuery => readingVersion.call({resourcePath: 'index-123.json', resourceQuery}, data);
+  assert.doesNotMatch(transform(''), /文章摘要|甲|乙/);
+  assert.match(transform('?sidebar=one'), /甲/);
+  assert.doesNotMatch(transform('?sidebar=one'), /文章摘要|乙/);
+  assert.throws(() => transform('?sidebar=missing'), /未知侧栏/);
+});
+
+test('内联样式保留明暗主题和媒体规则，增量构建能还原原始入口', () => {
+  const render = compileStyles('@layer base;@media(max-width:750px){.seen{color:red}.hidden{color:blue}}[data-theme=dark] .seen{color:white}');
+  const html = '<link rel=stylesheet href=/assets/css/styles.12345678.css /><main class="seen extra">test</main>' +
+    '<script>document.querySelector("style[data-feei-critical]")</script>';
+  const initial = inlineStyles(html, render);
+  assert.match(initial, /@layer base;@media.*seen/);
+  assert.match(initial, /color:white/);
+  assert.doesNotMatch(initial, /color:blue/);
+  assert.match(initial, /<noscript><link rel=stylesheet/);
+  assert.equal(originalHtml(initial), html);
+  assert.equal(inlineStyles(initial, render), initial);
+});
+
+test('匿名指标按页面和设备分别计算第 75 百分位，忽略额外字段和非法样本', () => {
+  const rows = summarize(['article mobile INP 15', 'article mobile INP 300', 'article mobile INP 100',
+    'article mobile INP 55', 'home desktop CLS 52', 'home desktop CLS 1 invalid', 'unknown mobile LCP 50']);
+  assert.equal(rows.length, 2);
+  assert.equal(rows[0].samples, 4);
+  assert.equal(rows[0].p75, 100);
+  assert.equal(rows[1].p75, 0.052);
 });

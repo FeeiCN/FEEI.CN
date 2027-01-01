@@ -572,6 +572,7 @@ class AutomationResultTests(unittest.TestCase):
             automation.deliver(self.task, self.out)
         create.assert_not_called()
         self.assertIn('daily-clues-status:completed', publish.call_args.args[3])
+        self.assertNotIn('未自动写入网站', publish.call_args.args[3])
         self.assertEqual(json.loads((self.out / 'metadata.json').read_text())['issue_url'], 'https://github.com/owner/public/issues/864')
 
     def test_daily_delivery_requires_original_issue_and_never_falls_back_to_generic_publication(self):
@@ -746,7 +747,7 @@ class AutomationResultTests(unittest.TestCase):
         self.assertIn('weekly-reading-review', context['history_search_urls'])
         self.assertIn('推荐不等于读过', context['reading_evidence_boundary'])
 
-    def test_reading_delivery_invites_feedback_without_requesting_article_approval(self):
+    def test_reading_delivery_preserves_text_without_boilerplate(self):
         content = self.reading_content()
         self.write_delivery_metadata()
         with patch.object(automation, 'destination', return_value='owner/public'), \
@@ -754,7 +755,8 @@ class AutomationResultTests(unittest.TestCase):
             automation.deliver(self.task, self.out)
         body = (self.out / 'report.md').read_text()
         self.assertIn(content['full_text_markdown'], body)
-        self.assertIn('阅读反馈不代表批准写入网站', body)
+        self.assertNotIn('阅读反馈不代表批准写入网站', body)
+        self.assertNotIn('可直接聊原文', body)
         self.assertNotIn('这版可以，写入网站吧', body)
 
     def collect_with_month_response(self, month):

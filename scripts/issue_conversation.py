@@ -394,7 +394,7 @@ def execute_approved(context, result, root, directory):
             raise ValueError('现有 PR 与封存稿件不一致，停止复用')
         check_fresh(context, root)
         return {'state': 'pr_open', 'commit': '', 'review_url': pr['url'], 'review_commit': head,
-                'message': '该版本已有待审 PR，请查看具体改动并在 PR 中确认合并。'}
+                'message': '这版已有待审 PR。'}
     remote = subprocess.run(['git', 'ls-remote', '--exit-code', '--heads', 'origin', 'refs/heads/' + branch],
                             cwd=root, capture_output=True, text=True)
     if remote.returncode == 0:
@@ -424,7 +424,7 @@ def execute_approved(context, result, root, directory):
                     + f'Closes #{context["issue_number"]}\n\n'
                     + '修改文件：\n' + ''.join('- `' + name + '`\n' for name in files)
                     + '\n验证：完整稿件与目标基线、文档检查及无警告生产构建均已核验。'
-                    + '\n\n请在 Files changed 中审阅具体变动；完整文件位于本分支。未经本人确认不合并。\n')
+                    + '\n\n改动见 Files changed，合并前请确认。\n')
     check_fresh(context, root)
     url = gh('pr', 'create', '--repo', context['repository'], '--base', 'main', '--head', branch,
              '--title', f'修订 Issue #{context["issue_number"]} 的文件', '--body-file', body).strip()
@@ -432,7 +432,7 @@ def execute_approved(context, result, root, directory):
         raise ValueError('创建 PR 后未获得有效链接，请核对运行记录')
     head = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=root, text=True).strip()
     return {'state': 'pr_open', 'commit': '', 'review_url': url, 'review_commit': head,
-            'message': '已创建待审 PR；文档检查和无警告生产构建通过。文件尚未合入 main，请审阅差异后确认合并。'}
+            'message': '已创建待审 PR。文档检查通过，生产构建无警告。'}
 
 
 
@@ -496,7 +496,7 @@ def publish_result(context, directory, outcome, root=ROOT):
             fulfilled = receipt['state'] != 'failed'
             label = 'done' if receipt['state'] in {'done', 'unchanged'} else 'discussing' if fulfilled else 'failed'
             if not fulfilled and action == 'approve':
-                value['message'] += '原批准版本保留，可以直接回复“继续”重试。'
+                value['message'] += '回复“继续”可重试原版本。'
             body = core.render_turn(context if fulfilled else {**context, 'requests': []}, value,
                                     commit=receipt['commit'], execution=execution, footer=run_footer(context))
         elif action not in {'approve', 'regenerate'}:
@@ -518,7 +518,7 @@ def publish_result(context, directory, outcome, root=ROOT):
         value = {'action': 'answer', 'message': message + '尚未确认写入或发布，原请求和稿件保留，可以继续处理。',
                  'files': [], 'draft_id': '', 'quote': '', 'has_changes': False, 'risk': 'low', 'verification': []}
         if execution and execution['action'] == 'approve':
-            value['message'] += '原批准版本保留，可以直接回复“继续”重试。'
+            value['message'] += '回复“继续”可重试原版本。'
         body = core.render_turn({**context, 'requests': []}, value, execution=execution, footer=run_footer(context))
         label = 'failed'
     post(context, body, root)

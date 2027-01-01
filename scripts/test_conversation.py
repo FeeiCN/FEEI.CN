@@ -163,7 +163,9 @@ class ConversationTests(unittest.TestCase):
         adapter.publish_result(context, self.directory, 'success', self.root)
         body = self.issue['comments'][-1]['body']
         visible = body.split(core.TURN)[0]
-        self.assertIn('/pull/955/files', visible)
+        self.assertEqual(visible.count('/pull/955/files'), 1)
+        self.assertNotIn('完整文件保存在 PR 分支', visible)
+        self.assertNotIn('请在 PR 中审阅并确认合并', visible)
         self.assertNotIn('有证据的新版正文', visible)
         self.assertNotIn('完整文件与验证方式', visible)
         restored = core.read_turn(body, context['session_id'],
@@ -293,6 +295,32 @@ class ConversationTests(unittest.TestCase):
         draft = core.draft_version(context['session_id'], value['files'], core.baselines(self.root, [FILE]), self.base)
         source = {'repository': REPO, 'commit': 'f' * 40}
         return context, draft, source, core.render_turn(context, value, draft, draft_source=source)
+
+    def test_previous_pr_wording_still_round_trips_and_rejects_edits(self):
+        context, draft, source, body = self.compact_body()
+        payload = json.loads(gzip.decompress(base64.b64decode(body.split(core.TURN)[1].split(' -->')[0])))
+        payload.pop('presentation')
+        visible = (body.split('[审阅 PR 改动]')[0] +
+                   '[查看 PR 的具体改动](https://github.com/owner/repo/pull/955/files)。'
+                   '完整文件保存在 PR 分支，合并后才进入 main。\n\n请在 PR 中审阅并确认合并。\n')
+        def restore(text):
+            payload['body_hash'] = hashlib.sha256(text.encode()).hexdigest()
+            encoded = base64.b64encode(gzip.compress(json.dumps(payload).encode())).decode()
+            return core.read_turn(text + core.TURN + encoded + ' -->\n', context['session_id'],
+                                  lambda *_: draft['files'])
+        self.assertEqual(restore(visible)['draft'], draft)
+        with self.assertRaises(ValueError):
+            restore(visible.replace('955/files', '956/files'))
+
+    def test_answer_has_no_instructions_for_unrelated_tasks(self):
+        def prompt(task):
+            return core.prompt_for({'task': task}, self.directory / 'context.json').split('<input_data>')[0]
+        ordinary = prompt('owner-issue')
+        self.assertNotIn('日记', ordinary)
+        self.assertNotIn('固定模板重做', ordinary)
+        self.assertIn('自动数据只供核对', prompt('daily-personal-record'))
+        self.assertIn('固定模板重做', prompt('update-weight-wallpaper'))
+        self.assertEqual(core.visible_turn(response(message='是。')).strip(), '<!-- codex-conversation:reply -->\n\n是。')
 
     def test_compact_manifest_uses_api_at_fixed_commit_when_object_is_missing(self):
         context, draft, source, body = self.compact_body()
@@ -778,10 +806,10 @@ class ConversationTests(unittest.TestCase):
 
     def test_typed_scheduled_report_can_be_approved_without_repeating_the_draft(self):
         task = {'id': 'security-event-research', 'title': '安全事件研究'}
-        files = [{'path': FILE, 'content': UPDATED + '\n来源：https://github.com/owner/repo/actions/runs/456\n'}]
+        files = [{'path': FILE, 'content': UPDATED + '\n范围以[原始公告](https://example.com/a)为准。\n来源：https://github.com/owner/repo/actions/runs/456\n'}]
         value = {'status': 'completed', 'report_markdown': '完整待审稿，尚未写入 FEEI.CN。', 'files': files,
                  'sources': ['https://example.com/a', 'https://example.com/b'], 'artifacts': [],
-                 'audit': {'summary': '核对原始来源', 'data_cutoff': '2026-11-17', 'deduplication_reason': '首次交付'}}
+                 'audit': {'summary': '检索：事件公告；核验：公告范围；融入：正文注明适用范围', 'data_cutoff': '2026-11-17', 'deduplication_reason': '首次交付'}}
         meta = {'delivery_repository': REPO, 'run_url': f'https://github.com/{REPO}/actions/runs/123',
                 'prompt_sha256': 'a' * 64, 'commit': self.base}
         adapter.write_json(self.directory / 'result.json', value)

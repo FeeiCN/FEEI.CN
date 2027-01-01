@@ -660,7 +660,7 @@ def deliver(t, out):
             raise ValueError('当天个人记录 Issue 已改变，停止交付')
         if status != 'no_update':
             marker = f'<!-- daily-personal-clues:{day} -->'
-            daily.publish_section(repo, issue, marker, f'<!-- daily-clues-status:{status} -->\n\n## 自动线索\n\n' + report + '\n\n仅供本人补充与纠正，未自动写入网站。')
+            daily.publish_section(repo, issue, marker, f'<!-- daily-clues-status:{status} -->\n\n## 自动线索\n\n' + report)
         meta.update(status=status, issue_url=issue['html_url'])
         (out / 'metadata.json').write_text(json.dumps(meta, ensure_ascii=False, indent=2))
         (out / 'report.md').write_text(report)
@@ -695,16 +695,9 @@ def deliver(t, out):
             f"运行：[Actions]({meta['run_url']}) · 提示词 `{meta['prompt_sha256'][:12]}` · "
             f"commit `{meta['commit'][:8]}`\n")
     if t['id'] == 'update-weight-wallpaper':
-        body += '\n可直接提问，或说明“数据同步了，再做一次”，使用当前固定模板重做壁纸。\n'
-    elif t['id'] in READING:
-        body += '\n可直接聊原文、说哪里没懂或不同意，也可以告诉我读后的想法；推荐不会记为已读，阅读反馈不代表批准写入网站。\n'
-    elif t['id'] in goals.NEW:
-        body += '\n本轮只交付复核结果，可在此补充公开反馈。没有自动改动网站。\n'
+        body += '\n数据同步后，回复“重做壁纸”即可。\n'
     elif t['id'] == personal_research.TASK:
         body += '\n只在此补充适合公开的证据或更正。研究结果不构成交易建议。\n'
-    else:
-        body += ('\n可直接提问或说明修改意见。已展示目标文件与完整稿时，可直接说“这版可以，写入网站吧”；'
-                 '尚未展示具体版本时，会先整理待审稿。\n')
     if status == 'completed' and result.get('files'):
         import conversation
         session_id = repo + '/reports/' + t['id'] + '/' + digest

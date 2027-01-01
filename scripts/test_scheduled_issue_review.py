@@ -71,6 +71,9 @@ class ScheduledReviewTests(unittest.TestCase):
         self.assertNotIn('slug:', visible)
         draft = review.report_draft(issue)
         self.assertEqual(draft['file_hashes'], review.draft_files(TEXT, [FILE]))
+        self.assertEqual(issue['body'].count('请回复“确认”'), 1)
+        request = comment('confirm', OWNER, '确认', '2026-11-06T01:00:00Z')
+        self.assertTrue(review.confirmation_requested(issue, OWNER, request, draft))
         issue['body'] = issue['body'].replace('确认后的正文', '修改预览', 1)
         self.assertIsNone(review.report_draft(issue))
 

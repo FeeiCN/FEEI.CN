@@ -267,7 +267,7 @@ def seal_report(body, title, base):
         raise ValueError('首次待审稿缺少完整文件或有效的 main 基线')
     if REPORT_PLAN in body:
         raise ValueError('首次待审稿不能自带审批封存标记')
-    body = readable_draft(body)
+    body = readable_draft(body) + '\n\n---\n要提交这版 PR，请回复“确认”。\n'
     value = {'version': 1, 'base': base, 'title': title,
              'body_sha256': hashlib.sha256(body.encode()).hexdigest(),
              'file_hashes': draft_files(body, list(contents))}
@@ -408,10 +408,9 @@ def seal(issue, owner, text, base, initial_approval=False):
     if not re.search(r'^## 完整待审稿\s*$', text, re.M):
         raise ReviewFormatError('draft_heading_missing', '仓库待写入版本必须展示 ## 完整待审稿 后才能等待审批')
     draft_files(text, spec['affected_files'])
-    notice = ('本次先整理完整待写入稿，尚未写入仓库。'
-              '请审阅下方具体版本，确认后直接说明“这版可以，写入网站吧”。\n\n' if initial_approval else '')
+    notice = '已整理成待审稿。\n\n' if initial_approval else ''
     body = (f'{PLAN}commit={base}:review-source={snapshot(issue, owner)} -->\n\n'
-            + notice + readable_draft(text) + '\n\n---\n继续修改、提问或暂停都可直接说明；确认本版完整正文及文件后，请明确说“这版可以，写入网站吧”。')
+            + notice + readable_draft(text) + '\n\n---\n要提交这版 PR，请回复“确认”。')
     if len(body.encode()) > 63000:
         raise ValueError('完整待审稿超出评论长度，不能截断后等待审批；请缩小本轮写入范围')
     return body

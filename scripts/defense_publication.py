@@ -75,6 +75,25 @@ def embeds(source):
     return [line for line in source.splitlines() if re.search(r'<[/!?a-zA-Z]', line)]
 
 
+def check_markup(meta, text, original):
+    if ('mdx' in meta or embeds(text) != embeds(original) or 'sidebar_badge' in meta or '@include' in text
+            or re.search(r'(?i)^(?:import|export)\s|\b(?:javascript|vbscript|data)\s*:', text, re.M)):
+        raise ValueError('自动发布仅限普通 Markdown，不支持演讲、嵌入代码、HTML 或外部文件包含')
+
+
+def markup_feedback(root, result):
+    import yaml
+
+    for name, text in core.files_mapping(result['files']).items():
+        path = core.target_path(root, name)
+        meta = yaml.safe_load(text.split('\n---\n', 1)[0][4:])
+        try:
+            check_markup(meta, text, path.read_text() if path.exists() else '')
+        except ValueError as error:
+            return f'{name} 未通过固定检查。{error}。原有嵌入行须逐行保留，新增折叠内容改用普通 Markdown 小标题。'
+    return ''
+
+
 def check_content(root, files, today):
     import yaml
 
@@ -89,9 +108,7 @@ def check_content(root, files, today):
         if not isinstance(meta, dict) or not front.startswith('---\n') or not body.strip():
             raise ValueError('稿件缺少文件头或正文')
         original = path.read_text() if path.exists() else ''
-        if ('mdx' in meta or embeds(text) != embeds(original) or 'sidebar_badge' in meta or '@include' in text
-                or re.search(r'(?i)^(?:import|export)\s|\b(?:javascript|vbscript|data)\s*:', text, re.M)):
-            raise ValueError('自动发布仅限普通 Markdown，不支持演讲、嵌入代码、HTML 或外部文件包含')
+        check_markup(meta, text, original)
         if path.exists():
             old_front, old_body = original.split('\n---\n', 1)
             if front != old_front or body.strip() == old_body.strip():

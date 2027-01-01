@@ -190,6 +190,17 @@ class DefensePublicationTests(unittest.TestCase):
         self.deliver()
         self.assertEqual(json.loads((self.package / 'draft.json').read_text())['draft']['files'], revised['files'])
 
+    def test_new_html_requires_revision_and_another_review_before_publication(self):
+        revised = copy.deepcopy(self.result)
+        revised['files'][0]['content'] += '### 验收方法\n\n核对版本。\n'
+        self.result['files'][0]['content'] += '<details>\n<summary>验收方法</summary>\n核对版本。\n</details>\n'
+        self.write(self.review(self.result), revised, self.review(revised))
+        goal = json.loads((self.out / 'writing/goal.json').read_text())
+        self.assertIn('Markdown', goal['publication_errors']['0'])
+        self.assertEqual(goal['selected_version'], 1)
+        self.deliver()
+        self.assertEqual(json.loads((self.package / 'draft.json').read_text())['draft']['files'], revised['files'])
+
     def test_tampered_review_or_substituted_content_fails(self):
         self.write(self.review(self.result))
         review = self.out / 'writing/review-0.json'

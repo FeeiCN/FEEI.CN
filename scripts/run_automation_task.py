@@ -399,9 +399,12 @@ def execute(task_id, out, executor):
             if validation_error:
                 return finish(blocked_result(versions[0], validation_error),
                               'blocked', validation_error)
+            markup = defense.markup_feedback(out.parent, current) if automatic else ''
+            if markup:
+                goal.setdefault('publication_errors', {})[str(round_number)] = markup
             reviews.append(review)
             checkpoint()
-            if ready:
+            if ready and not markup:
                 reason = '已通过审稿，等待独立构建验证' if automatic else '当前稿件通过具体问题复核，等待本人审阅'
                 return finish(current, 'ready', reason, candidate)
             if round_number == MAX_REVISIONS:
@@ -414,7 +417,7 @@ def execute(task_id, out, executor):
             checkpoint()
             revised = call_phase(f'revise-{round_number + 1}', base + '\n\n' + instructions['revise'] + '\n' +
                                f'写作目标在 output/writing/brief.json；编辑基线为 output/writing/draft-{candidate}.json；'
-                               f'本轮意见为 output/writing/review-{len(reviews) - 1}.json。', WRITING_SCHEMA)
+                               f'本轮意见为 output/writing/review-{len(reviews) - 1}.json。{markup}', WRITING_SCHEMA)
             revised = with_files(revised)
             validate_shape(revised, WRITING_SCHEMA)
             revised = prepare_review_copy(revised, task_id)
@@ -435,6 +438,8 @@ def execute(task_id, out, executor):
 
         outstanding = [f"- {item['location']}：{item['problem']}" for item in reviews[-1]['findings']
                        if item['priority'] != 'optional']
+        if markup:
+            outstanding.append(markup)
         return finish(blocked_result(versions[0], '达到两轮修订上限，当前稿件仍有问题：\n' + '\n'.join(outstanding)),
                       'blocked', '达到修订上限不代表通过')
     except (TimeoutError, subprocess.TimeoutExpired) as error:

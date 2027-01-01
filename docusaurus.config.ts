@@ -1,3 +1,4 @@
+import readingTemplate from './plugins/readingTemplate';
 import rehypeShiki from './plugins/rehypeShiki';
 import pagePerformancePlugin from './plugins/pagePerformancePlugin';
 import {themes as prismThemes} from 'prism-react-renderer';
@@ -22,6 +23,7 @@ import {siteShareImagePath, staticAssetUrl} from './src/utils/staticAssets';
 const isStrictBuild = process.env.CI_STRICT === 'true';
 
 const config: Config = {
+  ssrTemplate: readingTemplate,
   title: '吴飞飞', tagline: '把所有的时间、精力和金钱都投入到长期目标中',
   future: {v4: {removeLegacyPostBuildHeadAttribute: true, useCssCascadeLayers: true, siteStorageNamespacing: true, mdx1CompatDisabledByDefault: true, fasterByDefault: true}, faster: {gitEagerVcs: false, mdxCrossCompilerCache: process.env.FEEI_SPLIT_BUILD !== 'true'}},
   markdown: {format: 'detect', mermaid: true, hooks: {onBrokenMarkdownLinks: isStrictBuild ? 'throw' : 'warn', onBrokenMarkdownImages: isStrictBuild ? 'throw' : 'warn'}, preprocessor: ({filePath, fileContent}) => expandMarkdownIncludes(fileContent, filePath).replace(/https?:\/\/\S+/g, (url) => url.replace(/\*/g, '\\*'))},

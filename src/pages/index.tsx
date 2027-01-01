@@ -119,7 +119,7 @@ export default function Home(): ReactNode {
             <ParticleScene />
           </div>
           <div className={`${styles.container} ${styles.heroContent}`}>
-            <div className={styles.identity} data-home-reveal>
+            <div className={styles.identity}>
               <h1 id="home-title">
                 Feei<span>吴飞飞</span>
               </h1>

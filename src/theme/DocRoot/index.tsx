@@ -1,4 +1,4 @@
-import React, {useEffect, useRef} from 'react';
+import React, {useEffect, useMemo, useRef} from 'react';
 import clsx from 'clsx';
 import {matchPath} from '@docusaurus/router';
 import {HtmlClassNameProvider, ThemeClassNames} from '@docusaurus/theme-common';
@@ -9,43 +9,16 @@ import NotFoundContent from '@theme/NotFound/Content';
 import type {Props} from '@theme/DocRoot';
 import styles from './styles.module.css';
 
-type DocRoute = {
-  path: string;
-  exact?: boolean;
-  strict?: boolean;
-  routes?: DocRoute[];
-  metadata?: {
-    frontMatter?: Record<string, unknown>;
-  };
-};
-
-function findCurrentRoute(routes: DocRoute[] | undefined, pathname: string): DocRoute | undefined {
-  for (const docRoute of routes ?? []) {
-    const nestedRoute = findCurrentRoute(docRoute.routes, pathname);
-
-    if (nestedRoute) {
-      return nestedRoute;
-    }
-
-    if (matchPath(pathname, docRoute)) {
-      return docRoute;
-    }
-  }
-
-  return undefined;
-}
-
-function useCurrentRouteFrontMatter({route}: Props) {
-  const location = useLocation();
-  const currentRoute = findCurrentRoute(route.routes as DocRoute[] | undefined, location.pathname);
-
-  return currentRoute?.metadata?.frontMatter ?? {};
-}
-
 export default function DocRoot(props: Props) {
-  const currentDocRouteMetadata = useDocRootMetadata(props);
-  const frontMatter = useCurrentRouteFrontMatter(props);
   const location = useLocation();
+  const routes = props.route.routes;
+  // The docs plugin renders every sibling Route even when the path is exact.
+  // Keep the router's matching rules, but only render the matched branch.
+  const current = useMemo(() => routes?.find(route => matchPath(location.pathname, route)), [routes, location.pathname]);
+  const currentDocRouteMetadata = useDocRootMetadata({
+    ...props, route: {...props.route, routes: current ? [current] : []},
+  });
+  const frontMatter = (current?.metadata?.frontMatter ?? {}) as {hide_sidebar?: boolean};
   const frameRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -169,7 +142,9 @@ export default function DocRoot(props: Props) {
         items={hideSidebar ? undefined : sidebarItems}
       >
         <div ref={frameRef} className={clsx(styles.frame, ThemeClassNames.page.docsDocPage, !hideSidebar && sidebarName && styles.withSidebar)}>
-          <DocRootLayout>{docElement}</DocRootLayout>
+          <DocRootLayout>
+            <React.Fragment key={location.pathname}>{docElement}</React.Fragment>
+          </DocRootLayout>
         </div>
       </DocsSidebarProvider>
     </HtmlClassNameProvider>

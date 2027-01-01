@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {execFileSync} from 'node:child_process';
 import {mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
+import {runInNewContext} from 'node:vm';
+import lazyRoutes from './lazy_routes_loader.cjs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import createJiti from 'jiti';
@@ -65,5 +67,65 @@ test('分享图尺寸与插图清单、实际文件匹配，保留放大原图',
       assert.ok(properties.srcSet.includes(name + ' ' + width + 'w'));
       assert.equal((await sharp(root + name).metadata()).width, width);
     }
+  }
+});
+
+test('按需创建并复用页面组件，保留预加载和移动导航查找入口', () => {
+  const source = "[{path: '/test/', component: ComponentCreator('/test/', 'ac1'), exact: true}]";
+  const transformed = lazyRoutes.call({resourcePath: 'routes.js'}, source);
+  let calls = 0;
+  const routes = runInNewContext(transformed, {ComponentCreator(path, hash) {
+    calls++;
+    return {preload: () => path + hash};
+  }});
+  assert.equal(routes[0].path, '/test/');
+  assert.equal(calls, 0);
+  assert.equal(routes[0].component.preload(), '/test/ac1');
+  assert.equal(routes[0].component, routes[0].component);
+  assert.equal(calls, 1);
+  const entry = name => '[() => import("' + name + '"), "' + name + '", require.resolveWeak("' + name + '")]';
+  const registry = lazyRoutes.call({resourcePath: 'registry.js'}, [entry('@site/docs/测试.md'), entry('@generated/docs.json')].join(',\n'));
+  assert.equal(registry.match(/测试\.md/g).length, 2);
+  assert.ok(registry.includes(entry('@generated/docs.json')));
+});
+
+test('首屏、键盘交互、后台和超时各路径都只启动一次，且维持脚本顺序', () => {
+  const template = load('../plugins/readingTemplate.ts').default;
+  const script = template.match(/<script>([\s\S]+?)<\/script>/)[1];
+  for (const trigger of ['paint', 'keydown', 'pointerdown', 'visibilitychange', 'timeout', 'hidden', 'unsupported']) {
+    const events = new Map();
+    const urls = ['framework.js', 'runtime.js', 'main.js'];
+    const scripts = [];
+    class Observer {
+      static supportedEntryTypes = ['paint'];
+      constructor(callback) { events.set('paint', callback); }
+      observe() {}
+      disconnect() {}
+    }
+    const document = {
+      hidden: trigger === 'hidden',
+      addEventListener: (name, callback) => events.set(name, callback),
+      removeEventListener: name => events.delete(name),
+      createElement: () => ({}),
+      head: {
+        querySelectorAll: () => urls.map((src, index) => index === 0 ? {href: src} : {content: {firstElementChild: {src}}}),
+        appendChild: node => scripts.push(node),
+      },
+    };
+    runInNewContext(script, {
+      document, window: {PerformanceObserver: trigger !== 'unsupported' && Observer}, PerformanceObserver: Observer,
+      setTimeout: callback => events.set('timeout', callback), clearTimeout() {},
+    });
+    if (!['hidden', 'unsupported'].includes(trigger)) {
+      assert.equal(scripts.length, 0);
+      const paint = name => events.get('paint')({getEntriesByName: key => key === name ? [{name}] : []});
+      paint('first-paint');
+      assert.equal(scripts.length, 0);
+      if (trigger !== 'paint') events.get(trigger)();
+      paint('first-contentful-paint');
+      events.get('timeout')();
+    }
+    assert.deepEqual(scripts.map(item => item.src), urls);
+    assert.ok(scripts.every(item => item.async === false));
   }
 });

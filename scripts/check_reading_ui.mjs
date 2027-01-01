@@ -64,6 +64,13 @@ async function check(browser, width, height, dark) {
     });
   }
   await goto('/security-design/');
+  await page.waitForFunction(() => window.docusaurusRoot);
+  const entries = await page.evaluate(() => Array.from(document.head.querySelectorAll('[data-feei-entry]'), entry => {
+    const src = entry.href || entry.content.firstElementChild.getAttribute('src');
+    return {preload: entry.rel === 'preload', count: performance.getEntriesByName(new URL(src, document.baseURI).href).length};
+  }));
+  assert.equal(entries.filter(entry => entry.preload).length, 1);
+  assert.ok(entries.every(entry => entry.count === 1), '入口脚本应只下载一次');
   await expect(page.locator('html')).toHaveAttribute('data-theme', dark ? 'dark' : 'light');
   await expect(page.locator('meta[property="og:image"]')).toHaveAttribute('content', /\/articles\/security-design.png$/);
   const picture = page.locator('article img[srcset*="/img/responsive/"]').first();
@@ -121,6 +128,22 @@ async function check(browser, width, height, dark) {
   }
   await page.keyboard.press('Escape');
   console.log(width, dark ? '深色' : '浅色', '本次交互 Web Vitals', await page.evaluate(() => window.readingMetrics));
+  const next = page.locator('nav a[rel="next"]').first();
+  const target = await next.getAttribute('href');
+  assert.ok(target);
+  await page.evaluate(() => { window.readingRoot = window.docusaurusRoot; });
+  await next.click();
+  await expect.poll(() => new URL(page.url()).pathname).toBe(new URL(target, site.url).pathname);
+  await expect(page.locator('article h1').first()).not.toHaveText('安全体系设计');
+  await page.goBack();
+  await expect(page.locator('article h1').first()).toHaveText('安全体系设计');
+  assert.ok(await page.evaluate(() => window.readingRoot && window.readingRoot === window.docusaurusRoot));
+  await goto('/');
+  await page.waitForFunction(() => window.docusaurusRoot);
+  await page.getByRole('tab', {name: '精选阅读'}).click();
+  await expect(page.locator('[role="tabpanel"][aria-label="三篇精选阅读"]')).toBeVisible();
+  assert.ok(await page.evaluate(() => Array.from(document.querySelectorAll('.footer-beian-link, .footer-copyright'))
+    .every(el => el.getBoundingClientRect().right <= innerWidth + 1 && parseFloat(getComputedStyle(el).fontSize) >= 12)));
   await goto('/autossh/');
   const block = page.locator('div.theme-code-block:has([data-highlight="shiki"])').first();
   await expect(block).toBeVisible();
@@ -159,6 +182,11 @@ try {
   browser = await chromium.launch({
     channel: process.env.PLAYWRIGHT_BROWSER_CHANNEL || (existsSync(chromium.executablePath()) ? undefined : 'chrome'),
   });
+  const staticPage = await browser.newPage({javaScriptEnabled: false, viewport: {width: 390, height: 844}});
+  await staticPage.goto(new URL('/security-design/', site.url).href, {waitUntil: 'domcontentloaded'});
+  await expect(staticPage.locator('article h1').first()).toHaveText('安全体系设计');
+  await expect(staticPage.locator('.theme-doc-markdown p').first()).toBeVisible();
+  await staticPage.close();
   for (const size of [[1360, 850, false], [390, 844, true], [320, 568, false]]) await check(browser, ...size);
   assert.deepEqual(errors, []);
   console.log('桌面、手机和窄屏检查通过');

@@ -1,6 +1,7 @@
-import {createSystem, defaultConfig} from '@chakra-ui/react';
+import {createSystem, defaultBaseConfig} from '@chakra-ui/react';
+import {defaultThemeConfig} from '@chakra-ui/react/theme';
 
-export const feeiSystem = createSystem({...defaultConfig, globalCss: {}}, {
+export const feeiSystem = createSystem(defaultBaseConfig, {...defaultThemeConfig, globalCss: {}}, {
   preflight: false,
   theme: {
     tokens: {

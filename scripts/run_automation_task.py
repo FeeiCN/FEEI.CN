@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Execute documented tasks and bound research writing by explicit review results."""
+from contextlib import nullcontext
 import hashlib
 import json
 import os
@@ -7,6 +8,7 @@ from pathlib import Path
 import subprocess
 import sys
 import time
+import tempfile
 
 from codex_runner import run_codex
 import personal_research
@@ -149,7 +151,8 @@ def stage_instructions(stage):
 
 
 class CodexExecutor:
-    def __init__(self, out, time_budget=TIME_BUDGET, target=''):
+    def __init__(self, out, time_budget=TIME_BUDGET, target='', goal_session=None):
+        self.goal_session = goal_session
         self.target = target
         self.out = out
         self.deadline = time.monotonic() + time_budget
@@ -182,6 +185,7 @@ class CodexExecutor:
         if objective:
             output_path(self.out, 'goal-task.md').write_text(prompt, encoding='utf-8')
         run_codex(prompt, output=result_path, schema=schema_path, cwd=ROOT, native_goal=objective,
+                  goal_session=self.goal_session if objective else None,
                   timeout=min(remaining - reserved, phase_limit),
                   permissions=None if review_only or offline else os.environ['AUTOMATION_PERMISSION_CONFIG'],
                   search='disabled' if offline or (review_only and phase != 'challenge') else 'live',
@@ -489,7 +493,10 @@ def main():
     task_id = os.environ['TASK_ID']
     budget = WRITING_TIME_BUDGET if task_id in WRITING_TASKS else TIME_BUDGET
     target = goals.target(task_id, read_prompt)
-    result = execute(task_id, out, CodexExecutor(out, time_budget=budget, target=target))
+    session = tempfile.TemporaryDirectory(dir=os.getenv('RUNNER_TEMP')) if target else nullcontext()
+    with session as directory:
+        executor = CodexExecutor(out, time_budget=budget, target=target, goal_session=directory)
+        result = execute(task_id, out, executor)
     print(f"任务执行完成：{result['status']}")
 
 

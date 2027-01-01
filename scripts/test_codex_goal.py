@@ -45,7 +45,7 @@ class NativeGoalTests(unittest.TestCase):
         invalid = {**self.submit, 'params': {**self.submit['params'], 'arguments': {}}}
         result = self.drive(self.event('completed'), self.state(4, 'active'), self.event('inProgress'),
                             invalid, self.submit, self.event('completed'), self.state(5, 'complete'))
-        self.assertEqual(json.loads(result), {'value': 'ok'})
+        self.assertEqual(json.loads(result[0]), {'value': 'ok'})
         calls = [json.loads(line) for line in self.sent.getvalue().splitlines()]
         self.assertEqual([c['method'] for c in calls if 'method' in c],
                          ['initialize', 'initialized', 'thread/start', 'thread/goal/set',
@@ -56,6 +56,21 @@ class NativeGoalTests(unittest.TestCase):
         self.assertEqual(self.evidence['turns'], 2)
         self.assertEqual(self.evidence['status'], 'complete')
         self.assertNotIn('核验', json.dumps(self.evidence, ensure_ascii=False))
+
+    def test_correction_resumes_the_bound_thread_and_counts_only_new_usage(self):
+        self.request['resume_id'] = 'thread'
+        prior = {**self.state(3, 'complete')['result']['goal'], 'objective': '上轮调查'}
+        self.opening.insert(2, {'method': 'thread/goal/updated', 'params': {'threadId': 'thread', 'goal': prior}})
+        final = self.state(4, 'complete')
+        final['result']['goal'].update(tokensUsed=100, timeUsedSeconds=20)
+        self.drive(self.submit, self.event('completed'), final)
+        call = json.loads(self.sent.getvalue().splitlines()[2])
+        self.assertEqual(call['method'], 'thread/resume')
+        self.assertEqual(call['params']['threadId'], 'thread')
+        self.assertEqual((self.evidence['tokens'], self.evidence['seconds']), (58, 11))
+        self.request['resume_id'] = 'other'
+        with self.assertRaises(ValueError):
+            self.drive(self.submit, self.event('completed'), final)
 
     def test_finished_turn_or_submitted_candidate_alone_is_insufficient(self):
         for status in ['active', 'paused', 'blocked', 'usageLimited', 'budgetLimited']:
@@ -92,7 +107,7 @@ class NativeGoalTests(unittest.TestCase):
 
     def test_startup_recovery_is_bounded_and_keeps_first_error(self):
         with tempfile.TemporaryDirectory() as folder:
-            request = {**self.request, 'directory': folder}
+            request = {**self.request, 'directory': folder, 'session': folder}
             def fail(*args):
                 args[-1].update(status='blocked', turns=0, error_code='serverOverloaded')
                 raise codex_goal.StartUnavailable()

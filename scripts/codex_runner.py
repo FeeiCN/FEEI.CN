@@ -146,7 +146,7 @@ def run_codex(prompt, *, output, timeout, cwd=ROOT, schema=None, permissions=Non
               profile='automation', sandbox='read-only', effort='high', search=None,
               exclude=(), github_read=False, ignore_user_config=False, model=None,
               binary='codex', stdout_log=None, stderr_log=None, max_bytes=2_000_000,
-              stage='task', attempt=1, allow_shell=True, native_goal=None):
+              stage='task', attempt=1, allow_shell=True, native_goal=None, goal_session=None):
     stage = stage if re.fullmatch(r'[a-z0-9_-]{1,80}', stage) else 'task'
     if os.environ.get('GITHUB_ACTIONS') == 'true' and os.environ.get('WORKFLOW_STATUS_SCRIPT'):
         try:
@@ -244,6 +244,7 @@ def run_codex(prompt, *, output, timeout, cwd=ROOT, schema=None, permissions=Non
             if native_goal is not None:
                 private = Path(stack.enter_context(tempfile.TemporaryDirectory(dir=directory.parent)))
                 payload = json.dumps({'directory': str(private), 'objective': native_goal, 'profile': profile,
+                                      'session': str(goal_session or private), 'resume': stage == 'improve' and attempt > 1,
                                       'schema': json.loads(Path(schema).read_text()), 'model': selected_model,
                                       'max_bytes': max_bytes}, ensure_ascii=False)
             completed = run_process(command, input=payload, stdout=stdout, stderr=stderr,
@@ -289,7 +290,7 @@ def run_codex(prompt, *, output, timeout, cwd=ROOT, schema=None, permissions=Non
         goal = record.get('native_goal')
         if goal:
             print(f"[codex] native_goal={goal['status']}; turns={goal['turns']}; "
-                  f"tokens={goal.get('tokens', 0)}; startup_retry={'startup_retry' in goal}; "
+                  f"tokens={goal.get('tokens', 0)}; resumed={goal.get('resumed', False)}; startup_retry={'startup_retry' in goal}; "
                   f"error={goal.get('error_code', 'none')}; http={goal.get('http_status', '-')}",
                   file=sys.stderr, flush=True)
         summary = os.environ.get('GITHUB_STEP_SUMMARY')

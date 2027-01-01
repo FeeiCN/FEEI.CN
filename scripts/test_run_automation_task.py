@@ -339,7 +339,7 @@ class WritingLoopTests(unittest.TestCase):
             with patch.dict('os.environ', {**env, 'TASK_ID': task}), patch.object(writing.Path, 'cwd', return_value=self.root), patch.object(
                     writing, 'CodexExecutor') as executor, patch.object(writing, 'execute', return_value={'status': 'no_update'}):
                 writing.main()
-                executor.assert_called_once_with(self.out, time_budget=budget, target='')
+                executor.assert_called_once_with(self.out, time_budget=budget, target='', goal_session=None)
         required = (writing.PHASE_TIMEOUTS['draft'] + (writing.MAX_REVISIONS + 1) * writing.PHASE_TIMEOUTS['review']
                     + writing.MAX_REVISIONS * writing.PHASE_TIMEOUTS['revise'])
         self.assertLessEqual(required, writing.WRITING_TIME_BUDGET)

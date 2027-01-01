@@ -44,9 +44,11 @@ import datetime, json, pathlib, time
 
 try:
     probe = json.loads((pathlib.Path.home() / 'Library/Application Support/feei-site-probe/summary.json').read_text())
-    fields = ('status', 'samples', 'failures', 'last_ttfb_ms', 'p75_ttfb_ms', 'alarm')
-    print('public-via-mini', 'age_s', int(time.time() - probe['time']),
-          {k: probe[k] for k in fields if isinstance(probe.get(k), (int, float, bool))})
+    fields = ('status', 'consecutive_failures', 'samples', 'failures', 'last_ttfb_ms', 'p75_ttfb_ms', 'alarm')
+    values = {k: probe[k] for k in fields if isinstance(probe.get(k), (int, float, bool))}
+    if isinstance(probe.get('measurement_time'), (int, float)):
+        values['measurement_age_s'] = int(time.time() - probe['measurement_time'])
+    print('public-via-mini', 'age_s', int(time.time() - probe['time']), values)
 except (OSError, ValueError, KeyError, TypeError, AttributeError):
     print('public-via-mini unavailable')
 

@@ -9,7 +9,7 @@
 
 ## 状态与负载
 
-登录后，用户级 LaunchAgent `cn.feei.site-probe` 每 15 分钟用 HTTPS 访问主站首页。`macmini-status.sh` 从 `~/Library/Application Support/feei-site-probe/summary.json` 读取近 7 天的成功请求 TTFB 第 75 百分位和失败数。机器休眠或用户没有登录时可能缺测。与[公网服务器的采样](feei.md#系统与日常检查)对照时先看样本数和距最后采样的秒数。
+登录后，用户级 LaunchAgent `cn.feei.site-probe` 每分钟检查一次主站 HTTPS，每 15 分钟用完整请求采样性能。`macmini-status.sh` 从 `~/Library/Application Support/feei-site-probe/summary.json` 读取最近连通性和近 7 天的性能摘要。机器休眠或用户没有登录时可能缺测。与[公网服务器的采样](feei.md#系统与日常检查)对照时先看样本数和距最后采样的秒数。
 
 [只读巡检脚本](../scripts/macmini-status.sh)检查唤醒时间、负载、CPU 空闲率、交换空间、磁盘余量、桌面和后台进程启动时间，并在远端访问 Netdata。检查时保留休眠、FileVault 和服务配置。
 

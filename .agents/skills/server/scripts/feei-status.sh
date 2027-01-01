@@ -48,6 +48,8 @@ def summary(label, path, keys):
         data = json.loads(Path(path).read_text())
         age = int(time.time() - data['time'])
         values = {k: data.get(k) for k in keys if isinstance(data.get(k), (int, float, bool))}
+        if label == 'public-via-server' and isinstance(data.get('measurement_time'), (int, float)):
+            values['measurement_age_s'] = int(time.time() - data['measurement_time'])
         if label == 'health':
             values['alert_count'] = len(data.get('alerts', []))
             for name, days in data.get('cert_days', {}).items():
@@ -59,7 +61,7 @@ def summary(label, path, keys):
 
 summary('health', '/run/feei-health/state.json', ['cpu_pct', 'available_mib', 'manual_renewal_stage'])
 summary('public-via-server', '/var/lib/feei-site-probe/summary.json',
-        ['status', 'samples', 'failures', 'last_ttfb_ms', 'p75_ttfb_ms', 'alarm'])
+        ['status', 'consecutive_failures', 'samples', 'failures', 'last_ttfb_ms', 'p75_ttfb_ms', 'alarm'])
 summary('security', '/var/lib/feei-security/status.json',
         ['packages', 'advisories', 'important', 'overdue', 'kernel_pending', 'managed_heic', 'unmanaged_media_tools'])
 summary('intake', '/data/feei-media/control/status.json', ['pending', 'oldest', 'errors', 'moved'])

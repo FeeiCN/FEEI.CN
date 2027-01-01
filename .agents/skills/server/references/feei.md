@@ -54,7 +54,8 @@
 
 - 核对时为 CentOS Stream 9，Asia/Shanghai，8 vCPU，约 7.5 GiB 内存、4 GiB 交换空间，根分区 55 GiB，独立 `/data` 分区 98 GiB。Nginx 使用 AppStream 1.26。用 `systemctl show nginx -p ProtectSystem -p ProtectHome -p NoNewPrivileges` 核对隔离，改动后验证重载、日志和证书读取。
 - `feei-security-check.timer` 每日刷新软件源，检查安全公告、内核待激活状态和媒体工具。巡检输出的 `important` 合并重要和严重公告，`overdue` 表示首次发现超过 72 小时。报告超过 36 小时未刷新会告警。安全公告为零时仍需单查系统基础包可用版本。
-- `feei-site-probe.timer` 和 [Mac mini](macmini.md#状态与负载)各自每 15 分钟访问公网首页，保留近 7 天的状态和分段耗时，连续三次失败记录告警。对照两端的 `samples`、`failures`、`p75_ttfb_ms` 和采样时间。这两个探测点不能代表不同省份和运营商的用户体验。
+- `feei-site-probe.timer` 和 [Mac mini](macmini.md#状态与负载)每分钟检查公网首页，连续三次失败记录告警。每 15 分钟收一次完整响应，其余时间只查响应头。对照两端的 `status` 和 `consecutive_failures` 判断连通性。`samples`、`failures`、`p75_ttfb_ms` 只统计近 7 天的完整请求，区分最近检查与最近性能采样的时间。这两个探测点不能代表不同省份和运营商的用户体验。
+- 公网和 SSH 同时超时时，对齐源站回环探测、外部请求记录、服务启动时间和异地巡检。连续两次性能采样成功也可能漏掉中间几分钟的中断。外部访问日志的空档只能作为线索，不能单凭它判定中断时长或原因。首字节耗时突然变长时，先拆分 DNS、TCP、TLS 和首字节各阶段，再判断是否要调整源站。
 - `feei-health.timer` 每 30 秒触发 `/usr/local/sbin/feei-health`，摘要在 `/run/feei-health/state.json`，历史告警用 `journalctl -t feei-health`。看时间戳确认状态新鲜。静态文件缓存由 `feei-cache-assets.path` 和 `feei-cache-assets.timer` 触发 `/usr/local/sbin/feei-cache-assets`。
 - SSH、Nginx 和 crond 均已启用。`feei-firewall.service` 加载 `/etc/nftables/feei-input.nft`。改动管理通道前区分公网端口和主机监听端口。
 - 当时已停用 `open-webui`、`agent-canvas`、`cptr`、`php-fpm`、`mariadb`、`redis`、`zerotier-one`，ZeroTier 配置保留。整机重启和系统补丁按当前任务授权执行。

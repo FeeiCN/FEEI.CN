@@ -365,17 +365,44 @@ class SleepScoreImportTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 submission(issue(body=text.replace('83', '84')))
 
-    def test_missing_data_skipped_until_explicit_edit(self):
+    def test_missing_data_closes_without_storage_and_can_be_corrected(self):
         current, comments, calls, api = self.api_fixture(issue(body='睡眠评分\n无数据\n睡眠\n今天无数据\n提要\n7小时'))
         with patch.object(importer, 'gh_api', side_effect=api):
             result = importer.process_issue(REPO, 12, 'run1', self.root)
             self.assertEqual(result['status'], 'no_data')
+            self.assertEqual(current['state'], 'closed')
+            self.assertEqual(current['state_reason'], 'not_planned')
+            self.assertIn('睡眠:无数据', [label['name'] for label in current['labels']])
+            self.assertTrue(importer.needs_import(dict(current, state='open'), REPO))
             self.assertFalse(importer.needs_import(current, REPO))
             self.assertFalse(self.root.exists())
             current['body'] = BODY
             importer.process_issue(REPO, 12, 'run2', self.root, lambda _: 'verified')
             self.assertEqual(current['state'], 'closed')
             self.assertEqual(len(comments), 1)
+
+    def test_no_data_requires_unambiguous_score_panel(self):
+        self.assertTrue(importer.no_data('睡眠评分\r\n无数据\r\n睡眠\r\n生命体征\r\n今天无数据\r\n提要\r\n7小时'))
+        for text in ['睡眠评分\n提要\n无数据', '睡眠评分\n睡眠\n生命体征\n无数据',
+                     '无数据\n时长：39/50', '无数据\n睡眠评分：８９', '无数据\n弹窗遮挡',
+                     '无数据\n睡眠\n生命体征\n89', '无数据\n昨晚你获得了99分！']:
+            with self.subTest(text=text):
+                self.assertFalse(importer.no_data(text))
+
+    def test_no_data_edit_before_close_keeps_issue_open(self):
+        current, _, _, api = self.api_fixture(issue(body='睡眠评分\n无数据'))
+
+        def edit_after_label(repo, endpoint, method='GET', payload=None):
+            response = api(repo, endpoint, method, payload)
+            if method == 'PUT':
+                current['body'] = BODY
+            return response
+
+        with patch.object(importer, 'gh_api', side_effect=edit_after_label):
+            result = importer.process_issue(REPO, 12, 'run1', self.root)
+        self.assertEqual(result['status'], 'superseded')
+        self.assertEqual(current['state'], 'open')
+        self.assertTrue(importer.needs_import(current, REPO))
 
     def test_overlay_never_reaches_storage_or_receipt(self):
         for overlay in ('Apple 账户登录请求', 'test@example.org', '13800000000', '噪声通知'):

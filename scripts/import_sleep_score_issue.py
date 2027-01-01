@@ -69,13 +69,16 @@ def clock_after(text, label):
 
 
 def needs_import(issue, repo):
-    return is_sleep_issue(issue, repo) and not any(
-        label['name'] in ('睡眠:无数据', '睡眠:需人工核对') for label in issue.get('labels', []))
+    return issue.get('state') == 'open' and is_sleep_issue(issue, repo) and not any(
+        label['name'] == '睡眠:需人工核对' for label in issue.get('labels', []))
 
 
 def no_data(text):
-    return bool(re.search(r'(?m)^[ \t]*(?:今天)?无数据[ \t]*$', text)
-                and not re.search(r'时长|就寝|中断|得分|获得了|(?m:^\s*\d{1,3}\s*$)', text.split('提要', 1)[0]))
+    summary = unicodedata.normalize('NFKC', text).replace('\r\n', '\n').split('提要', 1)[0]
+    panel = re.split(r'^[ \t]*(?:睡眠|生命体征)[ \t]*$', summary, maxsplit=1, flags=re.M)[0]
+    return bool(re.search(r'^[ \t]*(?:今天)?无数据[ \t]*$', panel, re.M)
+                and not re.search(r'时长|就寝|中断|得分|获得了|弹窗遮挡|登录请求|睡眠评分\s*:?\s*\d|'
+                                  r'^\s*\d{1,3}\s*分?\s*$|\d+\s*/\s*\d+', summary, re.M))
 
 
 def parse_issue(issue, repo):
@@ -256,11 +259,17 @@ def process_issue(repo, number, run_url, local_root=None, verifier=verify_online
         fresh = gh_api(repo, f'issues/{number}')
         if source_snapshot(fresh) != initial:
             return {'number': number, 'status': 'superseded'}
-        missing = no_data((issue.get('body') or '').replace('\r\n', '\n'))
+        missing = no_data(issue.get('body') or '')
         reason = '当天无睡眠评分，未写入数据' if missing else str(error)
         message = marker + '\n' + reason + '。如有完整评分，请编辑正文后重新归档。' + f'\n\n[查看运行]({run_url})'
         upsert_comment(repo, number, message, marker)
         set_state(repo, issue, '睡眠:无数据' if missing else '睡眠:需人工核对')
+        if missing:
+            fresh = gh_api(repo, f'issues/{number}')
+            if source_snapshot(fresh) != initial:
+                return {'number': number, 'status': 'superseded'}
+            if fresh['state'] == 'open':
+                gh_api(repo, f'issues/{number}', 'PATCH', {'state': 'closed', 'state_reason': 'not_planned'})
         result = {'number': number, 'status': 'no_data' if missing else 'needs_review', 'reason': reason}
         if isinstance(error, ScoreParseError):
             result['diagnostic'] = {**error.diagnostic, 'version': 1, 'issue_number': number,

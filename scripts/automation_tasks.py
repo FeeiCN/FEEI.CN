@@ -83,7 +83,7 @@ def tasks():
     return entries
 
 
-def prompt(path):
+def prompt(path, *, section=None):
     path = Path(path)
     if path.is_absolute() or '..' in path.parts or not path.is_relative_to(BACKSTAGE):
         raise ValueError('提示词必须位于网站幕后目录')
@@ -96,19 +96,38 @@ def prompt(path):
             content = content[front_matter.end():]
         body = content.strip()
     else:
-        if content.count(START) != 1 or content.count(END) != 1:
-            raise ValueError(f'{path}: 必须有且仅有一对提示词标记')
-        body = content.split(START)[1].split(END)[0].strip()
+        start, end = START, END
+        if section:
+            start, end = f'<!-- task-prompt:{section}:start -->', f'<!-- task-prompt:{section}:end -->'
+        if content.count(start) != 1 or content.count(end) != 1 or content.index(start) >= content.index(end):
+            raise ValueError(f'{path}: 必须有且仅有一对提示词标记 {start}')
+        body = content.split(start)[1].split(end)[0].strip()
     if not body:
         raise ValueError(f'{path}: 提示词为空')
     return body
+
+
+def task_prompt(t):
+    task, delivery = t['id'], t['delivery']
+    sections = [delivery, 'personal-research' if task == personal_research.TASK else 'result']
+    if task in READING:
+        sections.append('reading')
+    if task == 'update-weight-wallpaper':
+        sections.append('wallpaper')
+    if task in WRITING_TASKS:
+        sections.append('writing')
+        if delivery == 'issue':
+            sections.append('issue-writing')
+    parts = [prompt(COMMON)]
+    parts.extend(prompt(COMMON, section=name) for name in sections)
+    parts.append(prompt(t['prompt_source']))
+    return '\n\n'.join(parts)
 
 
 def check():
     entries = tasks()
     if not entries or len({t['id'] for t in entries}) != len(entries):
         raise ValueError('任务 ID 为空或重复')
-    prompt(COMMON)
     if any(t['id'] in goals.GOALS for t in entries):
         if not goals.GOALS.issubset(t['id'] for t in entries):
             raise ValueError('长期目标缺少对应任务')
@@ -118,8 +137,10 @@ def check():
             raise ValueError('任务 ID 格式无效')
         if not isinstance(t['prompt_source'], str) or not t['prompt_source']:
             raise ValueError(f"{t['id']}: 缺少提示词路径")
+        if t['delivery'] != (defense.DELIVERY if t['id'] == defense.TASK else 'issue'):
+            raise ValueError(f"{t['id']}: 无效的交付类型")
         try:
-            prompt(t['prompt_source'])
+            task_prompt(t)
         except (ValueError, OSError) as error:
             raise ValueError(f"{t['workflow']}: {t['prompt_source']}: {error}") from error
         variable = 'AUTOMATION_' + t['id'].upper().replace('-', '_')
@@ -141,8 +162,6 @@ def check():
             raise ValueError(f"{t['id']}: 缺少对应的启用开关")
         if not t['schedule'] or not t['manual']:
             raise ValueError(f"{t['id']}: 缺少定时或手动触发入口")
-        if t['delivery'] != (defense.DELIVERY if t['id'] == defense.TASK else 'issue'):
-            raise ValueError(f"{t['id']}: 无效的交付类型")
     print(f'通过：{len(entries)} 项任务的配置、文档提示词与启用开关有效')
 
 
@@ -325,7 +344,7 @@ def prepare(t, out):
         (out / 'related-history.json').write_text(json.dumps(related, ensure_ascii=False, indent=2))
     (out / 'context.md').write_text(json.dumps(context, ensure_ascii=False, indent=2))
     (out / 'history.json').write_text(json.dumps(previous, ensure_ascii=False))
-    text = prompt(COMMON) + '\n\n' + prompt(t['prompt_source'])
+    text = task_prompt(t)
     text += goals.instructions(t['id'], prompt)
     if t['id'] == defense.TASK:
         text += '\n本轮唯一研究方向为' + knowledge.LANES[source] + '。按安全架构与防御研究中的分工执行。'
@@ -549,7 +568,7 @@ def deliver(t, out):
         agenda = personal_research.plan(meta['prepared_at'], json.loads((out / 'history.json').read_text()))
         result = personal_research.public_result(result, meta['prepared_at'], agenda)
         meta['run_url'] = f"https://github.com/{destination(t)}/actions/runs/{os.environ['GITHUB_RUN_ID']}"
-        meta['prompt_sha256'] = hashlib.sha256((prompt(COMMON) + '\n\n' + prompt(t['prompt_source'])).encode()).hexdigest()
+        meta['prompt_sha256'] = hashlib.sha256(task_prompt(t).encode()).hexdigest()
         meta['commit'] = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip()
     status, report = validate_result(t, result, out)
     # Verify destination again immediately before publishing.

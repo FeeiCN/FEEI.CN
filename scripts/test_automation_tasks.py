@@ -19,6 +19,24 @@ automation = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(automation)
 
 
+class TaskPromptTests(unittest.TestCase):
+    def test_registered_tasks_receive_only_applicable_instructions(self):
+        for task in automation.tasks():
+            with self.subTest(task=task['id']):
+                text = automation.task_prompt(task)
+                self.assertIn('仓库只读', text)
+                self.assertIn('不自行调用 GitHub 写入接口', text)
+                self.assertNotIn('phase_runs', text)
+                self.assertNotIn('批准必须逐字引用', text)
+                self.assertEqual('本轮交付方式为公开 Issue' in text, task['delivery'] == 'issue')
+                self.assertEqual('初稿摘要注明尚待独立验证' in text, task['delivery'] == 'security-docs')
+                self.assertEqual('通过 Issue 交付时，初稿摘要' in text, task['id'] == 'ai-coding-rd-efficiency')
+                self.assertEqual('每日阅读精选与每周阅读回访还须' in text, task['id'] in automation.READING)
+                self.assertEqual('壁纸任务先生成' in text, task['id'] == 'update-weight-wallpaper')
+                self.assertEqual('任务结果使用 output/schema.json' in text, task['id'] != 'personal-research')
+                self.assertEqual('研究文章每次只讲透' in text, task['id'] in automation.WRITING_TASKS)
+
+
 class AutomationWorkflowTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
@@ -34,6 +52,9 @@ class AutomationWorkflowTests(unittest.TestCase):
             path = self.root / source
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(automation.START + '\ninstructions\n' + automation.END)
+        with (self.root / automation.COMMON).open('a') as shared:
+            for name in ('issue', 'result'):
+                shared.write(f'<!-- task-prompt:{name}:start -->{name}<!-- task-prompt:{name}:end -->')
 
     def workflow(self, task_id='example', delivery='issue', filename='example.yml'):
         content = {
@@ -73,6 +94,16 @@ class AutomationWorkflowTests(unittest.TestCase):
         task = automation.tasks()[0]
         self.assertEqual(task['prompt_source'], str(source))
         self.assertEqual(automation.prompt(task['prompt_source']), '## 分析方法\n核对证据。')
+
+    def test_required_prompt_section_must_be_unique_and_complete(self):
+        self.workflow()
+        path = self.root / automation.COMMON
+        original = path.read_text()
+        start, end = '<!-- task-prompt:issue:start -->', '<!-- task-prompt:issue:end -->'
+        for fragment in ('', start + end, end + start, start + 'a' + start + end):
+            with self.subTest(fragment=fragment), self.assertRaises(ValueError):
+                path.write_text(original.replace(start + 'issue' + end, fragment))
+                automation.check()
 
     def test_skill_without_front_matter_keeps_entire_body(self):
         body = '# 分析方法\n\n先读材料。\n\n## 成稿\n写清因果。'

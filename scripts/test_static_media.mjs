@@ -5,7 +5,7 @@ import createJiti from 'jiti';
 
 const siteDir = path.resolve(import.meta.dirname, '..');
 const jiti = createJiti(import.meta.url);
-const {staticAssetUrl, staticAssetSrcSet} = jiti(path.join(siteDir, 'src/utils/staticAssets.ts'));
+const {staticAssetUrl, staticAssetSrcSet, dailyPhotoSrcSet} = jiti(path.join(siteDir, 'src/utils/staticAssets.ts'));
 const remarkStaticMedia = jiti(path.join(siteDir, 'plugins/remarkStaticMedia.ts')).default;
 const {siteMusicGroups, playlistGroupFromManifest, babyMusicManifestUrl} = jiti(path.join(siteDir, 'src/components/GlobalMusicPlayer/playlist.ts'));
 
@@ -27,6 +27,17 @@ test('external URLs, browser media, bundled assets and document routes stay inta
 test('responsive images retain descriptors and embedded data', () => {
   assert.equal(staticAssetSrcSet(' /media/a.webp 1x, /media/b.webp 2x'), ' https://feei.cn/media/a.webp 1x, https://feei.cn/media/b.webp 2x');
   assert.equal(staticAssetSrcSet('data:image/png;base64,AAAA 1x, /media/b.webp 2x'), 'data:image/png;base64,AAAA 1x, https://feei.cn/media/b.webp 2x');
+});
+
+test('monthly photo candidates keep originals for zoom and never upscale small files', () => {
+  const stem = 'https://feei.cn/media/2027/01/202701010001-2';
+  assert.equal(dailyPhotoSrcSet(stem + '.webp', 2048),
+    [360, 720, 1440].map(w => stem + '-w' + w + '.webp ' + w + 'w').join(', '));
+  assert.equal(dailyPhotoSrcSet(stem + '.webp', 720), stem + '-w360.webp 360w, ' + stem + '.webp 720w');
+  assert.equal(dailyPhotoSrcSet(stem + '.webp', 360), undefined);
+  for (const src of [stem + '-poster.webp', stem + '.mp4', stem + '.webp?x', stem.replace('feei.cn', 'example.com') + '.webp']) {
+    assert.equal(dailyPhotoSrcSet(src, 1920), undefined);
+  }
 });
 
 test('Markdown media is rewritten before Docusaurus imports local static files', () => {

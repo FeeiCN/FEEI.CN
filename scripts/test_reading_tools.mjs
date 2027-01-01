@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {execFileSync} from 'node:child_process';
-import {mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
+import {mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
+import {brotliDecompressSync} from 'node:zlib';
 import {runInNewContext} from 'node:vm';
 import lazyRoutes from './lazy_routes_loader.cjs';
 import readingVersion from './reading_version_loader.cjs';
-import {compileStyles, inlineStyles, originalHtml} from './reading_styles.cjs';
+import {compileStyles, inlineStyles, optimizeStyles, originalHtml} from './reading_styles.cjs';
 import {summarize} from './reading_metrics.mjs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
@@ -212,6 +213,25 @@ test('手机主菜单只保留首层条目，进入具体栏目后能还原原�
   assert.equal(buildSection(full, health.deferred.entry).children[1].label, '运动');
   const path = menu(full, entries, '/detail', navigation);
   assert.equal(path.at(-1).label, '专题');
+});
+
+test('Brotli 页面解压后与首页、文章和普通路由的最终 HTML 一致', async t => {
+  const dir = mkdtempSync(join(tmpdir(), 'feei-br-'));
+  t.after(() => rmSync(dir, {recursive: true, force: true}));
+  mkdirSync(join(dir, 'assets/css'), {recursive: true});
+  writeFileSync(join(dir, 'assets/css/styles.1234abcd.css'), 'body{color:black}');
+  const routes = ['/', '/article/', '/other/'];
+  for (const route of routes) {
+    mkdirSync(join(dir, route), {recursive: true});
+    writeFileSync(join(dir, route, 'index.html'), '<head><link rel=stylesheet href=/assets/css/styles.1234abcd.css /></head>' +
+      (route === '/article/' ? '<article class=theme-doc-markdown>测试</article>' : route));
+  }
+  await optimizeStyles(dir, routes);
+  for (const route of routes) {
+    const file = join(dir, route, 'index.html');
+    assert.deepEqual(brotliDecompressSync(readFileSync(file + '.br')), readFileSync(file));
+    assert.equal(readFileSync(file, 'utf8').includes('data-feei-critical'), route !== '/other/');
+  }
 });
 
 test('内联样式保留明暗主题和媒体规则，增量构建能还原原始入口', () => {

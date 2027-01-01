@@ -1,5 +1,15 @@
 const {readFile, readdir, writeFile} = require('node:fs/promises');
 const path = require('node:path');
+const {brotliCompress, constants} = require('node:zlib');
+const compress = require('node:util').promisify(brotliCompress);
+
+async function writeCompressedPage(file, html) {
+  const params = {
+    [constants.BROTLI_PARAM_MODE]: constants.BROTLI_MODE_TEXT,
+    [constants.BROTLI_PARAM_QUALITY]: 6,
+  };
+  await writeFile(file + '.br', await compress(html, {params}));
+}
 
 const mainSheet = /<link rel=stylesheet href=\/(assets\/css\/styles\.[a-f0-9]{8}\.css) \/>/;
 const embedded = /<style data-feei-critical>[^]*?<\/style><link [^>]+><noscript>(<link rel=stylesheet href=\/assets\/css\/styles\.[a-f0-9]{8}\.css \/>)<\/noscript>/;
@@ -63,13 +73,17 @@ async function optimizeStyles(outDir, routes) {
       const route = queue.pop();
       const file = path.join(outDir, route, 'index.html');
       const html = route === '/' ? home : await readFile(file, 'utf8');
-      if (route !== '/' && !html.includes('theme-doc-markdown')) continue;
+      if (route !== '/' && !html.includes('theme-doc-markdown')) {
+        await writeCompressedPage(file, html);
+        continue;
+      }
       let result = inlineStyles(html, render);
       if (/class=["']?katex\b/.test(html) && !html.includes('/assets/css/formulas.')) {
         if (!formulaSheet) throw new Error('公式页面缺少 KaTeX 样式');
         result = result.replace('</head>', '<link data-feei-formulas rel=stylesheet href=/assets/css/' + formulaSheet + '></head>');
       }
       if (result !== html) await writeFile(file, result);
+      await writeCompressedPage(file, result);
     }
   }
   await Promise.all(Array.from({length: 6}, worker));

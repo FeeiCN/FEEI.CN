@@ -17,7 +17,7 @@ import {renderCard} from './render_article_cards.mjs';
 const load = createJiti(import.meta.url);
 const {titleSuggestions} = load('../src/utils/suggestTitles.ts');
 const {articleTools} = load('../src/utils/articleTools.ts');
-const {articleHistory} = load('../plugins/articleHistory.ts');
+const {articleHistory, articleHistories} = load('../plugins/articleHistory.ts');
 const {responsiveImage} = load('../plugins/responsiveImages.ts');
 
 test('拼音、首字母和错字只提供有限的标题候选', () => {
@@ -254,4 +254,41 @@ test('匿名指标按页面和设备分别计算第 75 百分位，忽略额外�
   assert.equal(rows[0].samples, 4);
   assert.equal(rows[0].p75, 100);
   assert.equal(rows[1].p75, 0.052);
+});
+
+test('历史缓存只复用未变文章，覆盖新提交、回退、未提交内容和损坏缓存', t => {
+  const dir = mkdtempSync(join(tmpdir(), 'history-cache-'));
+  t.after(() => rmSync(dir, {recursive: true, force: true}));
+  mkdirSync(join(dir, 'docs'));
+  const git = (...args) => execFileSync('git', ['-c', 'user.name=Fixture', '-c', 'user.email=test@example.invalid',
+    '-c', 'commit.gpgsign=false', ...args], {cwd: dir, stdio: 'ignore'});
+  git('init', '-q');
+  const a = '@site/docs/中文 文章.md';
+  const b = '@site/docs/b.md';
+  const file = join(dir, 'docs/中文 文章.md');
+  const state = join(dir, 'state');
+  const loadHistory = () => articleHistories(dir, [a, b], state);
+  const commit = text => {
+    writeFileSync(file, '---\nslug: /a\n---\n' + text);
+    git('add', 'docs');
+    git('commit', '-qm', 'fixture');
+  };
+  writeFileSync(join(dir, 'docs/b.md'), 'B');
+  commit('A');
+  const first = loadHistory();
+  assert.equal(first[a].data, null);
+  assert.deepEqual(loadHistory(), first);
+  commit('A\n第二段');
+  commit('A');
+  const updated = loadHistory();
+  assert.ok(updated[a].data);
+  assert.equal(updated[a].data, JSON.stringify(articleHistory(dir, a)));
+  assert.deepEqual(updated[b], first[b]);
+  writeFileSync(file, '本地改动');
+  assert.equal(loadHistory()[a].data, JSON.stringify(articleHistory(dir, a)));
+  git('restore', 'docs');
+  writeFileSync(state + '.article-history-v1', '{');
+  assert.deepEqual(loadHistory(), updated);
+  git('checkout', '-q', 'HEAD~2');
+  assert.deepEqual(loadHistory(), first);
 });

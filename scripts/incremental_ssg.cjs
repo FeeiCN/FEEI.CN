@@ -57,8 +57,9 @@ function previousState(file, previous, shared) {
   const state = read(file);
   if (state.version !== 1 || state.shared !== shared || state.head !== path.basename(previous) ||
       !/^[a-f0-9]{40}$/.test(state.head)) return null;
-  const changes = git('diff', '--name-only', '-z', state.head, 'HEAD', '--').split('\0').filter(Boolean);
-  if (changes.some(name => !/^docs\/.+\.md$/.test(name) && !name.startsWith('static/data/'))) return null;
+  // MDX routes always render. Unchanged Markdown pages still require matching dependencies.
+  const changes = git('diff', '--no-renames', '--name-only', '-z', state.head, 'HEAD', '--').split('\0').filter(Boolean);
+  if (changes.some(name => !/^docs\/.+\.mdx?$/.test(name) && !name.startsWith('static/data/'))) return null;
   return state;
 }
 

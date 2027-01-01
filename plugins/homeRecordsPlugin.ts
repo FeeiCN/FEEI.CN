@@ -1,4 +1,4 @@
-import {articleHistory} from './articleHistory';
+import {articleHistories} from './articleHistory';
 import {articleTools} from '../src/utils/articleTools';
 import {pinyin} from 'pinyin-pro';
 import {addTrailingSlash} from '@docusaurus/utils-common';
@@ -46,15 +46,14 @@ export default function homeRecordsPlugin(context: LoadContext): Plugin {
       const docs = (content?.loadedVersions.find((version) => version.isLast)?.docs ?? [])
         .filter((doc) => !doc.unlisted && !doc.draft);
       histories.clear();
-      for (const doc of docs) {
+      const articles = docs.flatMap(doc => {
         const {history, slug} = articleTools(doc, doc.frontMatter);
-        if (!history) continue;
-        try {
-          const result = articleHistory(context.siteDir, doc.source);
-          if (result) histories.set(slug, JSON.stringify(result));
-        } catch {
-          // Source archives and shallow checkouts can lack Git history.
-        }
+        return history ? [{source: doc.source, slug}] : [];
+      });
+      const records = articleHistories(context.siteDir, articles.map(doc => doc.source), process.env.FEEI_SSG_STATE);
+      for (const {source, slug} of articles) {
+        const data = records[source]?.data;
+        if (data) histories.set(slug, data);
       }
       await actions.createData('historyPaths.json', [...histories.keys()]);
       const dailyRecords: HomeRecord[] = docs

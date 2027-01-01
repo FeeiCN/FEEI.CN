@@ -1,3 +1,4 @@
+import {execFileSync} from 'node:child_process';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -67,6 +68,9 @@ test('page fingerprints include expanded sources, pagination, and sidebar depend
   })['/a'];
   const first = id();
   assert.ok(first);
+  doc.source = '@site/a.mdx';
+  assert.equal(id(), undefined);
+  doc.source = '@site/a.md';
   fs.writeFileSync(path.join(daily, 'revisions.json'), '{"/a":123}');
   assert.notEqual(id(), first);
   fs.writeFileSync(path.join(daily, 'revisions.json'), '{}');
@@ -88,4 +92,33 @@ test('the bundler tracks original Markdown even when only the included file chan
   const source = '<!-- @include "./原文/_标准.md" -->\n<!-- @include ../_法规.md -->';
   assert.equal(loader.call({resourcePath: '/docs/a/b.md', addDependency: file => files.push(file)}, source), source);
   assert.deepEqual(files, ['/docs/a/原文/_标准.md', '/docs/_法规.md']);
+});
+
+test('MDX edits permit Markdown reuse but never cache dynamic pages or bypass shared dependencies', t => {
+  const root = temp(t);
+  const stateFile = path.join(root, 'state.json');
+  const git = (...args) => execFileSync('git', ['-c', 'user.name=Fixture', '-c', 'user.email=test@example.invalid',
+    '-c', 'commit.gpgsign=false', ...args], {cwd: root, encoding: 'utf8'}).trim();
+  git('init', '-q');
+  fs.mkdirSync(path.join(root, 'docs'));
+  const commit = name => {
+    fs.writeFileSync(path.join(root, name), 'content');
+    git('add', name);
+    git('commit', '-qm', 'fixture');
+  };
+  commit('docs/a.md');
+  const head = git('rev-parse', 'HEAD');
+  const state = {head, version: 1, shared: 'same'};
+  fs.writeFileSync(stateFile, JSON.stringify(state));
+  const cwd = process.cwd();
+  try {
+    process.chdir(root);
+    commit('docs/page.mdx');
+    assert.deepEqual(adapter.previousState(stateFile, head, 'same'), state);
+    assert.equal(adapter.previousState(stateFile, head, 'changed'), null);
+    commit('theme.ts');
+    assert.equal(adapter.previousState(stateFile, head, 'same'), null);
+  } finally {
+    process.chdir(cwd);
+  }
 });

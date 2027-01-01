@@ -61,13 +61,24 @@ jobs:
       REVIEW_COMMENT: ${{ inputs.review_comment }}
       REVIEW_REQUEST_DIGEST: ${{ inputs.review_request_digest }}
       AUTOMATION_PERMISSION_CONFIG: '{extends=":read-only", filesystem={":workspace_roots"={output="write"}}, network={enabled=true}}'
+      RESEARCH_PATHS: |
+        /.gitignore
+        /AGENTS.md
+        /package.json
+        /.github/actions/workflow-status/
+        /.github/workflows/
+        /scripts/*.py
+        /scripts/research/
+        /docs/05-吴飞飞/01-关于/关于FEEI.CN/SKILL/
     steps:
       - uses: actions/checkout@v4
         with:
           path: feei.cn
           ref: main
           persist-credentials: false
-          fetch-depth: 100
+          fetch-depth: ${{ inputs.task_id == 'personal-research' && 1 || 100 }}
+          sparse-checkout: ${{ inputs.task_id == 'personal-research' && env.RESEARCH_PATHS || '' }}
+          sparse-checkout-cone-mode: false
       - name: 开始任务状态
         uses: ./feei.cn/.github/actions/workflow-status
         continue-on-error: true
@@ -115,6 +126,9 @@ jobs:
         run: |
           python3 scripts/automation_tasks.py check
           python3 -m unittest discover -s scripts -p test_run_automation_task.py
+          if [ "$TASK_ID" = personal-research ]; then
+            python3 -m unittest discover -s scripts -p test_personal_research.py
+          fi
       - name: Verify research network and repository protection
         if: ${{ steps.freshness.outputs.expired != 'true' }}
         run: python3 scripts/check_automation_permissions.py
@@ -173,7 +187,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: python3 scripts/automation_tasks.py deliver --task "$TASK_ID"
       - name: Save public research result
-        if: ${{ always() && inputs.task_id != 'update-weight-wallpaper' }}
+        if: ${{ always() && inputs.task_id != 'update-weight-wallpaper' && inputs.task_id != 'personal-research' }}
         uses: actions/upload-artifact@v4
         with:
           name: ${{ inputs.task_id }}-${{ github.run_id }}

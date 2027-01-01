@@ -10,6 +10,7 @@ import time
 from copy import deepcopy
 
 from codex_runner import run_codex
+import personal_research
 from automation_tasks import COMMON, ROOT, SCHEMA, WRITING_TASKS, reading_review_preflight, validate_result
 from conversation import FILE_SCHEMA, source_preview
 
@@ -146,6 +147,8 @@ class CodexExecutor:
     def __call__(self, phase, prompt, schema):
         remaining = int(self.deadline - time.monotonic())
         reserved = PHASE_TIMEOUTS['review'] if phase.startswith('revise-') else 0
+        if phase == 'research':
+            reserved = 300
         if remaining <= 0:
             raise WritingBudgetError(phase, remaining, reserved)
         if remaining <= reserved:
@@ -157,9 +160,11 @@ class CodexExecutor:
         log_dir = Path(os.environ.get('RUNNER_TEMP', '/tmp'))
         self.attempts[phase] = self.attempts.get(phase, 0) + 1
         attempt = self.attempts[phase]
+        review_only = phase == 'review-public'
         run_codex(prompt, output=result_path, schema=schema_path, cwd=ROOT,
                   timeout=min(remaining - reserved, phase_limit),
-                  permissions=os.environ['AUTOMATION_PERMISSION_CONFIG'], search='live',
+                  permissions=None if review_only else os.environ['AUTOMATION_PERMISSION_CONFIG'],
+                  search='disabled' if review_only else 'live', allow_shell=not review_only,
                   exclude=['AUTOMATION_*'], stage=phase, attempt=attempt,
                   stdout_log=log_dir / f'automation-{phase}-{attempt}.log',
                   stderr_log=log_dir / f'automation-{phase}-{attempt}.err')
@@ -189,6 +194,12 @@ def review_ready(review, candidate):
 
 def execute(task_id, out, executor):
     base = output_path(out, 'prompt.md').read_text(encoding='utf-8')
+    if task_id == personal_research.TASK:
+        context = json.loads(output_path(out, 'context.md').read_text(encoding='utf-8'))
+        envelope = personal_research.execute(base, context, executor)
+        result = personal_research.public_result(envelope, context['time_utc'])
+        save(out, 'result.json', envelope)
+        return result
     if task_id == 'weekly-reading-review':
         result = reading_review_preflight(out)
         if result is not None:

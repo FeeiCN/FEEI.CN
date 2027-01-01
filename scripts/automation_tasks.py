@@ -17,6 +17,7 @@ from urllib.request import Request, urlopen
 from zoneinfo import ZoneInfo
 
 import yaml
+import personal_research
 
 ROOT = Path(__file__).resolve().parents[1]
 BACKSTAGE = Path('docs/05-吴飞飞/01-关于/关于FEEI.CN')
@@ -254,8 +255,11 @@ def prepare(t, out):
     if t['id'] == 'daily-personal-record':
         context['target_date'] = os.environ.get('PERSONAL_DATE') or datetime.now(ZoneInfo('Asia/Shanghai')).date().isoformat()
         context['daily_issue'] = os.environ.get('PERSONAL_ISSUE') or None
-    context['repository_activity'] = subprocess.check_output(
-        ['git', 'log', '-25', '--format=%h %aI %s'], cwd=ROOT, text=True)
+    if t['id'] == personal_research.TASK:
+        context['research'] = personal_research.agenda(context['time_utc'])
+    else:
+        context['repository_activity'] = subprocess.check_output(
+            ['git', 'log', '-25', '--format=%h %aI %s'], cwd=ROOT, text=True)
     if t['id'] in PERSONAL:
         context['personal_data_index'] = 'output/personal-data-index.json'
     if t['id'] in READING:
@@ -270,7 +274,8 @@ def prepare(t, out):
     (out / 'history.json').write_text(json.dumps(previous, ensure_ascii=False))
     text = prompt(COMMON) + '\n\n' + prompt(t['prompt_source'])
     (out / 'prompt.md').write_text(text)
-    (out / 'schema.json').write_text(json.dumps(SCHEMA))
+    schema = personal_research.CANDIDATE if t['id'] == personal_research.TASK else SCHEMA
+    (out / 'schema.json').write_text(json.dumps(schema))
     meta = {
         'task_id': t['id'], 'prompt_source': t['prompt_source'],
         'prompt_sha256': hashlib.sha256(text.encode()).hexdigest(),
@@ -459,8 +464,13 @@ def issue_title(report, fallback, files=None):
 
 def deliver(t, out):
     result = json.loads((out / 'result.json').read_text())
-    status, report = validate_result(t, result, out)
     meta = json.loads((out / 'metadata.json').read_text())
+    if t['id'] == personal_research.TASK:
+        result = personal_research.public_result(result, meta['prepared_at'])
+        meta['run_url'] = f"https://github.com/{destination(t)}/actions/runs/{os.environ['GITHUB_RUN_ID']}"
+        meta['prompt_sha256'] = hashlib.sha256((prompt(COMMON) + '\n\n' + prompt(t['prompt_source'])).encode()).hexdigest()
+        meta['commit'] = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip()
+    status, report = validate_result(t, result, out)
     # Verify destination again immediately before publishing.
     repo = destination(t)
     if meta['delivery_repository'] != repo:
@@ -517,6 +527,8 @@ def deliver(t, out):
         body += '\n可直接提问，或说明“数据同步了，再做一次”，使用当前固定模板重做壁纸。\n'
     elif t['id'] in READING:
         body += '\n可直接聊原文、说哪里没懂或不同意，也可以告诉我读后的想法；推荐不会记为已读，阅读反馈不代表批准写入网站。\n'
+    elif t['id'] == personal_research.TASK:
+        body += '\n只在此补充适合公开的证据或更正。研究结果不构成交易建议。\n'
     else:
         body += ('\n可直接提问或说明修改意见。已展示目标文件与完整稿时，可直接说“这版可以，写入网站吧”；'
                  '尚未展示具体版本时，会先整理待审稿。\n')

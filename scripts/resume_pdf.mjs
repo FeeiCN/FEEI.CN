@@ -26,13 +26,13 @@ export function readResume(html, href) {
   return {pages, body: $.html(root), styles};
 }
 
-export function checkText(expected, extracted) {
+export function checkText(expected, extracted, order = '内容流') {
   const actual = extracted.replace(/\f[ \t\r\n]*$/, '').split('\f').map(text);
-  if (actual.length !== expected.length) throw new Error('简历 PDF 页数不符');
+  if (actual.length !== expected.length) throw new Error(`简历 PDF（${order}）页数不符`);
   for (const [i, page] of expected.entries()) {
     if (page !== actual[i]) {
       const offset = [...page].findIndex((ch, n) => ch !== actual[i][n]);
-      throw new Error(`简历 PDF 第 ${i + 1} 页与网页不同，位置 ${offset < 0 ? page.length : offset}，长度 ${actual[i].length}/${page.length}`);
+      throw new Error(`简历 PDF（${order}）第 ${i + 1} 页与网页不同，位置 ${offset < 0 ? page.length : offset}，长度 ${actual[i].length}/${page.length}`);
     }
   }
 }
@@ -64,8 +64,9 @@ async function renderPdf(outDir, {body, styles, pages}) {
     if (!/^Pages:\s+2\s*$/m.test(info) || info.match(/^Page\s+\d+ size:.*\(A4\)/gm)?.length !== 2) {
       throw new Error('简历 PDF 必须正好两页 A4');
     }
-    const extracted = execFileSync('pdftotext', ['-raw', '-enc', 'UTF-8', path, '-'], {encoding: 'utf8'});
-    checkText(pages, extracted);
+    const extract = (...flags) => execFileSync('pdftotext', [...flags, '-enc', 'UTF-8', path, '-'], {encoding: 'utf8'});
+    checkText(pages, extract('-raw'));
+    checkText(pages, extract(), '默认阅读顺序');
     return pdf;
   } finally {
     await browser.close();

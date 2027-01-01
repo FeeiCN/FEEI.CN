@@ -30,6 +30,13 @@ test('逐页比较正文，忽略换行和项目符号，保留数字、次序�
   assert.throws(() => checkText(pages, '经历3年\f成果\f\f'), /页数/);
 });
 
+test('默认阅读顺序不能颠倒日期或交错相邻行的汉字', () => {
+  const pages = ['支付宝2023.04至今', '参与设计推动落地'];
+  checkText(pages, '支付宝 2023.04 至今\f参与设计\n推动落地\f', '默认阅读顺序');
+  assert.throws(() => checkText(pages, '支付宝 至今 2023.04\f参与设计推动落地', '默认阅读顺序'), /默认阅读顺序.*第 1 页/);
+  assert.throws(() => checkText(pages, '支付宝 2023.04 至今\f参推与动设落计地', '默认阅读顺序'), /默认阅读顺序.*第 2 页/);
+});
+
 test('普通构建无需浏览器，拒绝缺失、过期或被替换的附件', async t => {
   const dir = await mkdtemp(join(tmpdir(), 'resume-test-'));
   t.after(() => rm(dir, {recursive: true, force: true}));

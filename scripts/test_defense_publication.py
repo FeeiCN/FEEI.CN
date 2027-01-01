@@ -28,7 +28,7 @@ class DefensePublicationTests(unittest.TestCase):
         self.outputs = self.folder / 'outputs'
         self.summary = self.folder / 'summary'
         env = patch.dict(os.environ, {
-            'GITHUB_ACTIONS': 'true', 'GITHUB_REF': 'refs/heads/main', 'GITHUB_RUN_ID': '13',
+            'GOAL_PREVIEW': 'false', 'GITHUB_ACTIONS': 'true', 'GITHUB_REF': 'refs/heads/main', 'GITHUB_RUN_ID': '13',
             'GITHUB_RUN_ATTEMPT': '1', 'GITHUB_REPOSITORY': 'owner/example',
             'GITHUB_OUTPUT': str(self.outputs), 'GITHUB_STEP_SUMMARY': str(self.summary),
             'RUNNER_TEMP': str(self.folder),
@@ -94,6 +94,16 @@ class DefensePublicationTests(unittest.TestCase):
         if 'defense_digest' in outputs:
             os.environ['DEFENSE_DIGEST'] = outputs['defense_digest']
         return outputs
+
+    def test_preview_does_not_hand_off_or_record_progress(self):
+        os.environ['GOAL_PREVIEW'] = 'true'
+        self.write(self.review(self.result))
+        (self.folder / 'goal-input.json').write_text(json.dumps(self.meta))
+        tasks.deliver(self.task, self.out)
+        self.assertEqual(json.loads((self.out / 'metadata.json').read_text())['delivery_status'], 'preview')
+        self.assertFalse(self.package.exists())
+        self.assertFalse(self.outputs.exists())
+        self.assertFalse((self.folder / 'goal-record').exists())
 
     def prepare(self):
         self.write(self.review(self.result))

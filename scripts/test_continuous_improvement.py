@@ -87,6 +87,13 @@ class ContinuousImprovementTests(unittest.TestCase):
                     'safe_to_publish': not unsafe, 'evidence': '补充反例'}
         return runner.execute(self.task['id'], self.out, execute)
 
+    def test_governance_keeps_existing_schema_and_requires_independent_review(self):
+        self.task['id'] = 'knowledge-base-governance'
+        self.result.pop('files')
+        self.result['status'] = 'no_update'
+        self.assertEqual(self.run_goal([True]), self.result)
+        self.assertEqual(self.calls, ['improve', 'goal-review'])
+
     def test_revision_is_reviewed_again_before_delivery(self):
         self.assertEqual(self.run_goal([False, True]), self.result)
         self.assertEqual(self.calls, ['improve', 'goal-review'] * 2)
@@ -148,8 +155,19 @@ class ContinuousImprovementTests(unittest.TestCase):
 
     def test_preview_neither_publishes_nor_advances_goal(self):
         os.environ['GOAL_PREVIEW'] = 'true'
-        self.deliver().assert_not_called()
-        self.assertFalse((self.root / 'goal-record').exists())
+        for task_id in goals.NEW:
+            self.task['id'] = task_id
+            self.deliver().assert_not_called()
+            self.assertFalse((self.root / 'goal-record').exists())
+        self.result['status'] = 'blocked'
+        for task_id in ('knowledge-base-governance', 'ai-coding-rd-efficiency'):
+            self.task['id'] = task_id
+            with self.assertRaisesRegex(ValueError, '任务受阻'):
+                self.deliver()
+            meta = json.loads((self.out / 'metadata.json').read_text())
+            self.assertEqual(meta['delivery_status'], 'preview')
+            self.assertNotIn('issue_url', meta)
+            self.assertFalse((self.root / 'goal-record').exists())
 
     def test_review_issue_is_automatic_and_exact_repeat_is_silent(self):
         self.deliver(repeated=True).assert_not_called()

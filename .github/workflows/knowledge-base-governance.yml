@@ -2,6 +2,11 @@ name: FEEI.CN 知识库治理
 
 on:
   workflow_dispatch:
+    inputs:
+      preview:
+        description: 使用 Codex Goal 预览并复核，不发 Issue 或更新长期进度
+        type: boolean
+        default: false
   schedule:
     - cron: "0 2 * * 6"
 
@@ -22,4 +27,5 @@ jobs:
       task_id: knowledge-base-governance
       prompt_source: docs/05-吴飞飞/01-关于/关于FEEI.CN/SKILL/知识库治理.md
       delivery: issue
+      preview: ${{ inputs.preview == true }}
     secrets: inherit

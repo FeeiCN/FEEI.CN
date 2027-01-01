@@ -339,7 +339,7 @@ class WritingLoopTests(unittest.TestCase):
             with patch.dict('os.environ', {**env, 'TASK_ID': task}), patch.object(writing.Path, 'cwd', return_value=self.root), patch.object(
                     writing, 'CodexExecutor') as executor, patch.object(writing, 'execute', return_value={'status': 'no_update'}):
                 writing.main()
-                executor.assert_called_once_with(self.out, time_budget=budget)
+                executor.assert_called_once_with(self.out, time_budget=budget, target='')
         required = (writing.PHASE_TIMEOUTS['draft'] + (writing.MAX_REVISIONS + 1) * writing.PHASE_TIMEOUTS['review']
                     + writing.MAX_REVISIONS * writing.PHASE_TIMEOUTS['revise'])
         self.assertLessEqual(required, writing.WRITING_TIME_BUDGET)
@@ -352,7 +352,7 @@ class WritingLoopTests(unittest.TestCase):
         self.assertEqual(result['status'], 'blocked')
 
     def test_non_article_tasks_keep_single_call_and_wallpaper_pre_render_contract(self):
-        for task in ('update-weight-wallpaper', 'daily-personal-record', 'hk-ipo-alerts', 'knowledge-base-governance'):
+        for task in ('update-weight-wallpaper', 'daily-personal-record', 'hk-ipo-alerts'):
             with self.subTest(task=task):
                 self.calls.clear()
                 result = writing.execute(task, self.out, self.executor(self.result))

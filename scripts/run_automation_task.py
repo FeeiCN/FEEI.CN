@@ -12,7 +12,8 @@ from codex_runner import run_codex
 import personal_research
 import continuous_improvement as goals
 import defense_publication as defense
-from automation_tasks import COMMON, ROOT, SCHEMA, WRITING_TASKS, goal_schema, reading_review_preflight, validate_result
+from automation_tasks import (COMMON, ROOT, SCHEMA, WRITING_TASKS, goal_schema, prompt as read_prompt,
+                              reading_review_preflight, validate_result)
 from conversation import source_preview
 
 
@@ -148,7 +149,8 @@ def stage_instructions(stage):
 
 
 class CodexExecutor:
-    def __init__(self, out, time_budget=TIME_BUDGET):
+    def __init__(self, out, time_budget=TIME_BUDGET, target=''):
+        self.target = target
         self.out = out
         self.deadline = time.monotonic() + time_budget
         self.attempts = {}
@@ -176,7 +178,10 @@ class CodexExecutor:
         model = None
         if phase in ('challenge', 'challenge-range'):
             model = 'gpt-6.1-sol' if os.environ['OPENAI_MODEL'] != 'gpt-6.1-sol' else 'gpt-6-astra'
-        run_codex(prompt, output=result_path, schema=schema_path, cwd=ROOT,
+        objective = goals.objective(self.target, phase)
+        if objective:
+            output_path(self.out, 'goal-task.md').write_text(prompt, encoding='utf-8')
+        run_codex(prompt, output=result_path, schema=schema_path, cwd=ROOT, native_goal=objective,
                   timeout=min(remaining - reserved, phase_limit),
                   permissions=None if review_only or offline else os.environ['AUTOMATION_PERMISSION_CONFIG'],
                   search='disabled' if offline or (review_only and phase != 'challenge') else 'live',
@@ -217,11 +222,13 @@ def execute(task_id, out, executor):
         result = personal_research.public_result(envelope, context['time_utc'], context['research'])
         save(out, 'result.json', envelope)
         return result
-    if task_id in goals.NEW:
+    if task_id in goals.GOALS - WRITING_TASKS:
+        schema = WRITING_SCHEMA if task_id in goals.NEW else SCHEMA
+
         def check(candidate):
-            validate_shape(candidate, WRITING_SCHEMA)
+            validate_shape(candidate, schema)
             validate_result({'id': task_id}, candidate, out)
-        result = goals.execute(base, executor, WRITING_SCHEMA, check)
+        result = goals.execute(base, executor, schema, check)
         save(out, 'result.json', result)
         return result
     if task_id == 'weekly-reading-review':
@@ -241,8 +248,9 @@ def execute(task_id, out, executor):
     goal = {
         'task_id': task_id, 'max_revisions': MAX_REVISIONS, 'time_budget_seconds': WRITING_TIME_BUDGET,
         'phase_timeout_seconds': PHASE_TIMEOUTS,
-        'objective': ('对照原文选择有实质增量的位置，形成可自动验证的安全建设文稿，模型只读仓库'
-                      if automatic else '形成回答一个明确问题、证据可追溯、清楚易读的完整待审稿；不写入网站'),
+        'objective': getattr(executor, 'target', '') or (
+            '对照原文选择有实质增量的位置，形成可自动验证的安全建设文稿，模型只读仓库'
+            if automatic else '形成回答一个明确问题、证据可追溯、清楚易读的完整待审稿；不写入网站'),
         'criteria': ['关键事实有来源且不超出证据', '机制与推导完整',
                      '术语、例子与段落服务读者理解', '保留作者观点、重要细节、引用与适用边界'],
         'state': 'drafting', 'selected_version': None, 'stop_reason': '',
@@ -480,7 +488,8 @@ def main():
     out = ROOT / 'output'
     task_id = os.environ['TASK_ID']
     budget = WRITING_TIME_BUDGET if task_id in WRITING_TASKS else TIME_BUDGET
-    result = execute(task_id, out, CodexExecutor(out, time_budget=budget))
+    target = goals.target(task_id, read_prompt)
+    result = execute(task_id, out, CodexExecutor(out, time_budget=budget, target=target))
     print(f"任务执行完成：{result['status']}")
 
 

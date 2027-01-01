@@ -146,12 +146,12 @@ def run_codex(prompt, *, output, timeout, cwd=ROOT, schema=None, permissions=Non
               profile='automation', sandbox='read-only', effort='high', search=None,
               exclude=(), github_read=False, ignore_user_config=False, model=None,
               binary='codex', stdout_log=None, stderr_log=None, max_bytes=2_000_000,
-              stage='task', attempt=1, allow_shell=True):
+              stage='task', attempt=1, allow_shell=True, native_goal=None):
     stage = stage if re.fullmatch(r'[a-z0-9_-]{1,80}', stage) else 'task'
     if os.environ.get('GITHUB_ACTIONS') == 'true' and os.environ.get('WORKFLOW_STATUS_SCRIPT'):
         try:
             subprocess.run([os.environ['WORKFLOW_STATUS_NODE'], os.environ['WORKFLOW_STATUS_SCRIPT'],
-                            '--phase', 'verifying' if stage.startswith('review') else 'running'],
+                            '--phase', 'verifying' if stage.startswith('review') or stage == 'goal-review' else 'running'],
                            check=False, timeout=5, stdout=sys.stderr)
         except (KeyError, OSError, subprocess.SubprocessError):
             print('任务阶段记录不可用，继续执行。', file=sys.stderr)
@@ -165,7 +165,7 @@ def run_codex(prompt, *, output, timeout, cwd=ROOT, schema=None, permissions=Non
         'permissions_sha256': hashlib.sha256((permissions or sandbox).encode()).hexdigest(),
         'cli_version': cli_version(binary), 'expected_cli_version': CODEX_VERSION,
         'model': selected_model, 'reasoning_effort': effort, 'schema': schema is not None,
-        'allow_shell': allow_shell,
+        'allow_shell': allow_shell, 'mode': 'goal' if native_goal is not None else 'exec',
         'run_id': os.environ.get('GITHUB_RUN_ID'), 'run_attempt': os.environ.get('GITHUB_RUN_ATTEMPT'),
         'run_url': ('https://github.com/' + os.environ['GITHUB_REPOSITORY'] + '/actions/runs/'
                     + os.environ['GITHUB_RUN_ID']) if os.environ.get('GITHUB_REPOSITORY') and os.environ.get('GITHUB_RUN_ID') else None,
@@ -189,7 +189,15 @@ def run_codex(prompt, *, output, timeout, cwd=ROOT, schema=None, permissions=Non
         config = {'model_reasoning_effort': effort}
         if not allow_shell:
             config['features.shell_tool'] = False
-        command = [binary, 'exec', '--cd', str(cwd), '--ephemeral']
+        if native_goal is not None:
+            if (not native_goal.strip() or len(native_goal) > 4000 or not schema or not selected_model
+                    or not permissions or ignore_user_config or github_read):
+                raise ValueError('原生 Goal 缺少有效目标、模型、权限或结果规范')
+            config.update({'features.goals': True, 'features.multi_agent': False})
+            command = [sys.executable, str(Path(__file__).with_name('codex_goal.py')),
+                       binary, 'app-server', '--listen', 'stdio://']
+        else:
+            command = [binary, 'exec', '--cd', str(cwd), '--ephemeral']
         if ignore_user_config:
             command.append('--ignore-user-config')
         if permissions is not None:
@@ -211,14 +219,15 @@ def run_codex(prompt, *, output, timeout, cwd=ROOT, schema=None, permissions=Non
         config['shell_environment_policy.exclude'] = list(dict.fromkeys([*exclusions, *exclude]))
         for key, value in config.items():
             command += ['--config', key + '=' + (value if key.startswith('permissions.') else json.dumps(value))]
-        if selected_model:
+        if native_goal is None and selected_model:
             command += ['--model', selected_model]
         output = Path(output)
         output.parent.mkdir(parents=True, exist_ok=True)
         output.unlink(missing_ok=True)
-        if schema is not None:
-            command += ['--output-schema', str(schema)]
-        command += ['--output-last-message', str(output), '-']
+        if native_goal is None:
+            if schema is not None:
+                command += ['--output-schema', str(schema)]
+            command += ['--output-last-message', str(output), '-']
         record['status'] = 'running'
         checkpoint()
         print(f'[codex] stage={stage}; attempt={attempt}; timeout={timeout:g}s', file=sys.stderr, flush=True)
@@ -231,8 +240,23 @@ def run_codex(prompt, *, output, timeout, cwd=ROOT, schema=None, permissions=Non
                 return stack.enter_context(path.open('w', encoding='utf-8'))
             stdout = log_file(stdout_log)
             stderr = stdout if stdout_log is not None and stdout_log == stderr_log else log_file(stderr_log)
-            completed = run_process(command, input=prompt, stdout=stdout, stderr=stderr,
+            payload = prompt
+            if native_goal is not None:
+                private = Path(stack.enter_context(tempfile.TemporaryDirectory(dir=directory.parent)))
+                payload = json.dumps({'directory': str(private), 'objective': native_goal, 'profile': profile,
+                                      'schema': json.loads(Path(schema).read_text()), 'model': selected_model,
+                                      'max_bytes': max_bytes}, ensure_ascii=False)
+            completed = run_process(command, input=payload, stdout=stdout, stderr=stderr,
                                     cwd=cwd, timeout=timeout, stage=stage)
+            if native_goal is not None:
+                evidence = private / 'evidence.json'
+                if evidence.is_file():
+                    record['native_goal'] = json.loads(evidence.read_text())
+                if not completed.returncode:
+                    if record.get('native_goal', {}).get('status') != 'complete':
+                        raise ValueError('缺少原生 Goal 完成记录')
+                    with output.open('xb') as target:
+                        target.write((private / 'candidate.json').read_bytes())
         record['exit_code'] = completed.returncode
         if completed.returncode:
             record['failure_kind'] = 'process_failed'
@@ -262,9 +286,16 @@ def run_codex(prompt, *, output, timeout, cwd=ROOT, schema=None, permissions=Non
         checkpoint()
         print(f"[codex] stage={stage}; {record['status']}; elapsed={record['elapsed_seconds']}s",
               file=sys.stderr, flush=True)
+        goal = record.get('native_goal')
+        if goal:
+            print(f"[codex] native_goal={goal['status']}; turns={goal['turns']}; "
+                  f"tokens={goal.get('tokens', 0)}", file=sys.stderr, flush=True)
         summary = os.environ.get('GITHUB_STEP_SUMMARY')
         if summary:
             with open(summary, 'a', encoding='utf-8') as stream:
+                if goal:
+                    stream.write(f"- Codex Goal `{stage}` **{goal['status']}** · {goal['turns']} 轮 · "
+                                 f"{goal.get('tokens', 0)} tokens\n")
                 stream.write(f"- Codex `{stage}` attempt {attempt}: **{record['status']}**, "
                              f"{record['elapsed_seconds']}s, failure `{record['failure_kind'] or 'none'}`.\n")
 

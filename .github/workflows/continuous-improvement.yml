@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       goal:
-        description: 选择一个长期目标
+        description: 选择本轮由 Codex Goal 推进的长期目标
         required: true
         type: choice
         options:
@@ -12,7 +12,7 @@ on:
           - site-experience
           - agent-improvement
       preview:
-        description: 只验证，不发 Issue 或更新长期进度
+        description: 预览并复核，不发 Issue 或更新长期进度
         type: boolean
         default: true
   schedule:

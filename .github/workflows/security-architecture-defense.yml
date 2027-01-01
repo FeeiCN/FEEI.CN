@@ -2,6 +2,11 @@ name: 安全架构与防御创新
 
 on:
   workflow_dispatch:
+    inputs:
+      preview:
+        description: 使用 Codex Goal 预览并审稿，不入库或更新长期进度
+        type: boolean
+        default: false
   schedule:
     - cron: "0 1 * * 2"
 
@@ -22,13 +27,14 @@ jobs:
       task_id: security-architecture-defense
       prompt_source: docs/05-吴飞飞/01-关于/关于FEEI.CN/SKILL/安全架构与防御研究.md
       delivery: security-docs
+      preview: ${{ inputs.preview == true }}
     secrets:
       OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
       OPENAI_BASE_URL: ${{ secrets.OPENAI_BASE_URL }}
 
   verify:
     needs: run
-    if: needs.run.outputs.defense_digest != ''
+    if: inputs.preview != true && needs.run.outputs.defense_digest != ''
     runs-on: ubuntu-latest
     timeout-minutes: 30
     outputs:
@@ -86,7 +92,7 @@ jobs:
 
   publish:
     needs: [run, verify]
-    if: needs.verify.outputs.base != '' && github.ref == 'refs/heads/main' && vars.AUTOMATION_SECURITY_ARCHITECTURE_DEFENSE == 'true'
+    if: inputs.preview != true && needs.verify.outputs.base != '' && github.ref == 'refs/heads/main' && vars.AUTOMATION_SECURITY_ARCHITECTURE_DEFENSE == 'true'
     permissions:
       contents: write
     runs-on: ubuntu-latest

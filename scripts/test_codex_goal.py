@@ -1,0 +1,127 @@
+import io
+import json
+import os
+from pathlib import Path
+import subprocess
+import tempfile
+import unittest
+from unittest.mock import patch
+
+import automation_tasks as tasks
+import codex_goal
+import codex_runner
+import continuous_improvement as goals
+import run_automation_task as runner
+
+
+class NativeGoalTests(unittest.TestCase):
+    def setUp(self):
+        self.request = {'model': 'configured', 'profile': 'automation', 'objective': '核实验收条件',
+                        'schema': runner.object_schema({'value': runner.TEXT}), 'max_bytes': 1000}
+        self.started = {'id': 2, 'result': {
+            'thread': {'id': 'thread'}, 'model': 'configured', 'cwd': str(Path.cwd()),
+            'approvalPolicy': 'never', 'activePermissionProfile': {'id': 'automation'},
+            'sandbox': {'type': 'workspaceWrite', 'writableRoots': [str(Path.cwd() / 'output')],
+                        'excludeTmpdirEnvVar': True, 'excludeSlashTmp': True}}}
+        self.opening = [{'id': 1, 'result': {}}, self.started, self.state(3, 'active')]
+        self.submit = {'method': 'item/tool/call', 'id': 0, 'params': {
+            'threadId': 'thread', 'turnId': 'turn', 'tool': 'submit_goal_result', 'arguments': {'value': 'ok'}}}
+        self.evidence = {}
+        self.sent = io.StringIO()
+
+    def state(self, number, status):
+        return {'id': number, 'result': {'goal': {'threadId': 'thread', 'objective': self.request['objective'],
+                                                 'status': status, 'tokensUsed': 42, 'timeUsedSeconds': 9}}}
+
+    def event(self, status, turn='turn'):
+        return {'method': 'turn/started' if status == 'inProgress' else 'turn/completed',
+                'params': {'threadId': 'thread', 'turn': {'id': turn, 'status': status}}}
+
+    def drive(self, *messages):
+        lines = map(json.dumps, [*self.opening, self.event('inProgress'), *messages])
+        return codex_goal.drive(lines, self.sent, self.request, self.evidence)
+
+    def test_automatic_continuation_reads_back_the_same_goal_and_accepts_latest_valid_result(self):
+        invalid = {**self.submit, 'params': {**self.submit['params'], 'arguments': {}}}
+        result = self.drive(self.event('completed'), self.state(4, 'active'), self.event('inProgress'),
+                            invalid, self.submit, self.event('completed'), self.state(5, 'complete'))
+        self.assertEqual(json.loads(result), {'value': 'ok'})
+        calls = [json.loads(line) for line in self.sent.getvalue().splitlines()]
+        self.assertEqual([c['method'] for c in calls if 'method' in c],
+                         ['initialize', 'initialized', 'thread/start', 'thread/goal/set',
+                          'thread/goal/get', 'thread/goal/get'])
+        self.assertEqual(calls[2]['params']['dynamicTools'][0]['inputSchema'], self.request['schema'])
+        self.assertEqual(calls[3]['params']['objective'], self.request['objective'])
+        self.assertEqual([c['result']['success'] for c in calls if 'result' in c], [False, True])
+        self.assertEqual(self.evidence['turns'], 2)
+        self.assertEqual(self.evidence['status'], 'complete')
+        self.assertNotIn('核验', json.dumps(self.evidence, ensure_ascii=False))
+
+    def test_finished_turn_or_submitted_candidate_alone_is_insufficient(self):
+        for status in ['active', 'paused', 'blocked', 'usageLimited', 'budgetLimited']:
+            with self.subTest(status=status), self.assertRaises(ValueError):
+                self.drive(self.submit, self.event('completed'), self.state(4, status))
+        with self.assertRaises(ValueError):
+            self.drive(self.event('completed'), self.state(4, 'complete'))
+        with self.assertRaises(ValueError):
+            self.drive(self.submit, self.event('failed'), self.state(4, 'complete'))
+        with self.assertRaises(ValueError):
+            self.drive(self.submit, self.event('completed'), self.event('inProgress', 'next'),
+                       self.state(4, 'complete'))
+
+    def test_refuses_replaced_goal_unrelated_tool_and_permission_drift(self):
+        for key in ('threadId', 'objective'):
+            changed = self.state(4, 'complete')
+            changed['result']['goal'][key] = 'other'
+            with self.assertRaises(ValueError):
+                self.drive(self.submit, self.event('completed'), changed)
+        for key in ('threadId', 'turnId', 'tool'):
+            with self.assertRaises(ValueError):
+                self.drive({**self.submit, 'params': {**self.submit['params'], key: 'other'}},
+                           self.event('completed'), self.state(4, 'complete'))
+        self.started['result']['sandbox']['writableRoots'] = [str(Path.cwd())]
+        with self.assertRaises(ValueError):
+            self.drive(self.submit, self.event('completed'), self.state(4, 'complete'))
+
+    def test_six_targets_use_native_work_and_separate_exec_reviews(self):
+        for task in goals.GOALS:
+            section = goals.target(task, tasks.prompt)
+            phases = ('draft', 'revise-1', 'revise-2') if task in tasks.WRITING_TASKS else ('improve',)
+            for phase in phases:
+                objective = goals.objective(section, phase)
+                self.assertIn(section, objective)
+                self.assertIn('submit_goal_result', objective)
+                self.assertLessEqual(len(objective), 4000)
+            for phase in ('review-0', 'goal-review'):
+                self.assertIsNone(goals.objective(section, phase))
+        self.assertIsNone(goals.objective(goals.target('security-event-research', tasks.prompt), 'draft'))
+
+    def test_runner_preserves_configuration_and_cleans_private_thread(self):
+        with tempfile.TemporaryDirectory() as folder, patch.dict(os.environ, {
+                'GITHUB_ACTIONS': 'false', 'OPENAI_MODEL': 'configured', 'RUNNER_TEMP': folder,
+                'GITHUB_STEP_SUMMARY': '', 'AUTOMATION_PERMISSION_CONFIG': '{extends=":read-only"}'}):
+            out = Path(folder).resolve() / 'output'
+            out.mkdir()
+            def simulate(command, **kwargs):
+                self.assertIn('app-server', command)
+                self.assertIn('features.goals=true', command)
+                self.assertIn('approval_policy="never"', command)
+                self.assertIn('permissions.automation={extends=":read-only"}', command)
+                self.assertIn('AUTOMATION_*', ' '.join(command))
+                self.assertIn('OPENAI_*', ' '.join(command))
+                self.assertEqual((out / 'goal-task.md').read_text(), '阶段要求')
+                request = json.loads(kwargs['input'])
+                self.assertIn('本轮长期目标', request['objective'])
+                self.private = Path(request['directory'])
+                (self.private / 'candidate.json').write_text('{"value":"ok"}')
+                (self.private / 'evidence.json').write_text('{"status":"complete","turns":2}')
+                return subprocess.CompletedProcess(command, 0)
+
+            with patch.object(codex_runner, 'run_process', side_effect=simulate), \
+                    patch.object(codex_runner, 'cli_version', return_value='test'):
+                execute = runner.CodexExecutor(out, target=goals.target('decision-support', tasks.prompt))
+                self.assertEqual(execute('improve', '阶段要求', self.request['schema']), {'value': 'ok'})
+            self.assertFalse(self.private.exists())
+            receipt = json.loads(next((Path(folder) / 'codex-executions').glob('*.json')).read_text())
+            self.assertEqual(receipt['native_goal']['turns'], 2)
+            self.assertEqual(receipt['mode'], 'goal')

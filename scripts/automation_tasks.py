@@ -327,7 +327,7 @@ def prepare(t, out):
                                 re.findall(r'<!-- report-sha256:([a-f0-9]{64}) -->', issue.get('body') or '')],
     }
     (out / 'metadata.json').write_text(json.dumps(meta, ensure_ascii=False, indent=2))
-    if (t['id'] in goals.NEW or t['id'] == defense.TASK) and os.environ.get('GITHUB_ACTIONS') == 'true':
+    if t['id'] in goals.GOALS and os.environ.get('GITHUB_ACTIONS') == 'true':
         (Path(os.environ['RUNNER_TEMP']) / 'goal-input.json').write_text(json.dumps(meta))
     if t['id'] in PERSONAL:
         collect_personal_data(t, out)
@@ -514,7 +514,7 @@ def issue_title(report, fallback, files=None):
 
 def deliver(t, out):
     result = json.loads((out / 'result.json').read_text())
-    if (t['id'] in goals.NEW or t['id'] == defense.TASK) and os.environ.get('GITHUB_ACTIONS') == 'true':
+    if t['id'] in goals.GOALS and os.environ.get('GITHUB_ACTIONS') == 'true':
         meta = json.loads((Path(os.environ['RUNNER_TEMP']) / 'goal-input.json').read_text())
         if meta['task_id'] != t['id'] or any((out / name).is_symlink() for name in ('report.md', 'metadata.json', 'result.json')):
             raise ValueError('目标任务或交付路径发生变化')
@@ -608,7 +608,7 @@ def deliver(t, out):
     elif status == 'completed' and t['id'] in REVIEW:
         from scheduled_issue_review import seal_report
         body = seal_report(body, issue_title(report, t['title']), meta['commit'])
-    preview = t['id'] in goals.NEW and os.getenv('GOAL_PREVIEW') == 'true'
+    preview = t['id'] in goals.GOALS and os.getenv('GOAL_PREVIEW') == 'true'
     if preview:
         meta['delivery_status'] = 'preview'
     if t['id'] in goals.NEW and len(body.encode('utf-8')) > 65000:

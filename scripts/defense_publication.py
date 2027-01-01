@@ -130,18 +130,23 @@ def deliver(result, meta, out, root):
     duplicate = status == 'completed' and digest(result) in meta['report_fingerprints']
     if duplicate:
         status = 'no_update'
-    if status == 'completed':
+    preview = os.getenv('GOAL_PREVIEW') == 'true'
+    if status == 'completed' and not preview:
         checksum = seal(result, meta, out, root)
         with open(os.environ['GITHUB_OUTPUT'], 'a') as stream:
             stream.write(f'defense_digest={checksum}\n')
     meta.update(status=status, duplicate=duplicate, audit=result['audit'], sources=result['sources'],
                 delivery_status='pending_validation' if status == 'completed' else status)
+    if preview:
+        meta['delivery_status'] = 'preview'
     (out / 'metadata.json').write_text(json.dumps(meta, ensure_ascii=False, indent=2))
     (out / 'report.md').write_text(result['report_markdown'])
     if goals.checkpoint(TASK, meta):
         with open(os.environ['GITHUB_OUTPUT'], 'a') as stream:
             stream.write('goal_record=true\n')
     label = {'completed': '审稿通过，等待构建验证', 'no_update': '没有实质增量', 'blocked': '本轮受阻'}[status]
+    if preview:
+        label = f'仅预览（{status}），未交接文稿或保存进度'
     with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as stream:
         stream.write(f'安全架构与防御创新 · {label}。未创建 Issue。\n')
     if status == 'blocked':

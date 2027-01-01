@@ -61,8 +61,6 @@ function section(label: string, items: PropSidebarItem[], href?: string, article
     const summary = /^\d{4}$/.test(label) ? '年度总结' : label.endsWith('月') ? '月度总结' : undefined;
     children.unshift({label: summary ?? articleLabel, href, icon: 'book-open', recentLabel: summary && label + summary});
   }
-  const sameNameArticle = children.find(child => child.href && child.label === label);
-  if (sameNameArticle) sameNameArticle.badge ??= '文章';
   return {label, children, count: countArticles(items)};
 }
 

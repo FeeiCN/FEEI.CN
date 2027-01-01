@@ -26,6 +26,16 @@
   grid-row: 3;
 }
 
+.projects {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .25rem .85rem;
+  color: var(--feei-text-secondary);
+  font-size: .9rem;
+}
+
 .portrait {
   grid-column: 2;
   grid-row: 1 / 4;

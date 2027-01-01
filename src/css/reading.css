@@ -42,7 +42,7 @@
 }
 .articleEnd {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: flex-end;
   flex-wrap: wrap;
   gap: .65rem 1rem;
@@ -50,7 +50,19 @@
   font-size: .86rem;
   margin-top: 2rem;
 }
-.articleEnd p { flex: 1 1 26rem; margin: 0; line-height: 1.8; }
+.markdown a.githubProfile[href], .articleEnd a.githubProfile {
+  display: inline-flex;
+  align-items: center;
+  gap: .35rem;
+  min-height: 2.5rem;
+  color: var(--ifm-font-color-base);
+  font-weight: 500;
+  white-space: nowrap;
+  text-decoration: none;
+}
+a.githubProfile[href]:hover { text-decoration: underline; }
+.articleEnd .githubProfile { margin-right: auto; }
+.articleEnd p { flex: 1 1 100%; margin: 0; line-height: 1.8; }
 .articleEnd a { color: inherit; display: inline-block; padding-block: .4rem; }
 .articleEnd a:hover { color: var(--ifm-font-color-base); }
 .printSource { display: none; }

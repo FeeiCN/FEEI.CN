@@ -431,7 +431,9 @@ async function checkArticleDetails(page, goto, width, dark) {
   await expect(byline.locator('[rel=author]')).toHaveText('吴飞飞');
   await expect(byline.locator('time[datetime="2026-12-27"][title="首次发布"]')).toHaveText('2026年12月27日');
   await expect(page.locator('.articleEnd p')).toContainText('演讲原图');
-  const feedback = new URL(await page.locator('.articleEnd a').getAttribute('href'));
+  const profile = 'https://github.com/FeeiCN';
+  await expect(page.getByRole('link', {name: '在 GitHub 上关注我'})).toHaveAttribute('href', profile);
+  const feedback = new URL(await page.getByRole('link', {name: /反馈或纠错/}).getAttribute('href'));
   assert.equal(feedback.host, 'github.com');
   assert.ok(feedback.searchParams.get('body').includes('https://feei.cn/security-design/'));
   await expect(page.locator('meta[name="viewport"]')).toHaveAttribute('content', /viewport-fit=cover/);
@@ -519,6 +521,8 @@ async function checkArticleDetails(page, goto, width, dark) {
   await ready('/');
   await expect(page.getByText('从 2012 年开始记录', {exact: true}).first()).toBeVisible();
   await ready('/about/');
+  await expect(page.getByRole('link', {name: 'GitHub @FeeiCN'})).toHaveAttribute('href', profile);
+  await expect(page.locator('.articleEnd .githubProfile')).toHaveCount(0);
   await expect(page.locator('article p').first()).toContainText('工作和生活在杭州');
   await expect(page.locator('article p').first().locator('span')).toHaveCSS('display', mobile ? 'block' : 'inline');
   if (mobile) {

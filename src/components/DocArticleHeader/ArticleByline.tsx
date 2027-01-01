@@ -21,8 +21,8 @@ export function ArticleByline() {
     <Link to="/about/" rel="author">吴飞飞</Link>
     {incident && <span>{incident[1]} 年安全事件复盘</span>}
     {talk && <span>演讲原稿</span>}
-    {published && <span>· <time dateTime={published} title="首次发布">{articleDate(published)}</time></span>}
+    {published && <span><time dateTime={published} title="首次发布">{articleDate(published)}</time></span>}
     {!talk && updated && (!published || updated > published) &&
-      <span><time dateTime={updated}>{articleDate(updated)}</time> 更新</span>}
+      <span><time dateTime={updated}>{articleDate(updated)}</time>更新</span>}
   </div>;
 }

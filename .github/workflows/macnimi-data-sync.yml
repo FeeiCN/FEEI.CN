@@ -91,7 +91,7 @@ jobs:
       matrix:
         task: ${{ fromJSON(needs.resolve.outputs.tasks) }}
     runs-on: [self-hosted, macnimi]
-    timeout-minutes: 150
+    timeout-minutes: ${{ matrix.task == 'hk-ipo' && 10 || 150 }}
     env:
       TZ: Asia/Shanghai
       NODE_OPTIONS: --max-old-space-size=1024
@@ -149,7 +149,7 @@ jobs:
           HAE_TIMEOUT: '180000'
           HEALTH_AUTO_EXPORT_MCP_TIMEOUT: '240000'
         run: |
-          /usr/bin/python3 <<'PY'
+          /usr/bin/python3 -u <<'PY'
           import fcntl
           import os
           import subprocess
@@ -159,7 +159,7 @@ jobs:
 
           commands = {
               "account-assets": (["/usr/bin/python3", "scripts/account_assets.py"], "FEEI.CN-account-assets.log"),
-              "hk-ipo": (["/usr/bin/python3", "scripts/hk_ipo.py"], "FEEI.CN-hk-ipo.log"),
+              "hk-ipo": (["/usr/bin/python3", "-u", "scripts/hk_ipo.py"], "FEEI.CN-hk-ipo.log"),
               "health": (["/opt/homebrew/bin/node", "scripts/sync_health_data.mjs"], "FEEI.CN-sync-health.log"),
           }
           required_env = {
@@ -202,6 +202,7 @@ jobs:
                   for line in process.stdout:
                       print(line, end="")
                       log_file.write(line)
+                      log_file.flush()
                   return process.wait()
 
           for task in tasks:

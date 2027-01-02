@@ -2227,9 +2227,34 @@ table.standard-consent-example .feei-table-wrap[data-columns='3'] > table :is(th
   background: var(--ifm-background-surface-color);
 }
 
+.theme-doc-markdown .theme-code-block pre.singleLineCode > code {
+  padding-block: .65rem;
+}
+
 @media (hover: none) {
-  .theme-doc-markdown .theme-code-block > :only-child > pre {
+  .theme-doc-markdown .theme-code-block > :only-child > pre:not(.singleLineCode) {
     padding-block-start: 28px;
+  }
+
+  .theme-doc-markdown .theme-code-block > :only-child:has(> pre.singleLineCode) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    min-height: 44px;
+    padding-inline-end: 4px;
+    background: var(--prism-background-color, var(--reading-fill));
+  }
+
+  .theme-doc-markdown .theme-code-block > :only-child > pre.singleLineCode {
+    background: transparent !important;
+  }
+
+  .theme-doc-markdown .theme-code-block > :only-child > pre.singleLineCode > code {
+    padding-inline: 12px 4px;
+  }
+
+  .theme-doc-markdown .theme-code-block > :only-child > pre.singleLineCode + div {
+    position: static;
   }
 
   .theme-doc-markdown .theme-code-block > :has(+ div > pre) {

@@ -1,4 +1,5 @@
 import React, {useContext, useEffect, useRef, type CSSProperties} from 'react';
+import clsx from 'clsx';
 import Content from '@theme-original/CodeBlock/Content';
 import type {Props} from '@theme/CodeBlock/Content';
 import {useCodeBlockContext} from '@docusaurus/theme-common/internal';
@@ -49,11 +50,12 @@ export default function CodeContent(props: Props) {
   const colors = useContext(TokenColors);
   const {metadata, wordWrap} = useCodeBlockContext();
   const {code, codeInput, lineNumbersStart, lineClassNames} = metadata;
+  const className = clsx(props.className, !code.includes('\n') && 'singleLineCode');
   if (!colors || codeInput.replace(/\r?\n$/, '') !== code || lineNumbersStart !== undefined || Object.keys(lineClassNames).length) {
-    return <Content {...props} />;
+    return <Content {...props} className={className} />;
   }
   return (
-    <pre tabIndex={0} ref={wordWrap.codeBlockRef} className={[styles.block, props.className, 'thin-scrollbar'].join(' ')}>
+    <pre tabIndex={0} ref={wordWrap.codeBlockRef} className={clsx(styles.block, className, 'thin-scrollbar')}>
       <code data-highlight="shiki">{colors.map(([from, light, dark], i) => (
         <span key={from} style={{'--light': light, '--dark': dark} as CSSProperties}>
           {code.slice(i ? from : 0, colors[i + 1]?.[0])}

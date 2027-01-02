@@ -13,6 +13,7 @@ import scheduled_issue_review as legacy
 
 ROOT = Path(__file__).resolve().parents[1]
 STATE = Path('output/conversation')
+SOURCE_ARCHIVE = '<!-- source-archive:v1 -->\n'
 
 
 def gh(*args):
@@ -34,7 +35,8 @@ def human_body(issue):
 
 
 def issue_requests(issue, owner, edited=False):
-    own = [c for c in legacy.trusted_comments(issue, owner) if c['author']['login'] == owner and c['body'].strip()]
+    own = [c for c in legacy.trusted_comments(issue, owner)
+           if c['author']['login'] == owner and c['body'].strip() and not c['body'].startswith(SOURCE_ARCHIVE)]
     own.sort(key=lambda item: (item.get('updatedAt', item['createdAt']), item['createdAt'], item['id']))
     root_request = None
     if issue['author']['login'] == owner or edited and issue['body'].startswith('<!-- automation-task:daily-personal-record -->'):
@@ -88,6 +90,8 @@ def restore(issue, repo, owner, task, root=ROOT):
     if legacy_plan:
         candidates.append((legacy_plan.get('createdAt', issue.get('createdAt', '')), 'legacy', legacy_plan))
     for item in legacy.trusted_comments(issue, owner):
+        if item['body'].startswith(SOURCE_ARCHIVE):
+            continue
         state['messages'].append({'id': item['id'], 'role': 'user' if item['author']['login'] == owner else 'assistant',
                          'body': item['body'], 'created_at': item['createdAt']})
         if legacy.bot(item['author']) and core.TURN in item['body']:

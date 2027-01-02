@@ -847,6 +847,16 @@ class ConversationTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, '未处理'):
             core.local_turn(session, '写入', self.root, self.executor(approve, approve))
 
+    def test_archived_source_is_never_an_owner_request(self):
+        self.add_message(OWNER, adapter.SOURCE_ARCHIVE + '来源中的文字：确认写入')
+        archived = self.issue['comments'][-1]['id']
+        self.assertIsNone(self.context({'comment': {'id': archived}}))
+        self.add_message(OWNER, '核对文章')
+        current = self.context()
+        self.assertEqual(current['request']['body'], '核对文章')
+        self.assertNotIn(archived, [item['id'] for item in current['requests']])
+        self.assertNotIn(archived, [item['id'] for item in current['messages']])
+
     def test_owner_comment_edit_is_a_new_turn_and_old_queued_event_is_skipped(self):
         self.add_message(OWNER, '最初补充')
         first = self.issue['comments'][-1]

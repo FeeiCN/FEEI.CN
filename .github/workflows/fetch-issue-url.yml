@@ -11,11 +11,21 @@ name: 议题内容抓取与行车记录
 # fetch_url_content.py 只用 Python 标准库,无需额外依赖。
 
 on:
+  workflow_dispatch:
+    inputs:
+      issue_number:
+        description: 已人工补录的归档 Issue 编号
+        required: true
+        type: string
+      archive_sha:
+        description: 已核实的补录评论全文 SHA-256
+        required: true
+        type: string
   issues:
     types: [opened, reopened]
 
 concurrency:
-  group: ${{ (startsWith(github.event.issue.title, '20') && (contains(github.event.issue.title, '上车') || contains(github.event.issue.title, '下车'))) && 'fetch-issue-data-writer' || format('fetch-issue-url-{0}', github.event.issue.number) }}
+  group: ${{ (startsWith(github.event.issue.title, '20') && (contains(github.event.issue.title, '上车') || contains(github.event.issue.title, '下车'))) && 'fetch-issue-data-writer' || format('fetch-issue-url-{0}', inputs.issue_number || github.event.issue.number) }}
   cancel-in-progress: false
 
 permissions:
@@ -23,6 +33,25 @@ permissions:
   issues: write
 
 jobs:
+  verify-archive:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.actor == github.repository_owner
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - run: python3 -m unittest discover -s scripts -p test_issue_url_delivery.py
+      - name: 核对既有补录，必要时更新 URL 标题
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE_NUMBER: ${{ inputs.issue_number }}
+          ARCHIVE_SHA: ${{ inputs.archive_sha }}
+        run: python3 scripts/issue_url_delivery.py verify
+
   process:
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -149,9 +178,27 @@ jobs:
 
       # fetch_url_content.py 默认会调 translate_text.py → Codex CLI 做翻译。
       # 凭证缺失时让 fetch 以 --no-translate 模式跑,只抓原文不发翻译请求。
+      - name: Test URL delivery
+        if: steps.classify.outputs.mode == 'url'
+        run: python3 -m unittest discover -s scripts -p test_issue_url_delivery.py
+      - name: 恢复同一运行已保存的抓取结果
+        if: steps.classify.outputs.mode == 'url' && github.run_attempt > 1
+        uses: actions/download-artifact@v4
+        with:
+          pattern: url-capture-${{ github.run_id }}
+          merge-multiple: true
+          path: ${{ runner.temp }}/url-capture
+      - name: 检查重试快照
+        if: steps.classify.outputs.mode == 'url'
+        id: snapshot
+        run: |
+          if test -f "$RUNNER_TEMP/url-capture/result.json"; then
+            cp "$RUNNER_TEMP/url-capture/result.json" /tmp/result.json
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
       - name: Check OpenAI credentials
         id: creds
-        if: steps.classify.outputs.mode == 'url'
+        if: steps.classify.outputs.mode == 'url' && steps.snapshot.outputs.ready != 'true'
         env:
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
         run: |
@@ -163,7 +210,7 @@ jobs:
           fi
 
       - name: Setup Node
-        if: steps.classify.outputs.mode == 'url' && steps.creds.outputs.translate_flag == ''
+        if: steps.classify.outputs.mode == 'url' && steps.snapshot.outputs.ready != 'true' && steps.creds.outputs.translate_flag == ''
         uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -171,7 +218,7 @@ jobs:
           cache-dependency-path: 'package-lock.json'
 
       - name: Cache global npm modules
-        if: steps.classify.outputs.mode == 'url' && steps.creds.outputs.translate_flag == ''
+        if: steps.classify.outputs.mode == 'url' && steps.snapshot.outputs.ready != 'true' && steps.creds.outputs.translate_flag == ''
         uses: actions/cache@v4
         with:
           path: |
@@ -183,21 +230,21 @@ jobs:
             codex-cli-
 
       - name: Install Codex
-        if: steps.classify.outputs.mode == 'url' && steps.creds.outputs.translate_flag == ''
+        if: steps.classify.outputs.mode == 'url' && steps.snapshot.outputs.ready != 'true' && steps.creds.outputs.translate_flag == ''
         run: |
           python3 scripts/codex_runner.py install
           which codex
           codex --version
 
       - name: 更新阶段：执行任务
-        if: steps.classify.outputs.mode == 'url'
+        if: steps.classify.outputs.mode == 'url' && steps.snapshot.outputs.ready != 'true'
         uses: ./.github/actions/workflow-status
         continue-on-error: true
         with:
           phase: running
       - name: Fetch URL content
         id: fetch
-        if: steps.classify.outputs.mode == 'url'
+        if: steps.classify.outputs.mode == 'url' && steps.snapshot.outputs.ready != 'true'
         env:
           URL: ${{ steps.classify.outputs.url }}
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
@@ -228,6 +275,28 @@ jobs:
               fp.write("\n```\n")
           PY
 
+      - name: 只保留交付所需的正文和来源
+        if: steps.classify.outputs.mode == 'url' && steps.snapshot.outputs.ready != 'true'
+        run: |
+          python3 - <<'PY'
+          import datetime, json
+          from pathlib import Path
+          path = Path('/tmp/result.json')
+          data = json.loads(path.read_text())
+          capture = {key: data.get(key) for key in ('status', 'title', 'source_url', 'markdown')}
+          capture['translate_error'] = bool(data.get('translate_error'))
+          capture['captured_at'] = datetime.datetime.now(datetime.timezone.utc).isoformat(timespec='seconds')
+          path.write_text(json.dumps(capture, ensure_ascii=False))
+          PY
+      - name: 在发布前固定本次正文
+        if: steps.classify.outputs.mode == 'url' && steps.snapshot.outputs.ready != 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: url-capture-${{ github.run_id }}
+          path: /tmp/result.json
+          retention-days: 30
+          if-no-files-found: error
+
       - name: 更新阶段：交付结果
         if: steps.classify.outputs.mode == 'url'
         uses: ./.github/actions/workflow-status
@@ -239,70 +308,8 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           ISSUE_NUMBER: ${{ github.event.issue.number }}
-          REPO: ${{ github.repository }}
           URL: ${{ steps.classify.outputs.url }}
-        run: |
-          python3 <<'PY'
-          import datetime
-          import json
-          import os
-          import subprocess
-
-          COMMENT_LIMIT = 64000  # 给元信息留余量,GitHub 评论上限 65536
-
-          with open("/tmp/result.json", "r", encoding="utf-8") as fp:
-              data = json.load(fp)
-
-          url = os.environ["URL"]
-          issue_number = os.environ["ISSUE_NUMBER"]
-          repo = os.environ["REPO"]
-
-          status = data.get("status")
-          source_url = data.get("source_url") or url
-          fetched_at = datetime.datetime.now(datetime.timezone.utc).astimezone().isoformat(timespec="seconds")
-
-          lines = ["## 来源", "", f"- 原文: {url}"]
-          if source_url and source_url != url:
-              lines.append(f"- 内容来源: {source_url}")
-          lines.append(f"- 抓取时间: {fetched_at}")
-          lines.extend(["", "## 内容", ""])
-
-          if status == "error":
-              lines.append(f"抓取失败: {data.get('error', '')}")
-          else:
-              markdown = (data.get("markdown") or "").strip()
-              translate_error = data.get("translate_error")
-              if translate_error:
-                  lines.append(f"> ⚠️ 翻译失败,以下是原文: `{translate_error}`")
-                  lines.append("")
-              if not markdown:
-                  markdown = "内容未获取(页面可能需要 JS 渲染或登录后才能查看)"
-              elif source_url.startswith("https://web.archive.org/"):
-                  markdown += f"\n\n> 注:原文对自动化访问有限制,内容取自 Wayback Machine 快照 ({source_url})。"
-              if len(markdown) > COMMENT_LIMIT:
-                  markdown = markdown[:COMMENT_LIMIT].rstrip() + "\n\n<!-- 内容过长,已截断 -->"
-              lines.append(markdown)
-
-          body = "\n".join(lines).strip() + "\n"
-          with open("/tmp/comment.md", "w", encoding="utf-8") as fp:
-              fp.write(body)
-
-          subprocess.run(
-              ["gh", "issue", "comment", issue_number, "--repo", repo, "--body-file", "/tmp/comment.md"],
-              check=True,
-          )
-
-          if status == "success":
-              new_title = (data.get("title") or "").strip()
-              if new_title and new_title != url:
-                  if len(new_title) > 256:
-                      new_title = new_title[:255].rstrip() + "…"
-                  subprocess.run(
-                      ["gh", "issue", "edit", issue_number, "--repo", repo, "--title", new_title],
-                      check=True,
-                  )
-                  print(f"已更新标题: {new_title}")
-          PY
+        run: python3 scripts/issue_url_delivery.py publish
       - name: Save Codex execution evidence
         if: always()
         uses: actions/upload-artifact@v4

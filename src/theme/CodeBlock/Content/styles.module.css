@@ -3,3 +3,9 @@
 .block span { color: var(--light); }
 :global([data-theme='dark']) .block span { color: var(--dark); }
 @media print { .block code { white-space: pre-wrap; } }
+
+@media screen and (max-width: 640px) {
+  :global(pre[data-more-code]) {
+    mask-image: linear-gradient(to right, black calc(100% - 1.5rem), transparent);
+  }
+}

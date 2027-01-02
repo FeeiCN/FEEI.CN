@@ -256,7 +256,7 @@ async function check(browser, width, height, dark) {
   }
   await page.keyboard.press('Escape');
   console.log(width, dark ? '深色' : '浅色', '本次交互 Web Vitals', await page.evaluate(() => window.readingMetrics));
-  const next = page.locator('nav a[rel="next"]').first();
+  const next = page.getByRole('navigation', {name: '有理由的延伸阅读'}).getByRole('link').first();
   const target = await next.getAttribute('href');
   assert.ok(target);
   await page.evaluate(() => { window.readingRoot = window.docusaurusRoot; });
@@ -289,9 +289,15 @@ async function check(browser, width, height, dark) {
   const copied = await page.evaluate(() => navigator.clipboard.readText());
   assert.equal(copied.trim(), (await block.locator('code').textContent()).trim());
   if (mobile) {
-    const wrap = page.locator('.theme-code-block:has([data-highlight="shiki"]) button[aria-label*="换行"]').first();
+    const target = page.locator('.theme-code-block:has([data-highlight="shiki"]):has(button[aria-label*="换行"])').first();
+    const wrap = target.locator('button[aria-label*="换行"]');
+    await expect(target.locator('code')).toHaveCSS('white-space', 'pre-wrap');
+    const original = await target.locator('code').textContent();
     await wrap.click();
-    await expect(page.locator('code[data-highlight="shiki"][style*="pre-wrap"]').first()).toBeVisible();
+    await expect(target.locator('pre')).toHaveAttribute('data-more-code', '');
+    await wrap.click();
+    await expect(target.locator('code')).toHaveCSS('white-space', 'pre-wrap');
+    assert.equal(await target.locator('code').textContent(), original);
   }
   await goto('/hk-ipo-data/');
   const table = page.getByRole('table', {name: '港股打新交易明细'});
@@ -428,6 +434,10 @@ async function checkArticleDetails(page, goto, width, dark) {
   const byline = page.locator('.theme-doc-markdown [data-reading-meta]');
   await ready('/security-design/');
   await expect(byline).toHaveCount(0);
+  const related = page.getByRole('navigation', {name: '有理由的延伸阅读'});
+  await expect(related.getByRole('link')).toHaveCount(2);
+  await expect(related.getByRole('link', {name: /安全组织/})).toHaveAttribute('href', /\/security-organization\/?$/);
+  await expect(related.getByRole('link', {name: /安全度量与改进/})).toHaveAttribute('href', /\/security-effectiveness\/?$/);
   await expect(page.locator('.articleEnd p')).toContainText('演讲原图');
   const profile = 'https://github.com/FeeiCN';
   await expect(page.getByRole('link', {name: '在 GitHub 上关注我'})).toHaveAttribute('href', profile);

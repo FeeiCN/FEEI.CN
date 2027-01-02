@@ -19,7 +19,7 @@ import time
 import uuid
 
 ROOT = Path(__file__).resolve().parents[1]
-CODEX_VERSION = '0.164.0'
+CODEX_VERSION = '0.180.0'
 
 
 class CodexError(RuntimeError):

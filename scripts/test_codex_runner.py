@@ -127,7 +127,7 @@ class CodexRunnerTests(unittest.TestCase):
 import os, sys
 from pathlib import Path
 if '--version' in sys.argv:
-    print('codex-cli 0.164.0')
+    print('codex-cli 0.180.0')
     sys.exit(0)
 if os.environ.get('FAKE_FAIL'):
     sys.exit(9)

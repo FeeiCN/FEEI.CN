@@ -176,7 +176,7 @@ export const areas: Area[] = [
       question: '商家选择订单排序方式，为什么会改变查询语句的含义？',
       check: '核对排序选项与服务器允许的字段映射，检查输入能否改变查询结构。',
       terms: ['SQL 注入（SQLi）', 'NoSQL 注入', '命令注入', '模板注入', 'XSS（跨站脚本）', 'DOM XSS', 'CSRF（跨站请求伪造）', 'SSRF（服务器端请求伪造）', 'XXE（XML 外部实体）', 'LFI（本地文件包含）', '路径穿越', 'Header Injection（请求头注入）', 'HTTP 请求走私', 'Host Header 注入', '开放重定向', 'CORS 跨域配置错误', '反序列化', '任意文件上传', '访问控制绕过', 'IDOR（不安全直接对象引用）', '任意文件读取', '文件包含', '命令执行', 'URL 跳转', '正则表达式拒绝服务'],
-      links: [['订单查询', '/software-engineering#订单查询'], ['SQL 注入', '/sql-injection'], ['SSRF', '/ssrf'], ['CSRF', '/csrf'], ['文件上传', '/file-upload'], ['文件读取', '/arbitrary-file-read'], ['文件包含', '/file-inclusion'], ['命令执行', '/rce'], ['GitLab Exif', '/gitlab-exif-rce'], ['Flask', '/flask-security']],
+      links: [['SQL 注入', '/sql-injection'], ['SSRF', '/ssrf'], ['CSRF', '/csrf'], ['文件上传', '/file-upload'], ['文件读取', '/arbitrary-file-read'], ['文件包含', '/file-inclusion'], ['命令执行', '/rce'], ['GitLab Exif', '/gitlab-exif-rce'], ['Flask', '/flask-security']],
     },
     {
       id: 'api-攻击', label: 'API 越权', aliases: [],
@@ -247,7 +247,7 @@ export const areas: Area[] = [
       question: '别的网站能发起请求，也能读到结果吗？',
       check: '分别检查服务端如何确认操作意愿、浏览器允许哪些来源读取响应。',
       terms: ['CORS 跨域读取', '供应链 JS 投毒', '第三方统计脚本污染', '浏览器扩展攻击', 'DOM XSS', '点击劫持', 'WebSocket 滥用', 'Service Worker 滥用', '前端配置泄漏', 'Source Map 泄漏', 'CSP 配置缺失', '前端路由鉴权绕过', '跨窗口消息滥用'],
-      links: [['跨域与登录', '/software-engineering#客户端与跨域'], ['XSS', '/xss'], ['CSRF', '/csrf'], ['URL 跳转', '/open-redirect']],
+      links: [['XSS', '/xss'], ['CSRF', '/csrf'], ['URL 跳转', '/open-redirect']],
     },
     {
       id: '内容安全攻击', label: '内容滥用', aliases: [],
@@ -293,7 +293,7 @@ export const areas: Area[] = [
       question: '同一笔退款在重试后会多退一次吗？',
       check: '按原交易号核对退款流水、优惠分摊与实际到账，区分重试和新申请。',
       terms: ['爬虫', '撞库', '扫号', 'API 批量遍历', '参数枚举', 'GraphQL 过度查询', '搜索接口滥用', '导出接口滥用', '短信轰炸', '邮件轰炸', '评论消息轰炸', '通知通道引流', '注册通道滥用', '试用资源滥用', '外部渠道拉新作弊', '扫村', '设备农场', '模拟器集群', '代理 IP 池', '自动化脚本绕过', 'AB 实验质量探测', '假货', '欺诈', '违禁', '劣质', '侵权', '违反广告法', '广告引流', '垃圾消息', '违规沟通', '红包抢购', '优惠券抢购', '刷单', '恶意拍单', '退款欺诈', '买真退假', '恶评', '恶退', '恶赔', '骗保', '贷款资料伪造'],
-      links: [['业务逻辑', '/logic-flaw'], ['新人券与退款', '/software-engineering']],
+      links: [['业务逻辑', '/logic-flaw'], ['用户搜索与权限', '/software-engineering#风险判断']],
     },
   ]},
   {id: '身份与权限攻击', label: '身份与权限', icon: 'lock-icon', topics: [
@@ -337,7 +337,7 @@ export const areas: Area[] = [
       question: '手机号码换了主人，旧账户会跟着转移吗？',
       check: '对照历史绑定关系、身份复核与恢复通知，检查改绑是否经过本人确认。',
       terms: ['账户盗用', '手机转卖', '熟人作案', '法人变更', '人脸突破', '店铺买卖', '店铺租借', '虚假认证', '身份冒用', '新开店商户保证金欺诈', '粉丝操控', '抢购账号池'],
-      links: [['手机号与会员身份', '/software-engineering#日志与排障']],
+      links: [['手机号与历史身份', '/software-engineering#日志与排障']],
     },
     {
       id: 'ad-与企业内网身份攻击', label: '企业内网身份', aliases: [],

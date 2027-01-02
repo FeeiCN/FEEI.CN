@@ -437,6 +437,24 @@ class PersonalResearchTests(unittest.TestCase):
         with patch.object(evidence, 'source_snapshots', return_value={evidence.FLOAT: {}}):
             self.assertIsNone(evidence.boundary_evidence(state))
 
+    def test_independent_lookup_binds_topic_url_and_exact_quote(self):
+        url = self.item['sources'][0]
+        questions = [dict(topic='test', title='合成样本', sources=[url])]
+        request = dict(items=[dict(topic='test', url=url, term='rounding')])
+        text = 'A rounding error can change a boundary decision.'
+        response = dict(items=[dict(topic='test', quote=text, counterexample='边界条件会误判。', alternative='输入精度变化。')])
+        with patch('research.sources.extract', return_value=text) as read:
+            objections, evidence = research.live_challenge(questions, Mock(side_effect=[request, response]))
+            read.assert_called_once_with(url)
+            self.assertEqual(objections['items'][0]['sources'], [url])
+            self.assertEqual(evidence[0]['quote'], text)
+            response['items'][0]['quote'] = text + ' invented'
+            with self.assertRaisesRegex(research.Rejected, 'quote_mismatch'):
+                research.live_challenge(questions, Mock(side_effect=[request, response]))
+        with patch('research.sources.extract', return_value=None):
+            with self.assertRaisesRegex(research.Rejected, 'lookup_missing'):
+                research.live_challenge(questions, Mock(return_value=request))
+
     def test_local_private_review(self):
         home = Path(self.temp.name)
         with patch.dict(os.environ, {'HOME': str(home), 'CI': 'true'}):

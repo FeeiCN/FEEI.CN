@@ -66,7 +66,7 @@ CHECKS = record({key: {'type': 'boolean'} for key in (
 
 
 STAGES = ('research', 'baseline', 'forecast', 'verify-range', 'format-public',
-          'review-public', 'challenge-range', 'challenge', 'adjudicate')
+          'review-public', 'challenge-range', 'challenge', 'challenge-lookup', 'challenge-cite', 'adjudicate')
 
 
 def stage(name):
@@ -340,6 +340,49 @@ def challenge_range_trial(executor, evidence):
                        'alternative': response['alternative'], 'sources': references}]}
 
 
+def live_challenge(questions, executor):
+    """Let the independent reviewer select passages, then verify each quote against a fresh read."""
+    from research.evidence import TOPIC
+    from research.sources import extract
+    allowed = list(dict.fromkeys(url for q in questions for url in q['sources']))
+    if any(q['topic'] == TOPIC for q in questions):
+        allowed.append('https://peps.python.org/pep-0485/')
+    for url in allowed:
+        public_url(url)
+    queries = record({'items': array(record({'topic': TEXT, 'url': choice(allowed), 'term': TEXT}))})
+    requests = executor('challenge-lookup', stage('challenge-lookup') + json.dumps(
+        dict(questions=questions, allowed=allowed), ensure_ascii=False), queries)
+    validate_shape(requests, queries)
+    topics = [q['topic'] for q in questions]
+    if [r['topic'] for r in requests['items']] != topics:
+        raise Rejected('challenge_lookup_coverage')
+    hits = []
+    for request in requests['items']:
+        if request['url'] not in allowed:
+            raise Rejected('challenge_lookup_source')
+        term = request['term'].strip()
+        page = extract(request['url'])
+        if not page or not 3 <= len(term) <= 80 or term.lower() not in page.lower():
+            raise Rejected('challenge_lookup_missing')
+        pos = page.lower().index(term.lower())
+        hits.append(dict(**request, passage=page[max(0, pos - 600):pos + 1500]))
+    schema = record({'items': array(record(fields('topic', 'quote', 'counterexample', 'alternative')))})
+    reply = executor('challenge-cite', stage('challenge-cite') + json.dumps(
+        dict(questions=questions, hits=hits), ensure_ascii=False), schema)
+    validate_shape(reply, schema)
+    if [item['topic'] for item in reply['items']] != topics:
+        raise Rejected('challenge_quote_coverage')
+    objections, evidence = [], []
+    for item, hit in zip(reply['items'], hits):
+        quote = item['quote'].strip()
+        if not 20 <= len(quote) <= 180 or quote not in hit['passage']:
+            raise Rejected('challenge_quote_mismatch')
+        objections.append(dict(topic=item['topic'], counterexample=item['counterexample'],
+                               alternative=item['alternative'], sources=[hit['url']]))
+        evidence.append(dict(topic=item['topic'], source=hit['url'], quote=quote, passage=hit['passage']))
+    return {'items': objections}, evidence
+
+
 def execute(prompt, context, executor):
     state = context['research']
     if context['history_errors'] or 'incomplete' in context.get('history_scope', ''):
@@ -403,6 +446,10 @@ def execute(prompt, context, executor):
                                '本次检验距离更近与超过区间的差别，独立程序和模型已核对样本数量及反例季度集合。'
                                '核查五组筛选结果，不把反例集当成全样本。原始网页只作历史出处。')
         objections = executor('challenge', stage('challenge') + json.dumps(independent, ensure_ascii=False), OBJECTIONS)
+        if (not offline_trial and [item['topic'] for item in objections['items']] == [q['topic'] for q in questions]
+                and any(not item['sources'] for item in objections['items'])):
+            print('[personal-research] independent_live_lookup', flush=True)
+            objections, packet['challenge_evidence'] = live_challenge(questions, executor)
         check_objections(candidate, objections)
         packet['objections'] = objections
         packet['extracts'] = extracts

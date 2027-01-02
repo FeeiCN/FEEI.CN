@@ -30,11 +30,10 @@ const CATEGORY_ICONS: Record<string, string> = {
 };
 
 const DEFENSE_GROUPS = [
-  {label: '身份与权限', slugs: ['/password-security', '/gugu', '/ai-agent-tool-security', '/agent-authorization-revocation']},
-  {label: '应用与接口', slugs: ['/api-security', '/encrypted-resource-id', '/aop-security', '/llm-application-security', '/ai-model-alignment-output-security']},
-  {label: '数据与凭据', slugs: ['/ai-data-knowledge-security', '/ai-privacy-confidentiality', '/ai-crown-jewels-infrastructure-security', '/ai-model-supply-chain-security']},
+  {label: '身份与权限', slugs: ['/password-security', '/gugu', '/ai-agent-tool-security', '/agent-authorization-revocation', '/agent-authorization-outage', '/access-revocation', '/agent-tool-change-approval']},
+  {label: '应用与接口', slugs: ['/api-security', '/encrypted-resource-id', '/aop-security', '/llm-application-security', '/ai-model-alignment-output-security', '/proxy-client-identity', '/security-failure-modes']},
+  {label: '数据与凭据', slugs: ['/ai-data-knowledge-security', '/ai-privacy-confidentiality', '/ai-crown-jewels-infrastructure-security', '/ai-model-supply-chain-security', '/tenant-data-isolation', '/mcp-per-call-data-isolation']},
   {label: '终端与办公', slugs: ['/office-security', '/email-security', '/redefining-payment-security-in-the-ai-era']},
-  {label: '监测与响应', slugs: ['/ai-security-monitoring-response']},
 ];
 
 const SOFTWARE_TOOLS = new Set([
@@ -127,6 +126,10 @@ export function attachDocFrontMatterToSidebar<
       const [item] = items.splice(index, 1);
       return item.type === 'category' ? {...item, items: [...(item.items ?? [])]} : item;
     };
+    const group = (label: string, items: SidebarItemWithProps[], landing?: SidebarItemWithProps): SidebarItemWithProps => ({
+      type: 'category', label, collapsible: true, collapsed: true, items,
+      ...(landing ? {link: {type: 'doc', id: landing.id}} : {}),
+    });
     const remaining = [...roots];
     const overview = take(remaining, '/security-engineering');
     const aiDefense = take(remaining, '/enterprise-ai-defense');
@@ -136,14 +139,36 @@ export function attachDocFrontMatterToSidebar<
     const attacks = take(threatItems, '/attack-techniques');
     attacks.items = [{type: 'doc', id: threats.link?.id, label: '安全威胁与风险判断'}, ...threatItems, ...(attacks.items ?? [])];
 
+    // Keep historical URLs while placing validation reports beside their technical topics.
+    const cases = [
+      {topic: '/sql-injection', slugs: ['/cms-file-upload', '/platform-sqli', '/website-builder-sqli', '/ssrf-getshell']},
+      {topic: '/github-security', slugs: ['/github-leak-getshell', '/site-getshell']},
+    ];
+    for (const {topic, slugs} of cases) {
+      const index = attacks.items.findIndex(item => item.items?.some(child => docSlug(child) === topic));
+      if (index < 0) throw new Error(`安全导航缺少技术分组 ${topic}`);
+      const category = attacks.items[index];
+      const reports = slugs.map(slug => take(incidents.items ?? [], slug));
+      attacks.items[index] = {...category, label: topic === '/sql-injection' ? 'Web 与服务端' : category.label, items: [...(category.items ?? []), group('漏洞案例分析', reports)]};
+    }
+
+    const organization = take(remaining, '/security-organization');
+    const governance = organization.items ?? [];
+    const talent = take(governance, '/security-talent');
+    organization.items = [
+      take(governance, '/security-responsibilities'),
+      take(governance, '/security-processes'),
+      take(governance, '/security-planning'),
+      group('人才与团队', [take(governance, '/sig')], talent),
+      take(governance, '/ai-risk-governance'),
+      ...governance,
+    ];
+
     const abilities = take(remaining, '/security-system');
     const framework = take(abilities.items ?? [], '/security-framework');
     const paradigms = take(framework.items ?? [], '/security-paradigms');
-    const software = take(remaining, '/software-engineering');
-    const resources = groupSoftwareTools(software.items ?? []);
-    remaining.push({type: 'doc', id: software.link?.id});
     const research = {
-      type: 'category', label: '专题研究', collapsed: true, collapsible: true,
+      type: 'category', label: 'AI 安全专题', collapsed: true, collapsible: true,
       items: [{...take(remaining, '/ai-security'), label: 'AI 安全专题导读'}, aiDefense],
     };
     const design = {
@@ -151,39 +176,57 @@ export function attachDocFrontMatterToSidebar<
       link: {type: 'doc', id: take(remaining, '/security-design').id},
       items: [
         take(remaining, '/security-goals'),
+        take(remaining, '/threat-modeling'),
         {...paradigms, label: '安全范式', collapsed: true},
         {...framework, label: '安全框架'},
+        take(remaining, '/security-architecture'),
       ],
     };
     const topics = abilities.items ?? [];
     const risk = take(topics, '/security-risk-discovery');
     const defense = take(topics, '/security-defense');
-    const section = (label: string, anchor = label) => ({type: 'link', label, href: `/security-system#${encodeURIComponent(anchor)}`});
-    const responseSlugs = new Set(['/ai-security-monitoring-response', '/security-monitoring-validation']);
-    const isResponse = (item: SidebarItemWithProps) => responseSlugs.has(docSlug(item) ?? '');
-    const response = defense.items?.filter(isResponse) ?? [];
-    defense.items = defense.items?.filter(item => !isResponse(item));
+    const assetOverview = take(topics, '/security-assets');
+    const riskArticles = risk.items ?? [];
+    const assetManagement = take(riskArticles, '/security-asset-discovery');
+    risk.items = [
+      group('增量风险与默认安全', [
+        {...take(riskArticles, '/devsec-checklist'), label: '研发安全检查项'},
+        take(riskArticles, '/cobra'),
+      ]),
+      group('存量风险与持续安全', [
+        {...take(riskArticles, '/gsil'), label: 'GitHub 敏感信息泄漏监控'},
+        take(riskArticles, '/github-sensitive-data-response'),
+      ]),
+      group('通用方法与实践', [take(riskArticles, '/vuln-discovery'), ...riskArticles]),
+    ];
+    const compliance = take(topics, '/cybersecurity-laws');
+    const materials = compliance.items ?? [];
+    const indexes = [take(materials, '/cybersecurity-legal-reference'), take(materials, '/compliance-standard-source-index')];
+    const certification = take(materials, '/cybersecurity-certification-assessment-qualification');
+    const enforcement = take(materials, '/security-compliance-enforcement-cases');
+    compliance.items = [
+      group('法规与标准', materials), {...certification, label: '认证与测评'},
+      {...enforcement, label: '处罚案例库'}, group('法规与标准索引', indexes),
+    ];
+    const response = ['/security-monitoring-validation', '/ai-security-monitoring-response', '/cyber-recovery']
+      .map(slug => take(defense.items ?? [], slug));
     abilities.items = [
-      section('安全资产画像'),
-      section('安全情报'),
-      {...risk, label: '风险发现与治理', items: [
-        section('增量风险与默认安全', '默认安全'), section('存量风险与持续安全', '持续安全'), ...(risk.items ?? []),
-      ]},
+      group('安全资产画像', [assetManagement], assetOverview),
+      take(topics, '/security-intelligence'),
+      {...risk, label: '风险发现与治理'},
       {...defense, label: '可信纵深防御'},
-      {type: 'category', label: '威胁感知与响应', collapsible: true, collapsed: true,
-        items: [section('威胁感知与响应概述', '威胁感知响应'), ...response]},
+      group('威胁感知与响应', response, take(topics, '/security-response')),
       take(topics, '/security-drill'),
-      {...take(topics, '/cybersecurity-laws'), label: '安全合规'},
+      {...compliance, label: '安全合规'},
+      take(remaining, '/security-effectiveness'),
       ...topics,
     ];
-    remaining.push(incidents, attacks, design, abilities);
+    remaining.push(incidents, attacks, design, organization, abilities);
     const chapters = securityChapters.map(({slug, label}) => {
       const item = take(remaining, slug);
       return item.type === 'category' ? {...item, label, collapsed: true} : {...item, label};
     });
-    return [overview, ...chapters, research,
-      {type: 'category', label: '技术资料', collapsible: true, collapsed: true, items: resources},
-      ...remaining];
+    return [overview, ...chapters, research, ...remaining];
   }
 
   function groupSoftwareTools(children: SidebarItemWithProps[]): SidebarItemWithProps[] {
@@ -296,7 +339,7 @@ export function attachDocFrontMatterToSidebar<
 
       let children = docSlug(item) === '/security-defense'
         ? groupDefenseArticles(originalChildren)
-        : docSlug(item) === '/software-engineering' ? groupSoftwareTools(originalChildren) : originalChildren;
+        : item.label === '技术资料' ? groupSoftwareTools(originalChildren) : originalChildren;
 
       if (item.link?.type === 'doc' && item.link.id) {
         nextItem.customProps = applyDocFields(item, item.link.id);

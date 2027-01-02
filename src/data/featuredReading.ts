@@ -37,8 +37,8 @@ export function nextReadingForPath(path: string) {
 }
 
 export const readingDestinations: Record<string, {title: string; description: string}> = {
-  '/security-organization': {title: '安全组织', description: '付款出现异常时，谁能叫停交易，谁负责决定何时恢复？'},
-  '/security-effectiveness': {title: '安全度量与改进', description: '用演练和版本复测，判断新加的防线是否真的有效。'},
+  '/security-organization': {title: '安全组织与治理', description: '付款出现异常时，谁能叫停交易，谁负责决定何时恢复？'},
+  '/security-effectiveness': {title: '安全度量与持续改进', description: '对照同一批业务，判断改动有没有减少损失和误拦。'},
   '/security-goals': {title: '安全目标', description: '银行官网不经手交易，为什么也值得重点保障？'},
   '/security-design': {title: '安全体系设计', description: '从一笔付款出发，逐步确定防线、架构和组织分工。'},
   '/agent-tool-change-approval': {title: 'Agent 工具变更后，原来的审批还有效吗', description: '工具更新后，核对原来的授权还能覆盖哪些操作。'},

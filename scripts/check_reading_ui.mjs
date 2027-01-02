@@ -467,7 +467,7 @@ async function checkArticleDetails(page, goto, width, dark) {
   const related = page.getByRole('navigation', {name: '有理由的延伸阅读'});
   await expect(related.getByRole('link')).toHaveCount(2);
   await expect(related.getByRole('link', {name: /安全组织/})).toHaveAttribute('href', /\/security-organization\/?$/);
-  await expect(related.getByRole('link', {name: /安全度量与改进/})).toHaveAttribute('href', /\/security-effectiveness\/?$/);
+  await expect(related.getByRole('link', {name: /安全度量与持续改进/})).toHaveAttribute('href', /\/security-effectiveness\/?$/);
   await expect(page.locator('.articleEnd p')).toContainText('演讲原图');
   const profile = 'https://github.com/FeeiCN';
   await expect(page.getByRole('link', {name: '在 GitHub 上关注我'})).toHaveAttribute('href', profile);

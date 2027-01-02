@@ -7,7 +7,7 @@ import subprocess
 import sys
 import time
 
-from codex_runner import CODEX_VERSION, validate_shape
+from codex_runner import validate_shape
 
 
 class StartUnavailable(RuntimeError):
@@ -60,7 +60,7 @@ def drive(reader, writer, request, evidence):
     resume_id = request.get('resume_id')
     evidence.update(status='starting', turns=0, resumed=bool(resume_id),
                     objective_sha256=hashlib.sha256(request['objective'].encode()).hexdigest())
-    call(1, 'initialize', clientInfo={'name': 'codex_exec', 'version': CODEX_VERSION},
+    call(1, 'initialize', clientInfo={'name': 'codex_exec', 'version': request['cli_version']},
          capabilities={'experimentalApi': True})
     for line in reader:
         message = json.loads(line)

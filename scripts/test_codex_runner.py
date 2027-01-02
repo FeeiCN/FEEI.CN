@@ -18,7 +18,7 @@ class CodexRunnerTests(unittest.TestCase):
         env = patch.dict(os.environ, {'GITHUB_ACTIONS': 'false', 'GITHUB_STEP_SUMMARY': ''})
         env.start()
         self.addCleanup(env.stop)
-        version = patch.object(runner, 'cli_version', return_value='codex-cli ' + runner.CODEX_VERSION)
+        version = patch.object(runner, 'cli_version', return_value='codex-cli 1.2.3')
         version.start()
         self.addCleanup(version.stop)
         self.folder = tempfile.TemporaryDirectory()
@@ -39,17 +39,21 @@ class CodexRunnerTests(unittest.TestCase):
         self.output.write_text('{"ok":true}')
         return subprocess.CompletedProcess(command, 0)
 
-    def test_install_reuses_the_exact_pinned_version(self):
-        with patch('sys.argv', ['codex_runner.py', 'install']), patch.object(runner.subprocess, 'run') as install:
+    def test_install_always_requests_latest_and_rechecks_binary(self):
+        with patch('sys.argv', ['codex_runner.py', 'install']), \
+                patch.object(runner.subprocess, 'check_output', return_value='1.2.3\n') as lookup, \
+                patch.object(runner.subprocess, 'run') as install:
             self.assertEqual(runner.main(), 0)
-            install.assert_not_called()
+            self.assertEqual(lookup.call_args.args[0], ['npm', 'view', '@openai/codex', 'dist-tags.latest', '--prefer-online'])
+            install.assert_called_once_with(['npm', 'install', '--global', '--prefer-online', '@openai/codex@latest'],
+                                            check=True, timeout=180)
+            runner.cli_version.cache_clear.assert_called_once()
 
-    def test_install_replaces_other_versions_and_rechecks_after_install(self):
-        with patch('sys.argv', ['codex_runner.py', 'install']), patch.object(runner.subprocess, 'run') as install:
-            with patch.object(runner, 'cli_version', side_effect=['unknown', 'codex-cli ' + runner.CODEX_VERSION]) as version:
-                self.assertEqual(runner.main(), 0)
-                install.assert_called_once()
-                version.cache_clear.assert_called_once()
+    def test_install_rejects_stale_binary_on_path(self):
+        with patch('sys.argv', ['codex_runner.py', 'install']), \
+                patch.object(runner.subprocess, 'check_output', return_value='1.2.4'), \
+                patch.object(runner.subprocess, 'run'), self.assertRaisesRegex(ValueError, '版本不符'):
+            runner.main()
 
     def test_default_is_readonly_and_credentials_are_not_command_arguments(self):
         with patch.dict(os.environ, {'OPENAI_BASE_URL': 'https://proxy.example/v1/',
@@ -127,7 +131,7 @@ class CodexRunnerTests(unittest.TestCase):
 import os, sys
 from pathlib import Path
 if '--version' in sys.argv:
-    print('codex-cli 0.180.0')
+    print('codex-cli 1.2.3')
     sys.exit(0)
 if os.environ.get('FAKE_FAIL'):
     sys.exit(9)
@@ -171,14 +175,14 @@ Path(sys.argv[sys.argv.index('--output-last-message') + 1]).write_text('{"ok":tr
         record = json.loads(next((self.root / 'codex-executions').glob('*.json')).read_text())
         self.assertEqual(record['status'], 'completed')
         self.assertEqual(record['attempt'], 2)
-        self.assertEqual(record['cli_version'], 'codex-cli ' + runner.CODEX_VERSION)
+        self.assertEqual(record['cli_version'], 'codex-cli 1.2.3')
         self.assertEqual(len(record['prompt_sha256']), 64)
         self.assertEqual(record['prompt_chars'], len('test prompt'))
         self.assertEqual(record['objective_chars'], 0)
         self.assertNotIn('test prompt', json.dumps(record))
         self.assertNotIn('private-test-key', json.dumps(record))
 
-    def test_online_missing_connection_or_wrong_version_fails_before_execution(self):
+    def test_online_missing_connection_or_unknown_version_fails_before_execution(self):
         env = {'GITHUB_ACTIONS': 'true', 'OPENAI_MODEL': 'configured',
                'OPENAI_BASE_URL': 'https://proxy.example/v1', 'OPENAI_API_KEY': ''}
         with patch.dict(os.environ, env), patch.object(runner, 'run_process') as call:
@@ -186,7 +190,7 @@ Path(sys.argv[sys.argv.index('--output-last-message') + 1]).write_text('{"ok":tr
                 self.invoke()
             call.assert_not_called()
         env['OPENAI_API_KEY'] = 'private-test-key'
-        with patch.dict(os.environ, env), patch.object(runner, 'cli_version', return_value='codex-cli 0.0.0'), \
+        with patch.dict(os.environ, env), patch.object(runner, 'cli_version', return_value='unknown'), \
                 patch.object(runner, 'run_process') as call:
             with self.assertRaisesRegex(ValueError, '版本'):
                 self.invoke()

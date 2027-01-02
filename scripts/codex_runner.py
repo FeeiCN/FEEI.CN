@@ -19,7 +19,6 @@ import time
 import uuid
 
 ROOT = Path(__file__).resolve().parents[1]
-CODEX_VERSION = '0.180.0'
 
 
 class CodexError(RuntimeError):
@@ -164,7 +163,7 @@ def run_codex(prompt, *, output, timeout, cwd=ROOT, schema=None, permissions=Non
         'prompt_sha256': hashlib.sha256(prompt.encode()).hexdigest(),
         'prompt_chars': len(prompt), 'objective_chars': len(native_goal or ''),
         'permissions_sha256': hashlib.sha256((permissions or sandbox).encode()).hexdigest(),
-        'cli_version': cli_version(binary), 'expected_cli_version': CODEX_VERSION,
+        'cli_version': cli_version(binary),
         'model': selected_model, 'reasoning_effort': effort, 'schema': schema is not None,
         'allow_shell': allow_shell, 'mode': 'goal' if native_goal is not None else 'exec',
         'run_id': os.environ.get('GITHUB_RUN_ID'), 'run_attempt': os.environ.get('GITHUB_RUN_ATTEMPT'),
@@ -185,8 +184,8 @@ def run_codex(prompt, *, output, timeout, cwd=ROOT, schema=None, permissions=Non
         if os.environ.get('GITHUB_ACTIONS') == 'true':
             if any(not os.environ.get(key, '').strip() for key in ('OPENAI_API_KEY', 'OPENAI_BASE_URL')) or not selected_model:
                 raise ValueError('线上模型连接配置不完整')
-            if record['cli_version'] != 'codex-cli ' + CODEX_VERSION:
-                raise ValueError('Codex CLI 版本与已验证版本不一致')
+            if record['cli_version'] == 'unknown':
+                raise ValueError('无法识别 Codex CLI 版本')
         config = {'model_reasoning_effort': effort}
         if not allow_shell:
             config['features.shell_tool'] = False
@@ -245,6 +244,7 @@ def run_codex(prompt, *, output, timeout, cwd=ROOT, schema=None, permissions=Non
             if native_goal is not None:
                 private = Path(stack.enter_context(tempfile.TemporaryDirectory(dir=directory.parent)))
                 payload = json.dumps({'directory': str(private), 'objective': native_goal, 'profile': profile,
+                                      'cli_version': record['cli_version'].removeprefix('codex-cli '),
                                       'session': str(goal_session or private), 'resume': stage == 'improve' and attempt > 1,
                                       'schema': json.loads(Path(schema).read_text()), 'model': selected_model,
                                       'max_bytes': max_bytes}, ensure_ascii=False)
@@ -306,14 +306,16 @@ def run_codex(prompt, *, output, timeout, cwd=ROOT, schema=None, permissions=Non
 
 def main():
     if sys.argv[1:] == ['install']:
-        if cli_version('codex') == 'codex-cli ' + CODEX_VERSION:
-            print('复用已安装的 codex-cli ' + CODEX_VERSION)
-            return 0
-        subprocess.run(['npm', 'install', '--global', '@openai/codex@' + CODEX_VERSION], check=True, timeout=180)
+        latest = subprocess.check_output(['npm', 'view', '@openai/codex', 'dist-tags.latest', '--prefer-online'],
+                                         text=True, timeout=60).strip()
+        if not re.fullmatch(r'\d+\.\d+\.\d+', latest):
+            raise ValueError('无法识别 npm 上的 Codex CLI 最新版本')
+        subprocess.run(['npm', 'install', '--global', '--prefer-online', '@openai/codex@latest'],
+                       check=True, timeout=180)
         cli_version.cache_clear()
         version = cli_version('codex')
-        if version != 'codex-cli ' + CODEX_VERSION:
-            raise ValueError('Codex CLI 安装后版本不符')
+        if version != 'codex-cli ' + latest:
+            raise ValueError(f'Codex CLI 安装后版本不符，预期 {latest}，实际 {version}')
         print(version)
         return 0
     parser = argparse.ArgumentParser(description=__doc__)

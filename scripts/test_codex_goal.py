@@ -16,7 +16,7 @@ import run_automation_task as runner
 
 class NativeGoalTests(unittest.TestCase):
     def setUp(self):
-        self.request = {'model': 'configured', 'profile': 'automation', 'objective': '核实验收条件',
+        self.request = {'cli_version': '1.2.3', 'model': 'configured', 'profile': 'automation', 'objective': '核实验收条件',
                         'schema': runner.object_schema({'value': runner.TEXT}), 'max_bytes': 1000}
         self.started = {'id': 2, 'result': {
             'thread': {'id': 'thread'}, 'model': 'configured', 'cwd': str(Path.cwd()),
@@ -47,7 +47,7 @@ class NativeGoalTests(unittest.TestCase):
                             invalid, self.submit, self.event('completed'), self.state(5, 'complete'))
         self.assertEqual(json.loads(result[0]), {'value': 'ok'})
         calls = [json.loads(line) for line in self.sent.getvalue().splitlines()]
-        self.assertEqual(calls[0]['params']['clientInfo'], {'name': 'codex_exec', 'version': codex_runner.CODEX_VERSION})
+        self.assertEqual(calls[0]['params']['clientInfo'], {'name': 'codex_exec', 'version': '1.2.3'})
         self.assertEqual([c['method'] for c in calls if 'method' in c],
                          ['initialize', 'initialized', 'thread/start', 'thread/goal/set',
                           'thread/goal/get', 'thread/goal/get'])
@@ -174,13 +174,14 @@ class NativeGoalTests(unittest.TestCase):
                 self.assertEqual((out / 'goal-task.md').read_text(), '阶段要求')
                 request = json.loads(kwargs['input'])
                 self.assertIn('本轮长期目标', request['objective'])
+                self.assertEqual(request['cli_version'], '2.3.4')
                 self.private = Path(request['directory'])
                 (self.private / 'candidate.json').write_text('{"value":"ok"}')
                 (self.private / 'evidence.json').write_text('{"status":"complete","turns":2}')
                 return subprocess.CompletedProcess(command, 0)
 
             with patch.object(codex_runner, 'run_process', side_effect=simulate), \
-                    patch.object(codex_runner, 'cli_version', return_value='test'):
+                    patch.object(codex_runner, 'cli_version', return_value='codex-cli 2.3.4'):
                 execute = runner.CodexExecutor(out, target=goals.target('decision-support', tasks.prompt))
                 self.assertEqual(execute('improve', '阶段要求', self.request['schema']), {'value': 'ok'})
             self.assertFalse(self.private.exists())

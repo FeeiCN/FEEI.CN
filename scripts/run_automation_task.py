@@ -291,6 +291,9 @@ def execute(task_id, out, executor):
             validate_result({'id': task_id}, candidate, out)
         review_prompt = goal_review(task_id)
         result = goals.execute(base, executor, schema, check, review_prompt=review_prompt)
+        if os.getenv('TASK_DELIVERY') == 'reviewed':
+            from conversation import digest as receipt
+            (Path(os.environ['RUNNER_TEMP']) / 'review.sha256').write_text(receipt(result))
         save(out, 'result.json', result)
         return result
     if task_id == 'weekly-reading-review':
@@ -347,7 +350,7 @@ def execute(task_id, out, executor):
         goal.update(state=state, stop_reason=reason, selected_version=selected)
         result = json.loads(json.dumps(result))
         if state == 'ready':
-            next_step = '等待独立构建验证' if automatic else '等待本人确认'
+            next_step = '等待独立构建验证' if automatic or os.getenv('TASK_DELIVERY') == 'reviewed' else '等待本人确认'
             result['audit']['summary'] += f'；完成 {len(reviews)} 次模型审稿、{len(versions) - 1} 轮修订，{next_step}。'
         checkpoint()
         save(out, 'result.json', result)
@@ -475,7 +478,7 @@ def execute(task_id, out, executor):
             reviews.append(review)
             checkpoint()
             if ready and not markup:
-                reason = '已通过审稿，等待独立构建验证' if automatic else '当前稿件通过具体问题复核，等待本人审阅'
+                reason = '已通过审稿，等待独立构建验证' if automatic or os.getenv('TASK_DELIVERY') == 'reviewed' else '当前稿件通过具体问题复核，等待本人审阅'
                 return finish(current, 'ready', reason, candidate)
             if round_number == MAX_REVISIONS:
                 break

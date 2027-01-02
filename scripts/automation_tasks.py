@@ -19,6 +19,8 @@ from zoneinfo import ZoneInfo
 
 import yaml
 import task_registry
+import private_archive
+import reviewed_publication as publication
 import prompt_audit
 from prompt_parts import SKILLS, START, END, fragment
 import personal_research
@@ -311,6 +313,14 @@ def show_prompts(selected, show, *, snapshot=False, compare=None):
         raise ValueError('没有匹配的任务或研究方向')
 
 
+def channel(task):
+    if task == defense.TASK:
+        return defense.DELIVERY
+    if task in private_archive.PRIVATE:
+        return 'private'
+    return 'reviewed' if task in publication.PUBLIC else 'issue'
+
+
 def check():
     entries = tasks()
     if not entries or len({t['id'] for t in entries}) != len(entries):
@@ -327,7 +337,7 @@ def check():
             raise ValueError('任务 ID 格式无效')
         if not isinstance(t['prompt_source'], str) or not t['prompt_source']:
             raise ValueError(f"{t['id']}: 缺少提示词路径")
-        if t['delivery'] != (defense.DELIVERY if t['id'] == defense.TASK else 'issue'):
+        if t['delivery'] != channel(t['id']):
             raise ValueError(f"{t['id']}: 无效的交付类型")
         try:
             route_count += sum(1 for _ in prompt_routes(t))
@@ -356,8 +366,8 @@ def destination(t):
     if t.get('id') == defense.TASK:
         if t['delivery'] != defense.DELIVERY:
             raise ValueError('安全架构与防御创新必须独立验证后交付')
-    elif t['delivery'] != 'issue':
-        raise ValueError('任务仅支持当前仓库 Issue 交付')
+    elif t['delivery'] != channel(t.get('id')):
+        raise ValueError('任务交付渠道不一致')
     return os.environ['GITHUB_REPOSITORY']
 
 
@@ -467,6 +477,8 @@ def prepare(t, out):
     history = read_task_history(repo, source)
     related = related_task_history(repo, t['id'])
     previous = history['issues']
+    if t.get('delivery') == 'reviewed':
+        previous = publication.history(ROOT, t['id'], repo) + previous
     history_scope = history['scope']
     context = {
         'time_utc': datetime.now(timezone.utc).isoformat(),
@@ -830,6 +842,10 @@ def deliver(t, out):
     repo = destination(t)
     if meta['delivery_repository'] != repo:
         raise ValueError('交付目的地发生变化')
+    if t.get('delivery') == 'reviewed' and re.search(
+            r'-----BEGIN [^-]*PRIVATE KEY|\b(?:github_pat_|gh[pousr]_|sk-)[\w-]{16,}',
+            json.dumps(result, ensure_ascii=False).replace('](/sk-telecom-usim-data-theft-incident)', '](/incident)')):
+        raise ValueError('可能包含敏感信息，停止交付')
     if t['id'] == 'hk-ipo-alerts':
         missing = [url for url in dict.fromkeys(result['sources']) if url not in report]
         if missing:
@@ -861,6 +877,13 @@ def deliver(t, out):
     if t['id'] == defense.TASK:
         defense.deliver(result, meta, out, ROOT)
         return
+    if t['id'] in private_archive.PRIVATE:
+        if status == 'completed' and os.getenv('GOAL_PREVIEW') != 'true':
+            private_archive.seal(t['id'], [dict(body=report)])
+        (out / 'metadata.json').write_text(json.dumps(dict(task_id=t['id'], status=status)))
+        if status == 'blocked':
+            raise ValueError('私有任务缺少必要条件，未公开正文')
+        return
     marker = f"<!-- automation-task:{t['id']} -->"
     digest = (hashlib.sha256(json.dumps({'report': report, 'files': result['files']}, ensure_ascii=False, sort_keys=True).encode()).hexdigest()
               if 'files' in result else hashlib.sha256(report.encode()).hexdigest())
@@ -885,6 +908,20 @@ def deliver(t, out):
         body += '\n数据同步后，回复“重做壁纸”即可。\n'
     elif t['id'] == personal_research.TASK:
         body += '\n只在此补充适合公开的证据或更正。研究结果不构成交易建议。\n'
+    preview = os.getenv('GOAL_PREVIEW') == 'true'
+    if t.get('delivery') == 'reviewed' and status == 'completed' and not duplicated and not preview:
+        queued = publication.seal(t['id'], result, meta, digest, out, ROOT)
+        if queued:
+            meta.update(status=status, duplicate=False, delivery_status='pending_verification',
+                        audit=result['audit'], source_count=len(set(result['sources'])))
+            (out / 'metadata.json').write_text(json.dumps(meta, ensure_ascii=False))
+            (out / 'report.md').write_text(report)
+            if goals.checkpoint(t['id'], meta):
+                with open(os.environ['GITHUB_OUTPUT'], 'a') as handle:
+                    handle.write('goal_record=true\n')
+            return
+        if t['id'] in ('personal-research', 'decision-support'):
+            raise ValueError('公开范围校验未通过，不交付正文')
     if status == 'completed' and result.get('files'):
         import conversation
         session_id = repo + '/reports/' + t['id'] + '/' + digest

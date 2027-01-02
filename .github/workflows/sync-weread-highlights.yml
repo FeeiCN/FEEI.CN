@@ -1,10 +1,4 @@
-name: 微信读书划线同步至议题
-
-# 每天 4 次把"最近 48h 内的微信读书划线"创建为 GitHub issue。
-# state 走 scripts/cache/(gitignore 排除),不去 commit。idempotent 依赖：
-#   1. 本地 bookmark_ids 集
-#   2. gh issue list --search "<bookmarkId>" 反查兜底
-# token 失效(API 返回 errcode 非 0)会让脚本 raise RuntimeError → workflow 失败 → 通知可见。
+name: 微信读书划线归档
 
 on:
   schedule:
@@ -13,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       dry_run:
-        description: '只打印将要创建的 issue 内容，不实际创建'
+        description: '仅统计数量，不写入归档'
         required: false
         default: 'false'
       lookback_hours:
@@ -27,14 +21,16 @@ on:
 
 concurrency:
   group: sync-weread-highlights
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 permissions:
   contents: read       # checkout
-  issues: write        # gh issue create / list / view
 
 jobs:
   sync:
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || github.actor == github.repository_owner)
+    outputs:
+      archive: ${{ steps.seal.outputs.archive }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
 
@@ -42,7 +38,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v6
         with:
-          token: ${{ secrets.WORKFLOW_TRIGGER_PAT }}
+          persist-credentials: false
 
       - name: 开始任务状态
         uses: ./.github/actions/workflow-status
@@ -55,45 +51,24 @@ jobs:
         with:
           python-version: '3.11'
 
-      - name: Check credentials
-        id: creds
+      - name: 核对划线并加密
+        id: seal
         env:
           WEREAD_API_KEY: ${{ secrets.WEREAD_API_KEY }}
-        run: |
-          if [ -z "${WEREAD_API_KEY:-}" ]; then
-            echo "WEREAD_API_KEY 未配置，跳过本次抓取"
-            echo "skip=no_credentials" >> "$GITHUB_OUTPUT"
-          else
-            echo "skip=no" >> "$GITHUB_OUTPUT"
-          fi
-
-      - name: 更新阶段：执行任务
-        if: steps.creds.outputs.skip == 'no'
-        uses: ./.github/actions/workflow-status
-        continue-on-error: true
+          ARCHIVE_CERT: ${{ vars.ARCHIVE_RECIPIENT_CERT }}
+          DRY_RUN: ${{ inputs.dry_run }}
+          LOOKBACK_HOURS: ${{ inputs.lookback_hours }}
+          OVERLAP_HOURS: ${{ inputs.overlap_hours }}
+        run: python3 scripts/private_archive.py weread
+      - name: 仅交接加密归档
+        if: steps.seal.outputs.archive == 'true'
+        uses: actions/upload-artifact@v4
         with:
-          phase: running
-      - name: Run import script
-        if: steps.creds.outputs.skip == 'no'
-        env:
-          WEREAD_API_KEY: ${{ secrets.WEREAD_API_KEY }}
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          DRY_RUN: ${{ github.event.inputs.dry_run }}
-          LOOKBACK_HOURS: ${{ github.event.inputs.lookback_hours }}
-          OVERLAP_HOURS: ${{ github.event.inputs.overlap_hours }}
-        run: |
-          args=()
-          if [ "${DRY_RUN:-false}" = "true" ]; then
-            args+=(--dry-run)
-          fi
-          if [ -n "${LOOKBACK_HOURS:-}" ]; then
-            args+=(--lookback-hours "${LOOKBACK_HOURS}")
-          fi
-          if [ -n "${OVERLAP_HOURS:-}" ]; then
-            args+=(--overlap-hours "${OVERLAP_HOURS}")
-          fi
-          python3 scripts/import_weread_latest_highlight.py "${args[@]}"
+          name: sealed-${{ github.run_id }}
+          path: ${{ runner.temp }}/archive.cms
+          retention-days: 30
+          overwrite: true
+          if-no-files-found: error
       - name: 完成任务状态
         if: always() && hashFiles('.github/actions/workflow-status/action.yml') != ''
         uses: ./.github/actions/workflow-status
@@ -111,3 +86,10 @@ jobs:
           path: ${{ runner.temp }}/workflow-status/${{ github.run_id }}-${{ github.run_attempt }}/${{ github.job }}-${{ env.WORKFLOW_STATUS_TASK }}.json
           if-no-files-found: ignore
           retention-days: 30
+
+  archive:
+    needs: sync
+    if: needs.sync.outputs.archive == 'true' && github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/private-archive.yml
+    with:
+      task: weread

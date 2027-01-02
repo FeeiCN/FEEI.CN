@@ -25,6 +25,9 @@ on:
         default: ''
 
     outputs:
+      publication:
+        description: 已审公开稿摘要
+        value: ${{ jobs.execute.outputs.publication }}
       defense_digest:
         description: 经独立审稿的安全建设文稿摘要
         value: ${{ jobs.execute.outputs.defense_digest }}
@@ -40,6 +43,8 @@ jobs:
       run:
         working-directory: feei.cn
     outputs:
+      archive: ${{ steps.deliver.outputs.archive }}
+      publication: ${{ steps.deliver.outputs.publication }}
       defense_digest: ${{ steps.deliver.outputs.defense_digest }}
       prompt_source: ${{ inputs.prompt_source }}
     env:
@@ -56,6 +61,7 @@ jobs:
         /.github/actions/workflow-status/
         /.github/workflows/
         /scripts/*.py
+        /docs/05-吴飞飞/01-关于/关于FEEI.CN/研究记录/
         /scripts/research/
         /docs/05-吴飞飞/01-关于/关于FEEI.CN/SKILL/
       DECISION_PATHS: |
@@ -163,7 +169,25 @@ jobs:
         if: ${{ steps.freshness.outputs.expired != 'true' }}
         env:
           GH_TOKEN: ${{ github.token }}
+          ARCHIVE_CERT: ${{ vars.ARCHIVE_RECIPIENT_CERT }}
         run: python3 scripts/automation_tasks.py deliver --task "$TASK_ID"
+      - name: 仅交接加密归档
+        if: steps.deliver.outputs.archive == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: sealed-${{ github.run_id }}
+          path: ${{ runner.temp }}/archive.cms
+          retention-days: 30
+          overwrite: true
+          if-no-files-found: error
+      - name: 交接已审公开稿
+        if: steps.deliver.outputs.publication != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: reviewed-${{ github.run_id }}-${{ steps.deliver.outputs.publication }}
+          path: ${{ runner.temp }}/reviewed/draft.json
+          retention-days: 1
+          if-no-files-found: error
       - name: 交接已审安全建设文稿
         if: inputs.task_id == 'security-architecture-defense' && inputs.delivery == 'security-docs' && steps.deliver.outputs.defense_digest != ''
         uses: actions/upload-artifact@v4
@@ -192,7 +216,7 @@ jobs:
           if-no-files-found: error
           retention-days: 30
       - name: Save public research result
-        if: ${{ always() && inputs.task_id != 'personal-research' && !contains(fromJSON('["decision-support","site-experience","agent-improvement","site-improvement"]'), inputs.task_id) }}
+        if: ${{ always() && inputs.delivery != 'private' && (inputs.delivery != 'reviewed' || steps.deliver.outcome == 'success') && inputs.task_id != 'personal-research' && !contains(fromJSON('["decision-support","site-experience","agent-improvement","site-improvement"]'), inputs.task_id) }}
         uses: actions/upload-artifact@v4
         with:
           name: ${{ inputs.task_id }}-${{ github.run_id }}
@@ -200,7 +224,6 @@ jobs:
             feei.cn/output/report.md
             feei.cn/output/metadata.json
             feei.cn/output/schedule-check.json
-            feei.cn/output/reading-content.json
             feei.cn/output/writing/goal.json
             feei.cn/output/writing/brief.json
             feei.cn/output/writing/draft-0.json
@@ -216,7 +239,7 @@ jobs:
           if-no-files-found: ignore
           retention-days: 30
       - name: Save Codex execution evidence
-        if: always()
+        if: always() && inputs.delivery != 'private'
         uses: actions/upload-artifact@v4
         with:
           name: codex-execution-${{ github.run_id }}-${{ github.job }}-${{ github.run_attempt }}
@@ -241,3 +264,10 @@ jobs:
           path: ${{ runner.temp }}/workflow-status/${{ github.run_id }}-${{ github.run_attempt }}/${{ github.job }}-${{ env.WORKFLOW_STATUS_TASK }}.json
           if-no-files-found: ignore
           retention-days: 30
+
+  archive:
+    needs: execute
+    if: needs.execute.outputs.archive == 'true' && github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/private-archive.yml
+    with:
+      task: ${{ inputs.task_id }}

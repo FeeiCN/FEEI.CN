@@ -1,8 +1,7 @@
 name: 议题内容抓取与行车记录
 
 # 新 issue 标题是单个 URL 时,抓取该 URL 内容并:
-# 1. 把抓到的页面标题更新到 issue 标题
-# 2. 把 Markdown 内容(含来源/抓取时间元信息)作为评论追加
+# 加密归档到私有资料库，回读通过后关闭未发生变化的请求。
 #
 # 新 issue 标题包含"上车"或"下车"时,把 issue body 中的地址保存到:
 # static/data/drive/YYYY/MM/DD.json
@@ -53,6 +52,8 @@ jobs:
         run: python3 scripts/issue_url_delivery.py verify
 
   process:
+    outputs:
+      archive: ${{ steps.seal.outputs.archive }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     if: >-
@@ -181,24 +182,9 @@ jobs:
       - name: Test URL delivery
         if: steps.classify.outputs.mode == 'url'
         run: python3 -m unittest discover -s scripts -p test_issue_url_delivery.py
-      - name: 恢复同一运行已保存的抓取结果
-        if: steps.classify.outputs.mode == 'url' && github.run_attempt > 1
-        uses: actions/download-artifact@v4
-        with:
-          pattern: url-capture-${{ github.run_id }}
-          merge-multiple: true
-          path: ${{ runner.temp }}/url-capture
-      - name: 检查重试快照
-        if: steps.classify.outputs.mode == 'url'
-        id: snapshot
-        run: |
-          if test -f "$RUNNER_TEMP/url-capture/result.json"; then
-            cp "$RUNNER_TEMP/url-capture/result.json" /tmp/result.json
-            echo "ready=true" >> "$GITHUB_OUTPUT"
-          fi
       - name: Check OpenAI credentials
         id: creds
-        if: steps.classify.outputs.mode == 'url' && steps.snapshot.outputs.ready != 'true'
+        if: steps.classify.outputs.mode == 'url'
         env:
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
         run: |
@@ -210,7 +196,7 @@ jobs:
           fi
 
       - name: Setup Node
-        if: steps.classify.outputs.mode == 'url' && steps.snapshot.outputs.ready != 'true' && steps.creds.outputs.translate_flag == ''
+        if: steps.classify.outputs.mode == 'url' && steps.creds.outputs.translate_flag == ''
         uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -218,7 +204,7 @@ jobs:
           cache-dependency-path: 'package-lock.json'
 
       - name: Cache global npm modules
-        if: steps.classify.outputs.mode == 'url' && steps.snapshot.outputs.ready != 'true' && steps.creds.outputs.translate_flag == ''
+        if: steps.classify.outputs.mode == 'url' && steps.creds.outputs.translate_flag == ''
         uses: actions/cache@v4
         with:
           path: |
@@ -230,21 +216,21 @@ jobs:
             codex-cli-
 
       - name: Install Codex
-        if: steps.classify.outputs.mode == 'url' && steps.snapshot.outputs.ready != 'true' && steps.creds.outputs.translate_flag == ''
+        if: steps.classify.outputs.mode == 'url' && steps.creds.outputs.translate_flag == ''
         run: |
           python3 scripts/codex_runner.py install
           which codex
           codex --version
 
       - name: 更新阶段：执行任务
-        if: steps.classify.outputs.mode == 'url' && steps.snapshot.outputs.ready != 'true'
+        if: steps.classify.outputs.mode == 'url'
         uses: ./.github/actions/workflow-status
         continue-on-error: true
         with:
           phase: running
       - name: Fetch URL content
         id: fetch
-        if: steps.classify.outputs.mode == 'url' && steps.snapshot.outputs.ready != 'true'
+        if: steps.classify.outputs.mode == 'url'
         env:
           URL: ${{ steps.classify.outputs.url }}
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
@@ -262,54 +248,23 @@ jobs:
           if not isinstance(r, dict) or r.get("status") != "success":
               raise SystemExit("抓取结果必须是 status=success 的 JSON 对象，未替换结果文件")
           os.replace(os.environ["FETCH_RESULT"], "/tmp/result.json")
-          print(f"status={r.get('status')} / title={(r.get('title') or '')[:80]}", flush=True)
-          print(f"translated={r.get('translated')} / provider={r.get('translate_provider')}", flush=True)
-          err = r.get("translate_error")
-          if err:
-              print(f"translate_error={err}", flush=True)
-              sys.stdout.flush()
-          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as fp:
-              fp.write("### fetch_url_content result\n\n")
-              fp.write("```json\n")
-              fp.write(json.dumps({k: v for k, v in r.items() if k != "markdown" and k != "pairs"}, ensure_ascii=False, indent=2))
-              fp.write("\n```\n")
           PY
-
-      - name: 只保留交付所需的正文和来源
-        if: steps.classify.outputs.mode == 'url' && steps.snapshot.outputs.ready != 'true'
-        run: |
-          python3 - <<'PY'
-          import datetime, json
-          from pathlib import Path
-          path = Path('/tmp/result.json')
-          data = json.loads(path.read_text())
-          capture = {key: data.get(key) for key in ('status', 'title', 'source_url', 'markdown')}
-          capture['translate_error'] = bool(data.get('translate_error'))
-          capture['captured_at'] = datetime.datetime.now(datetime.timezone.utc).isoformat(timespec='seconds')
-          path.write_text(json.dumps(capture, ensure_ascii=False))
-          PY
-      - name: 在发布前固定本次正文
-        if: steps.classify.outputs.mode == 'url' && steps.snapshot.outputs.ready != 'true'
-        uses: actions/upload-artifact@v4
-        with:
-          name: url-capture-${{ github.run_id }}
-          path: /tmp/result.json
-          retention-days: 30
-          if-no-files-found: error
-
-      - name: 更新阶段：交付结果
-        if: steps.classify.outputs.mode == 'url'
-        uses: ./.github/actions/workflow-status
-        continue-on-error: true
-        with:
-          phase: delivering
-      - name: Post comment and update title
+      - name: 加密网页正文
+        id: seal
         if: steps.classify.outputs.mode == 'url'
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          ISSUE_NUMBER: ${{ github.event.issue.number }}
+          ARCHIVE_CERT: ${{ vars.ARCHIVE_RECIPIENT_CERT }}
           URL: ${{ steps.classify.outputs.url }}
-        run: python3 scripts/issue_url_delivery.py publish
+        run: python3 scripts/private_archive.py web
+      - name: 仅交接加密归档
+        if: steps.seal.outputs.archive == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: sealed-${{ github.run_id }}
+          path: ${{ runner.temp }}/archive.cms
+          retention-days: 30
+          overwrite: true
+          if-no-files-found: error
       - name: Save Codex execution evidence
         if: always()
         uses: actions/upload-artifact@v4
@@ -335,3 +290,25 @@ jobs:
           path: ${{ runner.temp }}/workflow-status/${{ github.run_id }}-${{ github.run_attempt }}/${{ github.job }}-${{ env.WORKFLOW_STATUS_TASK }}.json
           if-no-files-found: ignore
           retention-days: 30
+
+  archive:
+    needs: process
+    if: needs.process.outputs.archive == 'true' && github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/private-archive.yml
+    with:
+      task: web
+
+  finish-url:
+    needs: archive
+    permissions:
+      issues: write
+    runs-on: ubuntu-latest
+    steps:
+      - name: 仅关闭仍为原始 URL 的空白请求
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ github.event.issue.number }}
+          URL: ${{ github.event.issue.title }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/issues/$NUMBER" | jq -e --arg url "$URL" --arg owner "${{ github.repository_owner }}" '.title == $url and .user.login == $owner and (.body // "") == "" and .comments == 0 and .state == "open" and (has("pull_request") | not)' >/dev/null || exit 0
+          gh api --method PATCH "repos/$GITHUB_REPOSITORY/issues/$NUMBER" -f state=closed -f state_reason=completed --silent

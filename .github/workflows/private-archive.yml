@@ -1,0 +1,29 @@
+name: 私有资料归档
+on:
+  workflow_call:
+    inputs:
+      task:
+        type: string
+        required: true
+permissions:
+  contents: read
+jobs:
+  restore:
+    if: github.ref == 'refs/heads/main' && github.repository == 'FeeiCN/FEEI.CN'
+    runs-on: [self-hosted, macnimi]
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          sparse-checkout: scripts/private_archive.py
+          sparse-checkout-cone-mode: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: sealed-${{ github.run_id }}
+          path: ${{ runner.temp }}/sealed
+      - name: 私有目录解密、去重并回读
+        env:
+          ARCHIVE_TASK: ${{ inputs.task }}
+        run: python3 scripts/private_archive.py restore

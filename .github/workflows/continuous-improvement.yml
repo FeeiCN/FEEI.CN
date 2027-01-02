@@ -14,7 +14,7 @@ on:
           - site-improvement
           - ai-coding-rd-efficiency
       preview:
-        description: 预览并复核，不发 Issue 或更新长期进度
+        description: 预览并复核，不写入或更新长期进度
         type: boolean
         default: true
   schedule:
@@ -43,7 +43,7 @@ jobs:
     with:
       task_id: decision-support
       prompt_source: docs/05-吴飞飞/01-关于/关于FEEI.CN/SKILL/个人决策支持.md
-      delivery: issue
+      delivery: reviewed
       preview: ${{ inputs.preview == true }}
     secrets: inherit
   site-experience:
@@ -59,7 +59,7 @@ jobs:
     with:
       task_id: site-experience
       prompt_source: docs/05-吴飞飞/01-关于/关于FEEI.CN/SKILL/站点体验优化.md
-      delivery: issue
+      delivery: reviewed
       preview: ${{ inputs.preview == true }}
     secrets: inherit
   agent-improvement:
@@ -75,7 +75,7 @@ jobs:
     with:
       task_id: agent-improvement
       prompt_source: docs/05-吴飞飞/01-关于/关于FEEI.CN/SKILL/Agent持续优化.md
-      delivery: issue
+      delivery: reviewed
       preview: ${{ inputs.preview == true }}
     secrets: inherit
   site-improvement:
@@ -91,7 +91,7 @@ jobs:
     with:
       task_id: site-improvement
       prompt_source: docs/05-吴飞飞/01-关于/关于FEEI.CN/SKILL/外部优秀实践研究与站点改进.md
-      delivery: issue
+      delivery: reviewed
       preview: ${{ inputs.preview == true }}
     secrets: inherit
   ai-coding-rd-efficiency:
@@ -107,6 +107,15 @@ jobs:
     with:
       task_id: ai-coding-rd-efficiency
       prompt_source: docs/05-吴飞飞/01-关于/关于FEEI.CN/SKILL/AI编程与研发提效.md
-      delivery: issue
+      delivery: reviewed
       preview: ${{ inputs.preview == true }}
     secrets: inherit
+
+  publish:
+    needs: [decision-support, site-experience, agent-improvement, site-improvement, ai-coding-rd-efficiency]
+    if: always() && !cancelled() && !failure() && github.ref == 'refs/heads/main' && join(needs.*.outputs.publication, '') != ''
+    permissions:
+      contents: write
+    uses: ./.github/workflows/reviewed-publication.yml
+    with:
+      digest: ${{ join(needs.*.outputs.publication, '') }}

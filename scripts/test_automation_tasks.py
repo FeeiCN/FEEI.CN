@@ -33,7 +33,7 @@ class TaskPromptTests(unittest.TestCase):
                 self.assertNotIn('批准必须逐字引用', text)
                 self.assertEqual('本轮交付方式为公开 Issue' in text, task['delivery'] == 'issue')
                 self.assertEqual('初稿摘要注明尚待独立验证' in text, task['delivery'] == 'security-docs')
-                self.assertEqual('通过 Issue 交付时，初稿摘要' in text, task['id'] == 'ai-coding-rd-efficiency')
+                self.assertEqual('通过独立审稿的公开成果' in text, task['delivery'] == 'reviewed')
                 self.assertEqual('每日阅读精选与每周阅读回访还须' in text, task['id'] in automation.READING)
                 self.assertEqual('壁纸任务先生成' in text, task['id'] == 'update-weight-wallpaper')
                 self.assertNotIn('output/schema.json', text)
@@ -474,8 +474,9 @@ class AutomationResultTests(unittest.TestCase):
         self.reading_content(full_text_markdown='全文段落。' * 5000)
         self.write_delivery_metadata()
         with patch.object(automation, 'destination', return_value='owner/public'), patch.object(automation, 'gh') as api:
-            with self.assertRaisesRegex(ValueError, '超过 Issue 正文限制'):
-                automation.deliver(self.task, self.out)
+            with patch.object(automation.private_archive, 'seal') as archive:
+                automation.deliver(dict(self.task, delivery='private'), self.out)
+                self.assertIn('全文段落。' * 5000, archive.call_args.args[1][0]['body'])
         api.assert_not_called()
 
     def test_blocked_is_not_reclassified_as_completed(self):
@@ -503,7 +504,7 @@ class AutomationResultTests(unittest.TestCase):
                 api.assert_not_called()
 
     def test_unknown_delivery_is_rejected(self):
-        with self.assertRaisesRegex(ValueError, '当前仓库 Issue'):
+        with self.assertRaisesRegex(ValueError, '任务交付渠道'):
             automation.destination({'delivery': 'unknown'})
 
     def test_wallpaper_must_have_real_png_and_svg(self):
@@ -765,8 +766,8 @@ class AutomationResultTests(unittest.TestCase):
                     automation.prepare({'delivery': 'unknown'}, self.out)
                 collect.assert_not_called()
 
-    def test_public_personal_task_still_fetches_real_data(self):
-        task = {'id': 'personal-health-trend-research', 'delivery': 'issue',
+    def test_private_personal_task_still_fetches_real_data(self):
+        task = {'id': 'personal-health-trend-research', 'delivery': 'private',
                 'schedule': ['0 2 * * 1'], 'prompt_source': 'document.md'}
         env = {'GITHUB_REPOSITORY': 'owner/public', 'GITHUB_ACTOR': 'owner',
                'GITHUB_SHA': 'abc', 'GITHUB_RUN_ID': '123'}
@@ -819,7 +820,7 @@ class AutomationResultTests(unittest.TestCase):
                             'comments': [{'author': {'login': 'owner'}, 'body': '原文这里我不同意'}]}],
                 'scope': 'task_search_latest_100_incomplete', 'comments_scope': 'latest_10',
                 'errors': ['早期评论未读到']}
-        task = {'id': 'daily-reading-selection', 'delivery': 'issue',
+        task = {'id': 'daily-reading-selection', 'delivery': 'private',
                 'schedule': ['40 23 * * *'], 'prompt_source': 'document.md'}
         env = {'GITHUB_REPOSITORY': 'owner/public', 'GITHUB_SHA': 'abc', 'GITHUB_RUN_ID': '123'}
         with patch.dict('os.environ', env, clear=True), patch.object(automation, 'prompt', return_value='instructions'), \
@@ -840,10 +841,10 @@ class AutomationResultTests(unittest.TestCase):
     def test_reading_delivery_preserves_text_without_boilerplate(self):
         content = self.reading_content()
         self.write_delivery_metadata()
-        with patch.object(automation, 'destination', return_value='owner/public'), \
-             patch.object(automation, 'gh', return_value='https://github.com/owner/public/issues/1'):
-            automation.deliver(self.task, self.out)
-        body = (self.out / 'report.md').read_text()
+        with patch.object(automation, 'destination', return_value='owner/public'), patch.object(automation.private_archive, 'seal') as archive:
+            automation.deliver(dict(self.task, delivery='private'), self.out)
+        body = archive.call_args.args[1][0]['body']
+        self.assertFalse((self.out / 'report.md').exists())
         self.assertIn(content['full_text_markdown'], body)
         self.assertNotIn('阅读反馈不代表批准写入网站', body)
         self.assertNotIn('可直接聊原文', body)

@@ -1,0 +1,155 @@
+name: 已审成果入库
+on:
+  workflow_call:
+    inputs:
+      digest:
+        type: string
+        required: true
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/main' && inputs.digest != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs: &verify_outputs
+      base: ${{ steps.verify.outputs.base }}
+    steps: &verify_steps
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: ./.github/actions/workflow-status
+        continue-on-error: true
+        with:
+          phase: preparing
+          task: reviewed-verify
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: reviewed-${{ github.run_id }}-${{ inputs.digest }}
+          path: ${{ runner.temp }}/reviewed
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - run: npm ci --prefer-offline --no-audit --no-fund
+      - uses: ./.github/actions/workflow-status
+        continue-on-error: true
+        with:
+          phase: verifying
+      - name: 核对基线、入口、文档与生产构建
+        id: verify
+        env:
+          PUBLICATION: ${{ inputs.digest }}
+          NODE_OPTIONS: --max-old-space-size=8192
+        run: python3 scripts/reviewed_publication.py verify
+      - name: 保存构建诊断
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: reviewed-build-${{ github.job }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/reviewed/build.log
+          if-no-files-found: ignore
+          retention-days: 7
+      - uses: ./.github/actions/workflow-status
+        if: always()
+        continue-on-error: true
+        with:
+          phase: finished
+          state: ${{ job.status }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        continue-on-error: true
+        with:
+          name: workflow-status-${{ github.run_id }}-${{ github.job }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/workflow-status/${{ github.run_id }}-${{ github.run_attempt }}/${{ github.job }}-reviewed-verify.json
+          retention-days: 30
+
+  publish:
+    needs: [verify]
+    if: needs.verify.outputs.base != '' && github.ref == 'refs/heads/main'
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      CHECKED_BASE: ${{ needs.verify.outputs.base }}
+      PUBLISH_ROUND: '1'
+    outputs: &publish_outputs
+      rebuild: ${{ steps.push.outputs.rebuild }}
+    steps: &publish_steps
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ env.CHECKED_BASE }}
+      - uses: ./.github/actions/workflow-status
+        continue-on-error: true
+        with:
+          phase: preparing
+          task: reviewed-publish
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: reviewed-${{ github.run_id }}-${{ inputs.digest }}
+          path: ${{ runner.temp }}/reviewed
+      - uses: ./.github/actions/workflow-status
+        continue-on-error: true
+        with:
+          phase: delivering
+      - name: 仅推送经验证的公开稿
+        id: push
+        env:
+          PUBLICATION: ${{ inputs.digest }}
+        run: python3 scripts/reviewed_publication.py publish
+      - uses: ./.github/actions/workflow-status
+        if: always()
+        continue-on-error: true
+        with:
+          phase: finished
+          state: ${{ job.status }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        continue-on-error: true
+        with:
+          name: workflow-status-${{ github.run_id }}-${{ github.job }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/workflow-status/${{ github.run_id }}-${{ github.run_attempt }}/${{ github.job }}-reviewed-publish.json
+          retention-days: 30
+
+  verify_2:
+    needs: [publish]
+    if: needs.publish.outputs.rebuild == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs: *verify_outputs
+    steps: *verify_steps
+
+  publish_2:
+    needs: [verify_2]
+    if: needs.verify_2.outputs.base != '' && github.ref == 'refs/heads/main'
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      CHECKED_BASE: ${{ needs.verify_2.outputs.base }}
+      PUBLISH_ROUND: '2'
+    outputs: *publish_outputs
+    steps: *publish_steps
+
+  verify_3:
+    needs: [publish_2]
+    if: needs.publish_2.outputs.rebuild == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs: *verify_outputs
+    steps: *verify_steps
+
+  publish_3:
+    needs: [verify_3]
+    if: needs.verify_3.outputs.base != '' && github.ref == 'refs/heads/main'
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      CHECKED_BASE: ${{ needs.verify_3.outputs.base }}
+      PUBLISH_ROUND: '3'
+    steps: *publish_steps

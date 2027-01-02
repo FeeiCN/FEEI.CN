@@ -22,8 +22,25 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  recover:
+    if: github.ref == 'refs/heads/main' && github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: 仅重试有瞬时错误证据的失败作业
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/retry_transient_actions.py
+
   investigate:
-    if: github.ref == 'refs/heads/main' && inputs.report_run_id == '' && (github.event_name == 'schedule' || github.actor == github.repository_owner)
+    needs: recover
+    if: always() && !cancelled() && github.ref == 'refs/heads/main' && inputs.report_run_id == '' && (github.event_name == 'schedule' || github.actor == github.repository_owner)
     runs-on: ubuntu-latest
     timeout-minutes: 50
     permissions:

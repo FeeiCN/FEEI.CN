@@ -16,6 +16,9 @@ import run_automation_task as runner
 
 class PersonalResearchTests(unittest.TestCase):
     def setUp(self):
+        previous = patch.object(tasks.publication, 'history', return_value=[])
+        previous.start()
+        self.addCleanup(previous.stop)
         self.task = next(t for t in tasks.tasks() if t['id'] == research.TASK)
         self.item = {
             'topic': 'tsmc-guidance', 'kind': '研究实验', 'title': '如何检验营收指引',
@@ -63,7 +66,7 @@ class PersonalResearchTests(unittest.TestCase):
         self.assertFalse(research.agenda('2027-08-02T00:30:00+00:00')['weekly_review'])
         self.assertFalse(research.agenda('2027-08-08T00:30:00+00:00')['monthly_prototype'])
 
-    def test_public_issue_and_exact_replay(self):
+    def test_public_draft_and_exact_replay(self):
         self.prepare()
         executor = Mock(side_effect=[self.candidate, self.checks, self.objections, self.verdict])
         runner.execute(research.TASK, self.out, executor)
@@ -73,13 +76,13 @@ class PersonalResearchTests(unittest.TestCase):
         packet = json.loads(executor.call_args_list[1].args[1].removeprefix(research.stage('review-public')))
         self.assertEqual(len(packet['baseline']['逐季出处']), 24)
         self.assertEqual(packet['candidate'], self.candidate)
-        with patch.object(tasks, 'gh', return_value='https://github.com/owner/project/issues/8') as gh:
+        with patch.object(tasks, 'gh') as gh, patch.dict(os.environ, {
+                'RUNNER_TEMP': self.temp.name, 'GITHUB_OUTPUT': str(self.out / 'test-output')}):
             tasks.deliver(self.task, self.out)
-            args = gh.call_args.args
-            self.assertEqual(args[:2], ('issue', 'create'))
-            self.assertEqual(args[args.index('--assignee') + 1], 'owner')
-        body = (self.out / 'report.md').read_text()
-        self.assertIn('<!-- automation-task:personal-research -->', body)
+            gh.assert_not_called()
+        envelope = json.loads((self.out.parent / 'reviewed/draft.json').read_text())
+        body = envelope['draft']['files'][0]['content']
+        self.assertIn('<!-- report-sha256:', body)
         self.assertIn(self.item['sources'][0], body)
         self.assertIn(self.item['topic'], body)
         self.assertNotIn('reviewed_sha256', body)

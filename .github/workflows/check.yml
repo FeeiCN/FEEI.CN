@@ -6,7 +6,7 @@ on:
       - main
   pull_request:
   workflow_run:
-    workflows: ['Codex 议题驱动', '议题内容抓取与行车记录', '安全工程内容同步', '安全研究']
+    workflows: ['Codex 议题驱动', '议题内容抓取与行车记录', '安全工程内容同步', '安全研究', '长期目标持续优化', '个人研究', 'FEEI.CN 知识库治理']
     types: [completed]
     branches: [main]
   workflow_dispatch:
@@ -27,7 +27,7 @@ jobs:
     if: >-
       github.event_name != 'workflow_run' ||
       (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_repository.full_name == github.repository &&
-       (github.event.workflow_run.name != '安全研究' || github.event.workflow_run.head_sha != github.sha))
+       (!contains(fromJSON('["安全研究","长期目标持续优化","个人研究","FEEI.CN 知识库治理"]'), github.event.workflow_run.name) || github.event.workflow_run.head_sha != github.sha))
     runs-on: ubuntu-latest
 
     steps:

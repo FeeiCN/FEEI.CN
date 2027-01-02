@@ -28,7 +28,7 @@ class ContinuousImprovementTests(unittest.TestCase):
         env.start()
         self.addCleanup(env.stop)
         self.task = {'id': 'site-experience', 'workflow': goals.WORKFLOW, 'title': '站点体验优化',
-                     'schedule': ['17 2 * * 3'], 'delivery': 'issue',
+                     'schedule': ['17 2 * * 3'], 'delivery': 'reviewed',
                      'prompt_source': str(goals.SKILLS / '站点体验优化.md')}
         self.result = {'status': 'completed', 'report_markdown': '# 返回搜索结果\n\n模拟案例。[依据](https://example.org/search)',
                        'sources': ['https://example.org/search'], 'files': [], 'artifacts': [],
@@ -120,7 +120,9 @@ class ContinuousImprovementTests(unittest.TestCase):
             self.assertEqual(self.run_goal([True]), self.result)
             self.assertEqual(self.calls, ['improve', 'goal-review'])
             self.deliver(repeated=True).assert_not_called()
-            self.assertIn('待审阅', self.deliver().call_args.args)
+            with patch.object(tasks.publication, 'seal', return_value=True) as seal:
+                self.deliver().assert_not_called()
+                seal.assert_called_once()
             self.result['files'] = [{'path': 'src/A.tsx', 'content': 'candidate\n'}]
             with self.assertRaisesRegex(ValueError, '超出目标范围'):
                 tasks.validate_result(self.task, self.result, self.out)
@@ -268,9 +270,10 @@ class ContinuousImprovementTests(unittest.TestCase):
             self.assertNotIn('issue_url', meta)
             self.assertFalse((self.root / 'goal-record').exists())
 
-    def test_review_issue_is_automatic_and_exact_repeat_is_silent(self):
+    def test_out_of_scope_issue_is_automatic_and_exact_repeat_is_silent(self):
         self.deliver(repeated=True).assert_not_called()
-        api = self.deliver()
+        with patch.object(tasks.publication, 'seal', return_value=False):
+            api = self.deliver()
         self.assertEqual(api.call_args.args[:2], ('issue', 'create'))
         self.assertIn('待审阅', api.call_args.args)
         self.assertIn('owner', api.call_args.args)

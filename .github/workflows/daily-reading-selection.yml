@@ -7,7 +7,7 @@ on:
 
 permissions:
   contents: read
-  issues: write
+  issues: read
 
 concurrency:
   group: automation-daily-reading-selection
@@ -20,5 +20,5 @@ jobs:
     with:
       task_id: daily-reading-selection
       prompt_source: docs/05-吴飞飞/01-关于/关于FEEI.CN/SKILL/阅读精选.md
-      delivery: issue
+      delivery: private
     secrets: inherit

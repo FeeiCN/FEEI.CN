@@ -413,18 +413,13 @@ class DailyTests(unittest.TestCase):
                 self.assertEqual(result['planned_at'], expected)
                 self.assertEqual(result['slot_basis'], 'most_recent_trigger_schedule')
 
-    def test_workflow_has_early_slots_and_gates_model_on_ready(self):
-        import yaml
-        workflow = yaml.safe_load((daily.ROOT / '.github/workflows/daily-personal-record.yml').read_text())
-        trigger = workflow.get('on', workflow.get(True))
-        schedules = [item['cron'] for item in trigger['schedule']]
-        self.assertIn('5 16 * * *', schedules)
-        self.assertIn('45 16-22 * * *', schedules)
-        self.assertIn('45 23,0-14 * * *', schedules)
-        for cron in ['15 15 * * *', '45 15 * * *', '15 16 * * *']:
-            self.assertIn(cron, schedules)
-        self.assertIn('inbox', trigger['workflow_dispatch']['inputs']['mode']['options'])
-        self.assertIn("needs.prepare.outputs.ready == 'true'", workflow['jobs']['run']['if'])
+    def test_diary_and_wallpaper_issues_are_retired(self):
+        import issue_conversation
+        for task in ('daily-personal-record', 'save-daily-diary', 'update-weight-wallpaper'):
+            self.assertFalse((daily.ROOT / '.github/workflows' / (task + '.yml')).exists())
+            if task != 'save-daily-diary':
+                issue = {'title': '旧记录', 'state': 'OPEN', 'body': f'<!-- automation-task:{task} -->'}
+                self.assertIsNone(issue_conversation.make_context(issue, REPO, 'owner', 'owner'))
 
 
 if __name__ == '__main__':

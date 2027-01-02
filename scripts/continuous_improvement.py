@@ -13,6 +13,7 @@ import zipfile
 import security_knowledge as knowledge
 
 NEW = {'decision-support', 'site-experience', 'agent-improvement', 'site-improvement'}
+SHARED = NEW | {'ai-coding-rd-efficiency'}
 GOALS = NEW | {'ai-coding-rd-efficiency', 'security-architecture-defense', 'knowledge-base-governance'}
 WORKFLOW = '.github/workflows/continuous-improvement.yml'
 SKILLS = Path('docs/05-吴飞飞/01-关于/关于FEEI.CN/SKILL')
@@ -86,6 +87,8 @@ def history(repo, task):
     security = task['id'] == knowledge.DEFAULT
     limit = (100 if knowledge.lane() == 'security-knowledge-evolution' else 16) if security else 3
     workflows = knowledge.WORKFLOWS if security else {task['workflow']}
+    if task['id'] == 'ai-coding-rd-efficiency':
+        workflows.add('.github/workflows/ai-coding-rd-efficiency.yml')
     base = f'repos/{repo}/actions'
     name = 'goal-' + task['id']
     artifacts = json.loads(api(f'{base}/artifacts?name={name}&per_page={max(20, limit)}'))['artifacts']

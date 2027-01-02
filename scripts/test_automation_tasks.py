@@ -47,10 +47,8 @@ class TaskPromptTests(unittest.TestCase):
 
     def test_initial_tasks_exclude_other_stages(self):
         cases = {
-            'daily-personal-record': ('target_date', '本人补充后的成稿'),
             'daily-reading-selection': ('rights_evidence', '阅读后的讨论'),
             'personal-research': ('output/candidate.json', '专项复算与本地试用'),
-            'update-weight-wallpaper': ('reply_to', '固定版式与阶段'),
         }
         tasks = {t['id']: t for t in automation.tasks()}
         for name, (required, excluded) in cases.items():

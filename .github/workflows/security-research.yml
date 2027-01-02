@@ -1,24 +1,37 @@
-name: 安全架构与防御创新
+name: 安全研究
+run-name: 安全研究 · ${{ inputs.lane || github.event.schedule }}
 
 on:
-  workflow_call:
-    inputs:
-      preview:
-        type: boolean
-        default: false
-    secrets:
-      OPENAI_API_KEY:
-        required: true
-      OPENAI_BASE_URL:
-        required: true
   workflow_dispatch:
     inputs:
+      lane:
+        description: 研究方向
+        required: true
+        type: choice
+        options:
+          - security-architecture-defense
+          - security-event-alerts
+          - security-event-research
+          - security-vulnerability-research
+          - ai-security-frontier-research
+          - security-knowledge-discovery
+          - security-knowledge-integration
+          - security-knowledge-audit
+          - security-knowledge-evolution
       preview:
-        description: 使用 Codex Goal 预览并审稿，不入库或更新长期进度
+        description: 只预览，不写入或更新进度
         type: boolean
         default: false
   schedule:
     - cron: "0 1 * * 2"
+    - cron: "17 23 * * *"
+    - cron: "17 2 * * 1"
+    - cron: "17 2 * * 4"
+    - cron: "37 0 * * *"
+    - cron: "17 4 * * *"
+    - cron: "17 12 * * *"
+    - cron: "17 6 * * 6"
+    - cron: "17 8 1 * *"
 
 permissions:
   actions: read
@@ -26,15 +39,46 @@ permissions:
   issues: read
 
 concurrency:
-  group: security-research-${{ github.workflow }}
+  group: security-research-${{ inputs.lane || github.event.schedule }}
   cancel-in-progress: false
 
 jobs:
+  route:
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || github.actor == github.repository_owner) && vars.AUTOMATION_SECURITY_ARCHITECTURE_DEFENSE == 'true'
+    permissions: {}
+    runs-on: ubuntu-latest
+    outputs:
+      lane: ${{ steps.select.outputs.lane }}
+    steps:
+      - id: select
+        env:
+          REQUEST: ${{ inputs.lane || github.event.schedule }}
+        run: |
+          case "$REQUEST" in
+            "0 1 * * 2"|security-architecture-defense) lane=security-architecture-defense; enabled="${{ vars.AUTOMATION_SECURITY_ARCHITECTURE_DEFENSE != 'false' }}" ;;
+            "17 23 * * *"|security-event-alerts) lane=security-event-alerts; enabled="${{ vars.AUTOMATION_SECURITY_EVENT_ALERTS != 'false' }}" ;;
+            "17 2 * * 1"|security-event-research) lane=security-event-research; enabled="${{ vars.AUTOMATION_SECURITY_EVENT_RESEARCH != 'false' }}" ;;
+            "17 2 * * 4"|security-vulnerability-research) lane=security-vulnerability-research; enabled="${{ vars.AUTOMATION_SECURITY_VULNERABILITY_RESEARCH != 'false' }}" ;;
+            "37 0 * * *"|ai-security-frontier-research) lane=ai-security-frontier-research; enabled="${{ vars.AUTOMATION_AI_SECURITY_FRONTIER_RESEARCH != 'false' }}" ;;
+            "17 4 * * *"|security-knowledge-discovery) lane=security-knowledge-discovery; enabled="${{ vars.AUTOMATION_SECURITY_KNOWLEDGE_DISCOVERY != 'false' }}" ;;
+            "17 12 * * *"|security-knowledge-integration) lane=security-knowledge-integration; enabled="${{ vars.AUTOMATION_SECURITY_KNOWLEDGE_INTEGRATION != 'false' }}" ;;
+            "17 6 * * 6"|security-knowledge-audit) lane=security-knowledge-audit; enabled="${{ vars.AUTOMATION_SECURITY_KNOWLEDGE_AUDIT != 'false' }}" ;;
+            "17 8 1 * *"|security-knowledge-evolution) lane=security-knowledge-evolution; enabled="${{ vars.AUTOMATION_SECURITY_KNOWLEDGE_EVOLUTION != 'false' }}" ;;
+            *) exit 1 ;;
+          esac
+          if [[ "$enabled" == true ]]; then
+            echo "lane=$lane" >> "$GITHUB_OUTPUT"
+          else
+            echo "$lane 已暂停" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
   run:
-    if: ${{ vars.AUTOMATION_SECURITY_ARCHITECTURE_DEFENSE == 'true' && github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || github.actor == github.repository_owner) }}
+    needs: route
+    if: needs.route.outputs.lane != ''
     uses: ./.github/workflows/automation-task.yml
     with:
       task_id: security-architecture-defense
+      security_lane: ${{ needs.route.outputs.lane }}
       prompt_source: docs/05-吴飞飞/01-关于/关于FEEI.CN/SKILL/安全架构与防御研究.md
       delivery: security-docs
       preview: ${{ inputs.preview == true }}
@@ -44,7 +88,7 @@ jobs:
 
   verify:
     concurrency:
-      group: security-build-${{ github.workflow }}
+      group: security-build-${{ inputs.lane || github.event.schedule }}
       cancel-in-progress: false
     needs: run
     if: inputs.preview != true && needs.run.outputs.defense_digest != ''

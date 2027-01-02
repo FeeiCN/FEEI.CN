@@ -61,7 +61,8 @@ def registered_tasks():
     result = {WEREAD_TASK: WEREAD_WORKFLOW}
     # Keep provenance checks working for drafts issued before direct publication.
     for key in ('security-event-research', 'ai-security-frontier-research',
-                'security-event-alerts', 'security-vulnerability-research'):
+                'security-event-alerts', 'security-vulnerability-research',
+                'daily-personal-record', 'update-weight-wallpaper'):
         result[key] = f'.github/workflows/{key}.yml'
     for path in (ROOT / '.github/workflows').glob('*.yml'):
         text = path.read_text()
@@ -152,7 +153,10 @@ def task_source(issue, repo, runs, tasks=None):
     if len(set(links)) != 1:
         raise ValueError('缺少唯一的当前仓库任务运行链接')
     run = runs(links[0])
-    if (run.get('path', '').split('@')[0] != known[task] or run.get('head_branch') != 'main'
+    paths = {known[task]}
+    if task == 'ai-coding-rd-efficiency':
+        paths.add('.github/workflows/ai-coding-rd-efficiency.yml')
+    if (run.get('path', '').split('@')[0] not in paths or run.get('head_branch') != 'main'
             or run.get('head_repository', {}).get('full_name', '').lower() != repo.lower()
             or run.get('event') not in {'schedule', 'workflow_dispatch'}):
         raise ValueError('Issue 运行来源与定时任务 workflow 不一致')

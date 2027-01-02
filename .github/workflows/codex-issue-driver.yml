@@ -178,7 +178,7 @@ jobs:
     if: >-
       needs.turn.result == 'success' &&
       (needs.turn.outputs.action == 'approve' ||
-      (needs.turn.outputs.has_files == 'true' && needs.turn.outputs.task != 'daily-personal-record'))
+      needs.turn.outputs.has_files == 'true')
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -324,70 +324,8 @@ jobs:
           if-no-files-found: ignore
           retention-days: 30
 
-  regenerate:
-    needs: turn
-    if: needs.turn.outputs.action == 'regenerate' && needs.turn.result == 'success'
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      contents: read
-      issues: read
-      actions: write
-    outputs:
-      artifact_id: ${{ steps.artifact.outputs.artifact-id }}
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          ref: ${{ needs.turn.outputs.execution_sha }}
-          persist-credentials: false
-          fetch-depth: 0
-      - name: 开始任务状态
-        continue-on-error: true
-        uses: ./.github/actions/workflow-status
-        with:
-          phase: preparing
-      - uses: actions/download-artifact@v4
-        with:
-          artifact-ids: ${{ needs.turn.outputs.artifact_id }}
-          path: output/conversation
-          merge-multiple: true
-      - name: 更新阶段：调度固定壁纸任务
-        continue-on-error: true
-        uses: ./.github/actions/workflow-status
-        with:
-          phase: running
-      - name: 调度固定壁纸任务
-        env:
-          GH_TOKEN: ${{ github.token }}
-          ISSUE_NUMBER: ${{ needs.turn.outputs.issue }}
-        run: python3 scripts/issue_conversation.py regenerate
-      - uses: actions/upload-artifact@v4
-        id: artifact
-        if: always()
-        with:
-          name: conversation-regenerate-${{ github.run_id }}-${{ github.run_attempt }}
-          path: output/conversation/receipt.json
-          if-no-files-found: ignore
-          retention-days: 30
-      - name: 完成任务状态
-        continue-on-error: true
-        if: always()
-        uses: ./.github/actions/workflow-status
-        with:
-          phase: finished
-          state: ${{ job.status }}
-      - name: 保存任务状态
-        continue-on-error: true
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: workflow-status-${{ github.run_id }}-${{ github.job }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/workflow-status/${{ github.run_id }}-${{ github.run_attempt }}/*.json
-          if-no-files-found: ignore
-          retention-days: 30
-
   publish:
-    needs: [turn, validate, apply, regenerate]
+    needs: [turn, validate, apply]
     if: always() && needs.turn.outputs.ready == 'true' && needs.turn.outputs.artifact_id != ''
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -412,9 +350,9 @@ jobs:
           path: output/conversation
           merge-multiple: true
       - uses: actions/download-artifact@v4
-        if: needs.apply.outputs.artifact_id != '' || needs.regenerate.outputs.artifact_id != ''
+        if: needs.apply.outputs.artifact_id != ''
         with:
-          artifact-ids: ${{ needs.apply.outputs.artifact_id || needs.regenerate.outputs.artifact_id }}
+          artifact-ids: ${{ needs.apply.outputs.artifact_id }}
           path: output/conversation
           merge-multiple: true
       - name: 更新阶段：发布同一会话的结果
@@ -429,8 +367,7 @@ jobs:
           ISSUE_NUMBER: ${{ needs.turn.outputs.issue }}
           TURN_OUTCOME: >-
             ${{ needs.turn.result == 'success' &&
-            ((needs.turn.outputs.task == 'daily-personal-record' && needs.turn.outputs.action == 'approve') ||
-            (needs.validate.result != 'failure' && needs.validate.result != 'cancelled')) && 'success' || 'failure' }}
+            needs.validate.result != 'failure' && needs.validate.result != 'cancelled' && 'success' || 'failure' }}
         run: python3 scripts/issue_conversation.py publish
       - name: 更新会话展示状态
         continue-on-error: true

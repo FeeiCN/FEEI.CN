@@ -43,8 +43,12 @@ class ContinuousImprovementTests(unittest.TestCase):
         schedules = set()
         for task in goals.GOALS:
             self.assertEqual(registered[task], catalog[task]['workflow'])
-            self.assertEqual(len(catalog[task]['schedule']), 1)
-            schedules.add(catalog[task]['schedule'][0])
+            slots = catalog[task]['schedule']
+            self.assertEqual(len(slots), 9 if task == 'security-architecture-defense' else 1)
+            for slot in slots:
+                key = (catalog[task]['workflow'], slot)
+                self.assertNotIn(key, schedules)
+                schedules.add(key)
             text = goals.instructions(task, tasks.prompt)
             self.assertEqual(text.count('## 本轮长期目标'), 1)
             self.assertIn('goal_progress', text)
@@ -54,7 +58,7 @@ class ContinuousImprovementTests(unittest.TestCase):
             self.assertEqual('不添加 files 字段' in text, task == 'knowledge-base-governance')
             self.assertEqual('初稿及每次修订后' in text, task in tasks.WRITING_TASKS)
             self.assertEqual('候选由独立会话离线复核' in text, task not in tasks.WRITING_TASKS)
-        self.assertEqual(len(schedules), len(goals.GOALS))
+        self.assertEqual(len(schedules), len(goals.GOALS) + 8)
         self.assertEqual(goals.instructions('personal-research', tasks.prompt), '')
 
     def test_bad_goal_registry_cannot_run(self):

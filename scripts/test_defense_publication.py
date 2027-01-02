@@ -1,6 +1,7 @@
 import copy
 import json
 import os
+import re
 from pathlib import Path
 import subprocess
 import tempfile
@@ -295,8 +296,8 @@ class DefensePublicationTests(unittest.TestCase):
         self.assertNotIn('rebuild=true', self.outputs.read_text())
 
     def test_retry_jobs_use_only_their_own_verified_base(self):
-        jobs = yaml.safe_load((defense.ROOT / '.github/workflows/security-architecture-defense.yml').read_text())['jobs']
-        self.assertEqual(set(jobs), {'run', 'verify', 'publish', 'verify_2', 'publish_2', 'verify_3', 'publish_3'})
+        jobs = yaml.safe_load((defense.ROOT / '.github/workflows/security-research.yml').read_text())['jobs']
+        self.assertEqual(set(jobs), {'route', 'run', 'verify', 'publish', 'verify_2', 'publish_2', 'verify_3', 'publish_3'})
         for attempt, suffix in enumerate(('', '_2', '_3'), 1):
             verify = jobs['verify' + suffix]
             publish = jobs['publish' + suffix]
@@ -342,20 +343,29 @@ class DefensePublicationTests(unittest.TestCase):
     def test_all_entrypoints_use_reviewed_publisher_and_site_check(self):
         workflows = defense.ROOT / '.github/workflows'
         triggers = yaml.safe_load((workflows / 'check.yml').read_text())[True]['workflow_run']['workflows']
-        for key in defense.knowledge.LANES:
-            with self.subTest(key=key):
-                config = yaml.safe_load((workflows / (key + '.yml')).read_text())
-                self.assertIn(config['name'], triggers)
-                self.assertIn('workflow_dispatch', config[True])
-                self.assertTrue(config[True]['schedule'])
-                os.environ['GITHUB_WORKFLOW_REF'] = f'owner/example/.github/workflows/{key}.yml@refs/heads/main'
-                self.assertEqual(defense.knowledge.lane(), key)
-                if key == defense.TASK:
-                    continue
-                job = config['jobs']['research']
-                self.assertEqual(job['uses'], './.github/workflows/security-architecture-defense.yml')
-                self.assertEqual(job['permissions']['issues'], 'read')
-                self.assertIn('AUTOMATION_' + key.upper().replace('-', '_'), job['if'])
+        config = yaml.safe_load((workflows / 'security-research.yml').read_text())
+        self.assertIn(config['name'], triggers)
+        choices = config[True]['workflow_dispatch']['inputs']['lane']['options']
+        self.assertEqual(set(choices), set(defense.knowledge.LANES))
+        schedules = [slot['cron'] for slot in config[True]['schedule']]
+        self.assertEqual(len(set(schedules)), len(choices))
+        route = config['jobs']['route']
+        self.assertEqual(route['permissions'], {})
+        self.assertIn("vars.AUTOMATION_SECURITY_ARCHITECTURE_DEFENSE == 'true'", route['if'])
+        self.assertEqual(config['jobs']['run']['needs'], 'route')
+        os.environ['GITHUB_WORKFLOW_REF'] = 'owner/example/.github/workflows/security-research.yml@refs/heads/main'
+        for key, cron in zip(choices, schedules):
+            switch = 'AUTOMATION_' + key.upper().replace('-', '_')
+            script = route['steps'][0]['run']
+            for request, enabled in ((key, True), (cron, True), (cron, False)):
+                self.outputs.write_text('')
+                os.environ['REQUEST'] = request
+                rendered = script.replace("${{ vars." + switch + " != 'false' }}", str(enabled).lower())
+                rendered = re.sub(r'\$\{\{[^}]+\}\}', 'false', rendered)
+                subprocess.run(['bash', '-e'], input=rendered, text=True, check=True)
+                self.assertEqual(self.outputs.read_text().strip(), 'lane=' + key if enabled else '')
+            os.environ['SECURITY_LANE'] = key
+            self.assertEqual(defense.knowledge.lane(), key)
         os.environ['GITHUB_WORKFLOW_REF'] = 'owner/example/.github/workflows/other.yml@refs/heads/main'
         with self.assertRaises(ValueError):
             defense.knowledge.lane()
@@ -395,7 +405,7 @@ class DefensePublicationTests(unittest.TestCase):
         self.assertEqual(item['knowledge']['published_commit'], self.git('rev-parse', 'HEAD'))
 
     def test_only_dedicated_publisher_can_write(self):
-        config = yaml.safe_load((defense.ROOT / '.github/workflows/security-architecture-defense.yml').read_text())
+        config = yaml.safe_load((defense.ROOT / '.github/workflows/security-research.yml').read_text())
         self.assertEqual(config['permissions'], {'actions': 'read', 'contents': 'read', 'issues': 'read'})
         self.assertEqual(config['jobs']['run']['with']['delivery'], defense.DELIVERY)
         self.assertEqual(config['jobs']['publish']['permissions'], {'contents': 'write'})

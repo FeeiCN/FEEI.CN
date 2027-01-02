@@ -318,8 +318,8 @@ class ConversationTests(unittest.TestCase):
         ordinary = prompt('owner-issue')
         self.assertNotIn('日记', ordinary)
         self.assertNotIn('固定模板重做', ordinary)
-        self.assertIn('自动数据只供核对', prompt('daily-personal-record'))
-        self.assertIn('固定模板重做', prompt('update-weight-wallpaper'))
+        self.assertNotIn('自动数据只供核对', prompt('daily-personal-record'))
+        self.assertNotIn('固定模板重做', prompt('update-weight-wallpaper'))
         self.assertEqual(core.visible_turn(response(message='是。')).strip(), '<!-- codex-conversation:reply -->\n\n是。')
 
     def test_compact_manifest_uses_api_at_fixed_commit_when_object_is_missing(self):
@@ -890,7 +890,8 @@ class WorkflowBoundaryTests(unittest.TestCase):
             if step.get('uses') == 'actions/checkout@v6':
                 self.assertFalse(step['with']['persist-credentials'])
         self.assertFalse(any('npm ' in step.get('run', '') for step in jobs['apply']['steps']))
-        self.assertEqual(jobs['regenerate']['permissions']['actions'], 'write')
+        self.assertNotIn('regenerate', jobs)
+        self.assertFalse(any(j.get('permissions', {}).get('actions') == 'write' for j in jobs.values()))
         for job in jobs.values():
             for step in job['steps']:
                 if step.get('uses') == 'actions/download-artifact@v4':

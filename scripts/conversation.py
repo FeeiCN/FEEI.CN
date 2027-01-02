@@ -443,12 +443,7 @@ def prompt_for(context, archive):
                          '.github/actions/、.github/workflows/ 以及 AGENTS.md、package.json、package-lock.json、tsconfig 和站点工具配置文本，'
                          '由固定程序验证后创建待审 PR；不允许凭证、Git 内部文件、生成产物、static/data/ 原始数据或无关文件。'
                          '涉及 workflow、权限、认证或部署时仍先给计划并等待本人确认；新增修改不能继承旧版本批准，不能直接合并或发布。')
-    if context.get('task') == 'update-weight-wallpaper':
-        instructions += '固定模板重做用 regenerate，quote 必须引用最新完整请求。更换模板属于修订。'
-    else:
-        instructions += '本任务不支持 regenerate。'
-    if context.get('task') == 'daily-personal-record':
-        instructions += '日记只使用本人明确补充的经历，自动数据只供核对，不虚构经历、情绪或因果。本人补充经历时，先读取档案 source_issue 中自动线索和数据，再默认整理成 goal.diary_target 的完整日记文件；纯问题先回答，缺少事实时只说明必要缺口。'
+    instructions += '本任务不支持 regenerate。'
     selected = {key: context.get(key) for key in (
         'session_id', 'task', 'goal', 'request', 'current_draft', 'previous_draft', 'pending_requests',
         'approval_confirmation_allowed', 'retry_allowed', 'last_execution', 'history', 'history_errors')}

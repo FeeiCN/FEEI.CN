@@ -6,7 +6,7 @@ on:
       - main
   pull_request:
   workflow_run:
-    workflows: ['日记议题归档', 'Codex 议题驱动', '议题内容抓取与行车记录', '安全工程内容同步', '安全架构与防御创新', '安全事件动态提醒', 'AI 安全前沿研究流水线', '安全事件研究复盘', '重大漏洞研究分析', '安全知识发现', '安全知识联动更新', '安全知识复查', '安全研究月度复盘']
+    workflows: ['Codex 议题驱动', '议题内容抓取与行车记录', '安全工程内容同步', '安全研究']
     types: [completed]
     branches: [main]
   workflow_dispatch:
@@ -27,7 +27,7 @@ jobs:
     if: >-
       github.event_name != 'workflow_run' ||
       (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_repository.full_name == github.repository &&
-       (!startsWith(github.event.workflow_run.path, '.github/workflows/security-') && github.event.workflow_run.name != 'AI 安全前沿研究流水线' || github.event.workflow_run.head_sha != github.sha))
+       (github.event.workflow_run.name != '安全研究' || github.event.workflow_run.head_sha != github.sha))
     runs-on: ubuntu-latest
 
     steps:

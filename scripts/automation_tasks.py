@@ -73,7 +73,7 @@ def tasks():
             inputs = job.get('with', {})
             trigger = workflow.get('on', workflow.get(True, {}))
             schedule = [item['cron'] for item in trigger.get('schedule', [])]
-            if inputs.get('task_id') in goals.NEW:
+            if inputs.get('task_id') in goals.SHARED:
                 schedule = [cron for cron in schedule if f"github.event.schedule == '{cron}'" in job.get('if', '')]
             entries.append({
                 'id': inputs.get('task_id'), 'title': job.get('name', workflow.get('name')),
@@ -122,8 +122,6 @@ def task_prompt(t):
     sections = ['investigate', delivery, 'personal-research' if task == personal_research.TASK else 'result']
     if task in READING:
         sections.append('reading')
-    if task == 'update-weight-wallpaper':
-        sections.append('wallpaper')
     if task in WRITING_TASKS:
         sections.append('writing')
         if delivery == 'issue':
@@ -163,13 +161,10 @@ def check():
         variable = 'AUTOMATION_' + t['id'].upper().replace('-', '_')
         allowed = ["${{ vars." + variable + " == 'true' }}"]
         if t['id'] == defense.TASK:
-            if t['workflow'] != '.github/workflows/security-architecture-defense.yml':
-                raise ValueError('自动入库只能由安全架构与防御创新工作流调用')
-            allowed = ["${{ vars.AUTOMATION_SECURITY_ARCHITECTURE_DEFENSE == 'true' && github.ref == 'refs/heads/main' && "
-                       "(github.event_name == 'schedule' || github.actor == github.repository_owner) }}"]
-        if t['id'] == 'daily-personal-record':
-            allowed.append("${{ vars." + variable + " == 'true' && needs.prepare.outputs.ready == 'true' }}")
-        if t['id'] in goals.NEW:
+            if t['workflow'] != knowledge.WORKFLOW:
+                raise ValueError('自动入库只能由安全研究工作流调用')
+            allowed = ["needs.route.outputs.lane != ''"]
+        if t['id'] in goals.SHARED:
             if t['workflow'] != goals.WORKFLOW or len(t['schedule']) != 1:
                 raise ValueError('持续优化调度必须唯一')
             allowed = ["${{ vars." + variable + " == 'true' && github.ref == 'refs/heads/main' && "
@@ -325,8 +320,8 @@ def prepare(t, out):
         context['goal_progress'] = goals.history(repo, t)
         if t['id'] == defense.TASK:
             context['security'] = knowledge.context(ROOT, context['goal_progress'])
-            context['schedule'] = [item['cron'] for item in yaml.safe_load(
-                (ROOT / '.github/workflows' / (source + '.yml')).read_text())[True]['schedule']]
+            context['schedule'] = [item for item in t['schedule']
+                                   if item == (context['schedule_check'] or {}).get('trigger_schedule')]
     if t['id'] == 'site-improvement':
         slot = (context['schedule_check'] or {}).get('slot') or context['time_utc']
         day = datetime.fromisoformat(slot).astimezone(ZoneInfo(context['timezone'])).date()

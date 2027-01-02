@@ -20,30 +20,9 @@ on:
       preview:
         type: boolean
         default: false
-      personal_date:
-        required: false
-        default: ''
+      security_lane:
         type: string
-      personal_issue:
-        required: false
         default: ''
-        type: string
-
-      review_issue:
-        description: 原壁纸 Issue 编号（由议题驱动器传入）
-        required: false
-        default: ''
-        type: string
-      review_comment:
-        description: 本人重做请求的评论 ID
-        required: false
-        default: ''
-        type: string
-      review_request_digest:
-        description: 本人请求的校验摘要
-        required: false
-        default: ''
-        type: string
 
     outputs:
       defense_digest:
@@ -68,11 +47,7 @@ jobs:
       TASK_ID: ${{ inputs.task_id }}
       TASK_PROMPT_SOURCE: ${{ inputs.prompt_source }}
       TASK_DELIVERY: ${{ inputs.delivery }}
-      PERSONAL_DATE: ${{ inputs.personal_date }}
-      PERSONAL_ISSUE: ${{ inputs.personal_issue }}
-      REVIEW_ISSUE: ${{ inputs.review_issue }}
-      REVIEW_COMMENT: ${{ inputs.review_comment }}
-      REVIEW_REQUEST_DIGEST: ${{ inputs.review_request_digest }}
+      SECURITY_LANE: ${{ inputs.security_lane }}
       AUTOMATION_PERMISSION_CONFIG: '{extends=":read-only", filesystem={":workspace_roots"={output="write"}}, network={enabled=true}}'
       RESEARCH_PATHS: |
         /.gitignore
@@ -127,23 +102,6 @@ jobs:
           npm ci --ignore-scripts --prefer-offline --no-audit --no-fund
           node scripts/experience.mjs index --output-cache
 
-      - name: Install wallpaper fonts
-        if: ${{ inputs.task_id == 'update-weight-wallpaper' && steps.freshness.outputs.expired != 'true' }}
-        timeout-minutes: 5
-        run: |
-          python -m pip install matplotlib
-          font_dir="$HOME/.local/share/fonts"
-          font_file="$font_dir/NotoSansCJKsc-Regular.otf"
-          mkdir -p "$font_dir"
-          curl --fail --location --retry 2 --retry-all-errors \
-            --connect-timeout 15 --max-time 90 \
-            'https://raw.githubusercontent.com/notofonts/noto-cjk/f8d157532fbfaeda587e826d4cd5b21a49186f7c/Sans/OTF/SimplifiedChinese/NotoSansCJKsc-Regular.otf' \
-            --output "$font_file"
-          test "$(git hash-object "$font_file")" = 'dc15562470b4f842321894787a0d066879ccff8b'
-          fc-cache --force "$font_dir"
-      - name: Verify fixed wallpaper renderer
-        if: ${{ inputs.task_id == 'update-weight-wallpaper' && steps.freshness.outputs.expired != 'true' }}
-        run: python3 -m unittest discover -s scripts -p test_render_weight_wallpaper.py
       - name: Check documented task configuration
         if: ${{ steps.freshness.outputs.expired != 'true' }}
         run: |
@@ -194,24 +152,15 @@ jobs:
               raise SystemExit('执行器在 output/ 外新增了文件')
           PY
           test -s output/result.json
-      - name: 更新阶段：验证结果
-        if: ${{ inputs.task_id == 'update-weight-wallpaper' && steps.freshness.outputs.expired != 'true' }}
-        uses: ./feei.cn/.github/actions/workflow-status
-        continue-on-error: true
-        with:
-          phase: verifying
-      - name: Render wallpaper with fixed template
-        if: ${{ inputs.task_id == 'update-weight-wallpaper' && steps.freshness.outputs.expired != 'true' }}
-        run: python3 scripts/automation_tasks.py render-wallpaper --task "$TASK_ID"
       - name: 更新阶段：交付结果
-        if: ${{ inputs.task_id != 'update-weight-wallpaper' && steps.freshness.outputs.expired != 'true' }}
+        if: ${{ steps.freshness.outputs.expired != 'true' }}
         uses: ./feei.cn/.github/actions/workflow-status
         continue-on-error: true
         with:
           phase: delivering
       - name: Validate and deliver result
         id: deliver
-        if: ${{ inputs.task_id != 'update-weight-wallpaper' && steps.freshness.outputs.expired != 'true' }}
+        if: ${{ steps.freshness.outputs.expired != 'true' }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 scripts/automation_tasks.py deliver --task "$TASK_ID"
@@ -243,7 +192,7 @@ jobs:
           if-no-files-found: error
           retention-days: 30
       - name: Save public research result
-        if: ${{ always() && inputs.task_id != 'update-weight-wallpaper' && inputs.task_id != 'personal-research' && !contains(fromJSON('["decision-support","site-experience","agent-improvement","site-improvement"]'), inputs.task_id) }}
+        if: ${{ always() && inputs.task_id != 'personal-research' && !contains(fromJSON('["decision-support","site-experience","agent-improvement","site-improvement"]'), inputs.task_id) }}
         uses: actions/upload-artifact@v4
         with:
           name: ${{ inputs.task_id }}-${{ github.run_id }}
@@ -266,18 +215,6 @@ jobs:
             feei.cn/output/writing/review-*-invalid.json
           if-no-files-found: ignore
           retention-days: 30
-      - name: Transfer wallpaper to publisher
-        if: ${{ inputs.task_id == 'update-weight-wallpaper' && steps.freshness.outputs.expired != 'true' }}
-        uses: actions/upload-artifact@v4
-        with:
-          name: wallpaper-delivery-${{ github.run_id }}
-          path: |
-            feei.cn/output/result.json
-            feei.cn/output/metadata.json
-            feei.cn/output/wallpaper.png
-            feei.cn/output/wallpaper.svg
-          if-no-files-found: error
-          retention-days: 1
       - name: Save Codex execution evidence
         if: always()
         uses: actions/upload-artifact@v4

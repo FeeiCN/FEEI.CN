@@ -42,6 +42,14 @@ def run(_):
 
 
 class ScheduledReviewTests(unittest.TestCase):
+    def test_coding_research_preserves_previous_issue_origin(self):
+        task = 'ai-coding-rd-efficiency'
+        issue = fixture()
+        issue['body'] = issue['body'].replace('security-event-research', task)
+        for file in ('ai-coding-rd-efficiency', 'continuous-improvement'):
+            source = {**run(None), 'path': f'.github/workflows/{file}.yml'}
+            self.assertEqual(review.task_source(issue, REPO, lambda _: source), task)
+
     def test_task_source_binds_repository_branch_workflow_and_trigger(self):
         issue = fixture()
         self.assertEqual(review.task_source(issue, REPO, run, TASKS), 'security-event-research')

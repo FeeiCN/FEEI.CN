@@ -20,7 +20,8 @@ LANES = {
     'security-knowledge-audit': '存量复查',
     'security-knowledge-evolution': '月度复盘',
 }
-WORKFLOWS = {f'.github/workflows/{key}.yml' for key in LANES}
+WORKFLOW = '.github/workflows/security-research.yml'
+WORKFLOWS = {WORKFLOW} | {f'.github/workflows/{key}.yml' for key in LANES}
 
 
 def lane():
@@ -28,6 +29,11 @@ def lane():
     if not ref:
         return DEFAULT
     path = ref.partition('@')[0].split('/', 2)[-1]
+    if path == WORKFLOW:
+        selected = os.environ.get('SECURITY_LANE')
+        if selected not in LANES:
+            raise ValueError('缺少有效的安全研究方向')
+        return selected
     if path not in WORKFLOWS:
         raise ValueError('未知安全研究入口')
     return Path(path).stem

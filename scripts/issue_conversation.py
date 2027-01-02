@@ -132,7 +132,9 @@ def make_context(issue, repo, owner, actor, event=None, root=ROOT):
     if issue.get('state') not in {'OPEN', 'CLOSED'}:
         raise ValueError('Issue 状态不受支持')
     title = issue['title'].strip()
-    if (title == '睡眠评分' or title.startswith(('http://', 'https://'))
+    if (issue['body'].startswith(('<!-- automation-task:daily-personal-record -->',
+                                  '<!-- automation-task:update-weight-wallpaper -->'))
+            or title == '睡眠评分' or title.startswith(('http://', 'https://'))
             or re.fullmatch(r'\d{4}-\d{2}-\d{2}.*(?:上车|下车)', title)
             or issue['body'].startswith('<!-- history-life-journey:session:')):
         return None
@@ -209,8 +211,7 @@ def decision(context, result, issue=None):
             expected = re.search(r'review-source=([a-f0-9]{64})', old['body'])[1]
             legacy.approval_source(issue, context['owner'], context['request'], old, expected)
     if action == 'regenerate':
-        if context['task'] != 'update-weight-wallpaper' or not core.explicit_action(value['quote'], 'regenerate'):
-            raise ValueError('重做仅支持本人明确要求使用固定模板的壁纸任务')
+        raise ValueError('壁纸重做任务已停用')
     return action
 
 
@@ -222,14 +223,15 @@ def enrich_context(context, directory):
         (directory / 'history.json').write_text(json.dumps(history, ensure_ascii=False))
         context['history'] = {'path': str(directory / 'history.json'), 'scope': history['scope']}
         context['history_errors'] = history['errors']
-        workflow = (ROOT / legacy.registered_tasks()[task]).read_text()
-        match = re.search(r'^\s+prompt_source: (.+?)\s*$', workflow, re.M)
-        context['task_prompt_source'] = match[1] if match else None
-    if task == 'daily-personal-record':
-        match = re.search(r'<!-- daily-personal-record:(\d{4})-(\d{2})-(\d{2}) -->', context['goal']['body'])
-        if match:
-            months = ['一月', '二月', '三月', '四月', '五月', '六月', '七月', '八月', '九月', '十月', '十一月', '十二月']
-            context['goal']['diary_target'] = f'docs/05-吴飞飞/02-年度总结/{match[1]}/{months[int(match[2])-1]}/{match[3]}.md'
+        workflow = ROOT / legacy.registered_tasks()[task]
+        if workflow.is_file():
+            match = re.search(r'^\s*task_id: ' + re.escape(task) + r'\s*\n\s*prompt_source: (.+?)\s*$',
+                              workflow.read_text(), re.M)
+            context['task_prompt_source'] = match[1] if match else None
+        else:
+            archived = {'security-event-research': '安全事件分析', 'security-event-alerts': '安全事件动态提醒',
+                        'security-vulnerability-research': '重大漏洞分析', 'ai-security-frontier-research': 'AI安全前沿研究'}
+            context['task_prompt_source'] = 'docs/05-吴飞飞/01-关于/关于FEEI.CN/SKILL/' + archived[task] + '.md'
 
 
 def write_json(path, value):
@@ -527,7 +529,7 @@ def publish_result(context, directory, outcome, root=ROOT):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument('command', choices=['prepare', 'respond', 'publish', 'validate', 'apply', 'regenerate'])
+    parser.add_argument('command', choices=['prepare', 'respond', 'publish', 'validate', 'apply'])
     parser.add_argument('--issue', type=int, default=int(os.environ.get('ISSUE_NUMBER') or '0'))
     parser.add_argument('--root', type=Path, default=ROOT)
     args = parser.parse_args()
@@ -575,15 +577,6 @@ def main():
             write_json(STATE / 'receipt.json', {'state': 'failed', 'commit': '', 'message': '本轮 PR 交付未完成；请核对运行记录，未合入 main 或部署。'})
             raise
         write_json(STATE / 'receipt.json', receipt)
-    elif args.command == 'regenerate':
-        issue, _ = check_fresh(context, args.root)
-        if decision(context, result, issue) != 'regenerate':
-            raise ValueError('没有核验通过的壁纸重做请求')
-        request = context['request']
-        gh('workflow', 'run', 'update-weight-wallpaper.yml', '--repo', repo, '--ref', 'main',
-           '-f', 'review_issue=' + str(context['issue_number']), '-f', 'review_comment=' + str(request['id']),
-           '-f', 'review_request_digest=' + legacy.digest(request))
-        write_json(STATE / 'receipt.json', {'state': 'requested', 'commit': '', 'message': '已请求使用固定模板重做壁纸，完成后在本议题交付临时下载附件。'})
 
 
 if __name__ == '__main__':

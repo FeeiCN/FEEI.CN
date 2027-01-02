@@ -184,31 +184,39 @@ test('security chapters follow the reading path and keep each article in one cha
     entry('/security-organization', [entry('/governance')], '安全组织'),
     entry('/security-system', [
       entry('/cybersecurity-laws', [entry('/law')], '安全合法合规'),
-      entry('/security-risk-discovery', [entry('/risk')]), entry('/security-defense', [entry('/defense')]),
+      entry('/security-risk-discovery', [entry('/risk')]), entry('/security-defense', [entry('/defense'), entry('/security-monitoring-validation'), entry('/ai-security-monitoring-response')]),
       entry('/security-drill', [entry('/drill')], '安全实战检验'),
       entry('/security-framework', [entry('/security-paradigms', [entry('/principle')]), entry('/framework')]),
     ]),
-    entry('/software-engineering', [entry('/ai')]), entry('/security-effectiveness'),
+    entry('/software-engineering', [entry('/ai'), entry('/autossh')]), entry('/security-effectiveness'),
     entry('/security-principles'), entry('/security-design'), entry('/security-goals'), entry('/enterprise-ai-defense'),
   ];
   const before = structuredClone(input);
   const results = attachDocFrontMatterToSidebar(input, docs);
-  const [overview, aiDefense, ...chapters] = results;
+  const [overview, ...rest] = results;
   assert.equal(overview.id, 'security-engineering');
-  assert.equal(aiDefense.id, 'enterprise-ai-defense');
+  const chapters = rest.slice(0, 7);
   assert.deepEqual(chapters.map(item => item.label),
-    ['业务、产品与技术', '安全事件复盘', '威胁与攻击技术', '安全体系设计', '安全能力建设', '安全度量与改进']);
-  assert.deepEqual(chapters[0].items.map(item => item.id), ['ai']);
+    ['业务规则与系统实现', '安全事件复盘', '安全威胁与攻击技术', '安全体系设计', '安全组织与治理', '安全能力建设', '安全度量与改进']);
+  assert.equal(chapters[0].id, 'software-engineering');
   assert.equal(chapters[2].items[0].id, 'security-threats');
   assert.deepEqual(chapters[3].items.map(item => item.id ?? item.link.id),
-    ['security-goals', 'security-paradigms', 'security-framework', 'security-organization']);
-  assert.deepEqual(chapters[4].items.map(item => item.label),
-    ['风险发现与治理', '可信纵深防御', '安全实战检验', '安全合法合规']);
-  assert.doesNotMatch(JSON.stringify(results), /#/);
+    ['security-goals', 'security-paradigms', 'security-framework']);
+  assert.equal(chapters[4].link.id, 'security-organization');
+  const abilities = chapters[5].items;
+  assert.deepEqual(abilities.map(item => item.label),
+    ['安全资产画像', '安全情报', '风险发现与治理', '可信纵深防御', '威胁感知与响应', '安全实战检验', '安全合规']);
+  assert.deepEqual(abilities[2].items.slice(0, 2).map(item => decodeURI(item.href)),
+    ['/security-system#默认安全', '/security-system#持续安全']);
+  assert.deepEqual(abilities[4].items.slice(1).map(item => item.id),
+    ['security-monitoring-validation', 'ai-security-monitoring-response']);
+  assert.deepEqual(rest.slice(7).map(item => item.label), ['专题研究', '技术资料']);
+  assert.deepEqual(rest[7].items.map(item => item.id), ['ai-security', 'enterprise-ai-defense']);
+  assert.deepEqual(rest[8].items.map(item => item.id ?? item.label), ['ai', '开发与实用工具']);
   const ids = items => items.flatMap(item => item.type === 'category'
     ? [item.link?.id, ...ids(item.items)] : [item.id]).filter(Boolean);
   assert.deepEqual(ids(results).sort(), docs.map(doc => doc.id)
-    .filter(id => !['ai-security', 'my-journey-in-cybersecurity', 'security-principles'].includes(id)).sort());
+    .filter(id => !['my-journey-in-cybersecurity', 'security-principles'].includes(id)).sort());
   assert.deepEqual(input, before);
 });
 

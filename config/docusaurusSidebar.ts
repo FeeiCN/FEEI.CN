@@ -74,7 +74,7 @@ export function attachDocFrontMatterToSidebar<
   const docsById = new Map(docs.map((doc) => [doc.id, doc]));
   const hiddenSlugs = new Set([
     '/health-data', '/index-data', '/stock-data', '/hk-ipo-data',
-    '/my-journey-in-cybersecurity', '/ai-security', '/ai-system-security', '/ai-for-security',
+    '/my-journey-in-cybersecurity', '/ai-system-security', '/ai-for-security',
     '/security-principles', '/security-incidents', '/security-incident-analysis-examples', '/data-breach-list',
   ]);
 
@@ -139,23 +139,41 @@ export function attachDocFrontMatterToSidebar<
     const abilities = take(remaining, '/security-system');
     const framework = take(abilities.items ?? [], '/security-framework');
     const paradigms = take(framework.items ?? [], '/security-paradigms');
-    const organization = take(remaining, '/security-organization');
+    const software = take(remaining, '/software-engineering');
+    const resources = groupSoftwareTools(software.items ?? []);
+    remaining.push({type: 'doc', id: software.link?.id});
+    const research = {
+      type: 'category', label: '专题研究', collapsed: true, collapsible: true,
+      items: [{...take(remaining, '/ai-security'), label: 'AI 安全专题导读'}, aiDefense],
+    };
     const design = {
       type: 'category', collapsible: true, collapsed: true,
       link: {type: 'doc', id: take(remaining, '/security-design').id},
       items: [
         take(remaining, '/security-goals'),
-        {...paradigms, collapsed: true},
+        {...paradigms, label: '安全范式', collapsed: true},
         {...framework, label: '安全框架'},
-        {...organization, collapsed: true},
       ],
     };
     const topics = abilities.items ?? [];
+    const risk = take(topics, '/security-risk-discovery');
+    const defense = take(topics, '/security-defense');
+    const section = (label: string, anchor = label) => ({type: 'link', label, href: `/security-system#${encodeURIComponent(anchor)}`});
+    const responseSlugs = new Set(['/ai-security-monitoring-response', '/security-monitoring-validation']);
+    const isResponse = (item: SidebarItemWithProps) => responseSlugs.has(docSlug(item) ?? '');
+    const response = defense.items?.filter(isResponse) ?? [];
+    defense.items = defense.items?.filter(item => !isResponse(item));
     abilities.items = [
-      {...take(topics, '/security-risk-discovery'), label: '风险发现与治理'},
-      {...take(topics, '/security-defense'), label: '可信纵深防御'},
+      section('安全资产画像'),
+      section('安全情报'),
+      {...risk, label: '风险发现与治理', items: [
+        section('增量风险与默认安全', '默认安全'), section('存量风险与持续安全', '持续安全'), ...(risk.items ?? []),
+      ]},
+      {...defense, label: '可信纵深防御'},
+      {type: 'category', label: '威胁感知与响应', collapsible: true, collapsed: true,
+        items: [section('威胁感知与响应概述', '威胁感知响应'), ...response]},
       take(topics, '/security-drill'),
-      take(topics, '/cybersecurity-laws'),
+      {...take(topics, '/cybersecurity-laws'), label: '安全合规'},
       ...topics,
     ];
     remaining.push(incidents, attacks, design, abilities);
@@ -163,7 +181,9 @@ export function attachDocFrontMatterToSidebar<
       const item = take(remaining, slug);
       return item.type === 'category' ? {...item, label, collapsed: true} : {...item, label};
     });
-    return [overview, aiDefense, ...chapters, ...remaining];
+    return [overview, ...chapters, research,
+      {type: 'category', label: '技术资料', collapsible: true, collapsed: true, items: resources},
+      ...remaining];
   }
 
   function groupSoftwareTools(children: SidebarItemWithProps[]): SidebarItemWithProps[] {

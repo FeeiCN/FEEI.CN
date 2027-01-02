@@ -134,9 +134,17 @@ function Navigation({version, pathname, close}: {version: Version; pathname: str
         if (start && end.clientX - start.x > Math.max(64, Math.abs(end.clientY - start.y) * 1.6)) back();
       }}>
       {parent && <div className={styles.toolbar}>
-        <button type="button" onClick={back} aria-label={`返回${parent.label}`}>←</button>
-        <strong aria-live="polite">{/^\d{4}$/.test(parent.label) && frame.item.label.endsWith('月') && `${parent.label}年`}{frame.item.label}</strong>
-        {stack.length > 2 && <button type="button" onClick={() => setStack([{item: root}])}>主菜单</button>}
+        <button type="button" className={styles.back} onClick={back} aria-label={`返回${parent.label}`}>←</button>
+        <ol className={styles.path} aria-label="菜单路径" aria-live="polite">
+          {stack.map(({item}, index) => (
+            <li key={index}>
+              {index > 0 && <span aria-hidden>›</span>}
+              {index === stack.length - 1
+                ? <strong aria-current="location">{item.label}</strong>
+                : <button type="button" onClick={() => setStack(stack.slice(0, index + 1))}>{item.label}</button>}
+            </li>
+          ))}
+        </ol>
       </div>}
       <div className={styles.list} ref={list} key={stack.length} tabIndex={-1}>
         {parent ? frame.item.children?.map(row) : <>

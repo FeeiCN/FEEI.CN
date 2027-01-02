@@ -28,11 +28,11 @@
   gap: 9px;
 }
 .toolbar {
-  display: grid;
-  grid-template-columns: 56px 1fr 56px;
+  align-items: flex-start;
   gap: 0;
-  text-align: center;
-  padding: 0 8px;
+  padding: 2px 12px 2px 4px;
+  max-height: 40%;
+  overflow-y: auto;
   border-bottom: 1px solid var(--ifm-color-emphasis-200);
 }
 .toolbar button, .row {
@@ -43,21 +43,36 @@
   color: inherit;
 }
 .toolbar button {
-  min-width: 0;
-  min-height: 46px;
+  min-height: 44px;
   padding: 0 6px;
+  color: var(--ifm-link-color);
+}
+.toolbar button:hover {text-decoration: underline;}
+.toolbar .back {
+  flex: 0 0 44px;
+  justify-content: center;
+  font-size: 21px;
+  color: inherit;
+}
+.path {
+  display: flex;
+  flex-wrap: wrap;
+  margin: 0;
+  padding: 0;
+  list-style: none;
   font-size: 14px;
-  color: var(--ifm-color-emphasis-800);
-  white-space: nowrap;
-}
-.toolbar button:first-child {padding-left: 10px; font-size: 21px;}
-.toolbar button:last-child {justify-content: flex-end; padding-right: 8px;}
-.toolbar strong {
-  padding-block: 3px;
-  line-height: 1.3;
+  line-height: 1.4;
   overflow-wrap: anywhere;
-  text-wrap: balance;
 }
+.path li {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  max-width: 100%;
+  margin: 0;
+}
+.path span {color: var(--ifm-color-emphasis-600);}
+.path strong {padding-inline: 6px;}
 
 .title {
   padding: 16px 20px 10px;

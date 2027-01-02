@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
-import {mkdirSync, mkdtempSync, rmSync, unlinkSync, writeFileSync} from 'node:fs';
+import {mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, unlinkSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import test from 'node:test';
 import createJiti from 'jiti';
+import yaml from 'js-yaml';
 
 const {buildUpdates} = createJiti(import.meta.url)('../plugins/updates.ts');
 
@@ -122,4 +123,19 @@ test('任务趋势右侧最新，保留空位，只统计有明确结论的最�
   assert.deepEqual(many.slots.map(r => r.i), [9,8,7,6,5,4,3,2,1,0]);
   assert.equal(many.passed, 10);
   assert.equal(recentTrend([]).decided, 0);
+});
+
+test('动态同步监听 main 上其他独立工作流完成，保留定时和手动入口', () => {
+  const dir = new URL('../.github/workflows/', import.meta.url);
+  const read = file => yaml.load(readFileSync(new URL(file, dir), 'utf8'));
+  const {on} = read('activity-feed.yml');
+  const names = readdirSync(dir).filter(file => /\.ya?ml$/.test(file) && file !== 'activity-feed.yml')
+    .map(read).filter(workflow => Object.keys(workflow.on).some(event => event !== 'workflow_call'))
+    .map(workflow => workflow.name).sort();
+  const {workflows, branches, types} = on.workflow_run;
+  assert.deepEqual(workflows.sort(), names);
+  assert.deepEqual(branches, ['main']);
+  assert.deepEqual(types, ['completed']);
+  assert.deepEqual(on.schedule, [{cron: '13,43 * * * *'}]);
+  assert.ok('workflow_dispatch' in on);
 });

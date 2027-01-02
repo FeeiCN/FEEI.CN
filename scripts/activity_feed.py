@@ -7,7 +7,11 @@ import re
 import subprocess
 import sys
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
+if __package__:
+    from .automation_schedule import latest_slot
+else:
+    from automation_schedule import latest_slot
 from zipfile import ZipFile, BadZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -48,6 +52,35 @@ def catalog():
 def lanes():
     source = (ROOT / '.github/workflows/security-research.yml').read_text()
     return {**LANES, **{cron: LANES[key] for cron, key in re.findall(r'"([0-9 *]+)"\|([\w-]+)\)', source) if key in LANES}}
+
+
+def plans(workflows, now):
+    """Calculate independent schedules from the actual routing conditions."""
+    routes = lanes()
+    result = []
+    for key, title in workflows.items():
+        if key in SHARED:
+            continue
+        source = (ROOT / '.github/workflows' / (key + '.yml')).read_text()
+        expressions = re.findall(r"""^\s*-\s*cron:\s*['"]([^'"]+)['"]""", source, re.M)
+        groups = {title: expressions}
+        if key == 'security-research':
+            groups = {routes[cron]: [cron] for cron in expressions}
+        elif key == 'continuous-improvement':
+            groups = {goal: [cron] for goal, cron in re.findall(
+                r"^    name: ([^\n]+)\n    if:.*?github\.event\.schedule == '([^']+)'", source, re.M | re.S)}
+        elif key == 'macnimi-data-sync':
+            groups = {SYNC['同步 ' + task]: [cron] for cron, task in re.findall(
+                r"'([0-9 *]+)': '(health|account-assets)'", source)}
+            groups[SYNC['同步 hk-ipo']] = []
+        for name, crons in groups.items():
+            plan = dict(key=key, name=name)
+            if crons:
+                previous = latest_slot(crons, now)
+                plan['next'] = latest_slot(crons, now, future=True).isoformat()
+                plan['lateBefore'] = latest_slot(crons, previous - timedelta(seconds=1)).isoformat()
+            result.append(plan)
+    return result
 
 
 def api(path, binary=False):
@@ -97,7 +130,8 @@ def summarize(key, run, jobs, routes, result=None):
     if key == 'continuous-improvement':
         row['task'] = next((goal for goal in GOALS if any(n.split(' / ')[0] == goal for n in names)), None)
     if key == 'macnimi-data-sync':
-        row['task'] = '、'.join(SYNC[n] for n in names if n in SYNC)
+        row['parts'] = {SYNC[j['name']]: state(j) for j in jobs if j['name'] in SYNC}
+        row['task'] = '、'.join(row['parts'])
     if key in RESEARCH and status == '成功' and result:
         row['status'] = result
     if key == 'check':
@@ -116,6 +150,8 @@ def summarize(key, run, jobs, routes, result=None):
 def collect():
     workflows, routes = catalog(), lanes()
     rows, missing = [], []
+    midnight = (datetime.now(timezone.utc) + timedelta(hours=8)).replace(
+        hour=0, minute=0, second=0, microsecond=0) - timedelta(hours=8)
     for key in workflows:
         if key in SHARED:
             continue
@@ -124,6 +160,10 @@ def collect():
             size += 1
         try:
             runs = api(f'workflows/{key}.yml/runs?per_page={size}')['workflow_runs']
+            if len(runs) == size and datetime.fromisoformat(runs[-1]['created_at'].replace('Z', '+00:00')) >= midnight:
+                recent = api(f'workflows/{key}.yml/runs?per_page=100')['workflow_runs']
+                runs = [run for i, run in enumerate(recent) if i < size or
+                        datetime.fromisoformat(run['created_at'].replace('Z', '+00:00')) >= midnight]
         except (RuntimeError, subprocess.TimeoutExpired):
             missing.append(key)
             continue
@@ -144,7 +184,8 @@ def collect():
     if not rows or len(missing) > len(workflows) // 2:
         raise RuntimeError('保留上次快照，当前状态不完整')
     rows.sort(key=lambda r: r['at'], reverse=True)
-    return dict(generated=datetime.now(timezone.utc).isoformat(), workflows=workflows, missing=missing,
+    now = datetime.now(timezone.utc)
+    return dict(generated=now.isoformat(), plans=plans(workflows, now), workflows=workflows, missing=missing,
                 shared=sorted(SHARED), private=sorted(PRIVATE), tasks=[*LANES.values(), *GOALS, *SYNC.values()], rows=rows)
 
 

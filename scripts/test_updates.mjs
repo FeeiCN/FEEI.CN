@@ -64,3 +64,33 @@ test('研究报告显示正文标题，浅克隆不把历史边界误判为新�
   git('clone', '-q', '--depth=1', 'file://' + cwd, clone);
   assert.deepEqual(buildUpdates(clone, docs), []);
 });
+
+const load = createJiti(import.meta.url);
+const {priority, describe} = load('../plugins/updates.ts');
+const {taskList, readCount} = load('../src/utils/activity.ts');
+test('维护不打扰，新增文章和重要修订按提交计数', () => {
+  assert.equal(priority('修改', '将十一篇文章的十三张表改成时间线'), 3);
+  assert.equal(priority('修改', '补充研究', '1234'), 1);
+  assert.equal(priority('新增', '表格阅读'), 1);
+  assert.equal(priority('修改', '完善举例'), 2);
+  assert.equal(readCount([['a', false], ['b', true], ['c', true]], 'c'), 1);
+});
+test('摘要来自审定正文，撤回的段落不能继续展示', () => {
+  const text = '> **缘由** 原判断缺少边界。\n> **发现** 边界条件不同。\n> **提醒** 使用前先核对。';
+  assert.deepEqual(describe('', text, text).brief, ['原判断缺少边界。', '边界条件不同。', '使用前先核对。']);
+  assert.equal(describe('', text, text.split('\n')[0]).brief, undefined);
+});
+test('取消、跳过不会掩盖连续失败；自动重试中与已恢复分开', () => {
+  const task = (...states) => taskList({workflows: {job: '测试'}, rows: states.map(status =>
+    ({key: 'job', status, attempts: 1}))})[0];
+  assert.equal(task('取消', '跳过', '失败', '失败', '成功').streak, 2);
+  assert.equal(task('跳过', '失败').open, true);
+  assert.equal(task('运行中', '失败').retry, true);
+  assert.equal(task('无更新', '失败').recovered.status, '无更新');
+  assert.equal(task('无更新', '无更新', '无更新').quiet, true);
+});
+test('矩阵任务独立归并，保留没有运行记录的计划', () => {
+  const tasks = taskList({workflows: {sync: '同步'}, plans: [{key: 'sync', name: '下周任务'}],
+    rows: [{key: 'sync', task: '甲、乙', status: '失败', parts: {甲: '成功', 乙: '失败'}}]});
+  assert.deepEqual(tasks.map(t => t.open), [false, false, true]);
+});

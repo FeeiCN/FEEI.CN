@@ -176,6 +176,8 @@ def task_prompt(t, *, lane=knowledge.DEFAULT):
             sections.append('audit')
             if task not in WRITING_TASKS:
                 sections.append('report')
+    if delivery in ('reviewed', 'security-docs') and task != personal_research.TASK:
+        sections.append('public-summary')
     parts.extend(prompt(COMMON, section=name) for name in sections)
     if task in RESEARCH:
         parts.append(research_sources())

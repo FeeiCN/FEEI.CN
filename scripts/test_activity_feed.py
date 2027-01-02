@@ -30,3 +30,20 @@ class FeedTests(TestCase):
         row = summarize('continuous-improvement', run, [dict(name='个人决策支持 / execute', conclusion='success')], lanes(), '受阻')
         self.assertEqual(row['task'], '个人决策支持')
         self.assertEqual(row['status'], '受阻')
+
+    def test_independent_plans(self):
+        from datetime import datetime, timezone
+        from scripts.activity_feed import plans, GOALS
+        now = datetime(2027, 1, 2, 6, 30, tzinfo=timezone.utc)
+        entries = plans(catalog(), now)
+        by_name = {p['name']: p for p in entries}
+        self.assertEqual(len(entries), len(by_name))
+        self.assertEqual({p['key'] for p in entries}, catalog().keys() - SHARED)
+        self.assertTrue(set(GOALS + list(LANES.values())) <= by_name.keys())
+        self.assertEqual(by_name['健康同步']['next'], '2027-01-02T07:30:00+00:00')
+        self.assertEqual(by_name['安全研究月度复盘']['next'], '2027-02-01T08:17:00+00:00')
+        self.assertNotIn('next', by_name['港股同步'])
+        for p in entries:
+            if 'next' in p:
+                self.assertGreater(datetime.fromisoformat(p['next']), now)
+                self.assertLess(datetime.fromisoformat(p['lateBefore']), now)

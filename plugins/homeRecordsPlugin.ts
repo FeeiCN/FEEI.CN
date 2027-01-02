@@ -47,14 +47,18 @@ export default function homeRecordsPlugin(context: LoadContext): Plugin {
       const docs = (content?.loadedVersions.find((version) => version.isLast)?.docs ?? [])
         .filter((doc) => !doc.unlisted && !doc.draft);
       const updates = buildUpdates(context.siteDir, docs);
-      await actions.createData('updatesSeen.json', updates.slice(0, 100).map(row => row.sha.slice(0, 12)));
+      const commits = new Map<string, boolean>();
+      for (const row of updates) commits.set(row.sha, !!commits.get(row.sha) || row.priority === 1);
+      const start = [...commits.keys()][12];
+      const split = start ? updates.findIndex(row => row.sha === start) : updates.length;
+      await actions.createData('updatesSeen.json', [...commits].slice(0, 150).map(([sha, important]) => [sha.slice(0, 12), important]));
       await actions.createData('updates.json', {
         publications: updates.filter(row => row.run && row.to).map(({run, title, to, diff}) => ({run, title, to, diff})),
-        rows: updates.slice(0, 24), total: updates.length,
+        rows: updates.slice(0, split), total: updates.length, groups: commits.size,
         domains: [...new Set(updates.map(row => row.domain))],
         tasks: [...new Set(updates.map(row => row.task))],
       });
-      await actions.createData('updatesArchive.json', updates.slice(24));
+      await actions.createData('updatesArchive.json', updates.slice(split));
       histories.clear();
       const articles = docs.flatMap(doc => {
         const {history, slug} = articleTools(doc, doc.frontMatter);

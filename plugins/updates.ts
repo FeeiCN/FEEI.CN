@@ -50,7 +50,7 @@ function visibleLines(text: string) {
     .replace(/^\x60{3}.*?^\x60{3}[^\n]*/gms, '').split(/\r?\n/).map(line => line.trim()).filter(Boolean);
 }
 
-function describe(before: string, after: string, current: string) {
+export function describe(before: string, after: string, current: string) {
   const previous = new Set(visibleLines(before));
   const live = new Set(visibleLines(current));
   const fresh = visibleLines(after).filter(line => live.has(line) && !previous.has(line));
@@ -59,11 +59,22 @@ function describe(before: string, after: string, current: string) {
   const existing = new Map(links([...previous]));
   const sources = [...new Map(links(fresh))].filter(([url]) => !existing.has(url) && !/[?@]/.test(url)).slice(0, 5);
   const clean = (line: string) => line.replace(/^[-+] /, '').replace(/\[([^\]]+)\]\([^)]+\)/g, '$1').replace(/[*_\x60]/g, '').trim();
-  const paragraph = fresh.filter(line => !/^[#<|!:[{]/.test(line)).map(clean)
+  const summary = fresh.join('\n').match(/^> \*\*缘由\*\* ([^\n]{1,100})\n> \*\*发现\*\* ([^\n]{1,100})\n> \*\*提醒\*\* ([^\n]{1,100})$/m);
+  const limitation = fresh.find(line => line.startsWith('**判断的限制**'));
+  const paragraph = fresh.filter(line => !/^[>#<|!:[{]/.test(line)).map(clean)
     .find(line => line.length >= 16 && !line.includes('https://'));
   const heading = [...live].find(line => /^#{1,3} /.test(line));
-  return {heading: heading && clean(heading.replace(/^#+ /, '')), sources,
+  const brief = summary?.slice(1).map(clean);
+  const caution = limitation && clean(limitation).replace(/^判断的限制\s*/, '').split(/(?<=。)/)[0];
+  return {brief, caution, heading: heading && clean(heading.replace(/^#+ /, '')), sources,
     excerpt: paragraph && (paragraph.length > 150 ? paragraph.slice(0, 150) + '…' : paragraph)};
+}
+
+export function priority(kind: string, subject: string, run?: string) {
+  if (kind === '新增') return 1;
+  if (/表格|张表|排版|样式|字体|字号|错别字|标点|空格|格式化|死链|链接修复|修复链接|更新知识库治理/.test(subject)) return 3;
+  if (run || kind === '删除' || /重大|重要|重写|重构|重订|结论|误判|关键|核心观点/.test(subject)) return 1;
+  return 2;
 }
 
 export function buildUpdates(cwd: string, docs: Pick<DocMetadata, 'source' | 'title' | 'permalink'>[]) {
@@ -109,6 +120,7 @@ export function buildUpdates(cwd: string, docs: Pick<DocMetadata, 'source' | 'ti
       const domain = path.startsWith(roots[0]) ? '网络安全' : path.startsWith(roots[1]) ? '人生系统' : report ? '研究记录' : '站点建设';
       const kind = status === 'A' ? '新增' : status === 'D' ? '删除' : /修复|纠正|勘误|改正|更正|修正|错别字|纠错/.test(subject) ? '纠错' : '修改';
       rows.push({sha, date, task, domain, kind, added, removed, subject, run,
+        priority: priority(kind, subject, run), brief: info?.brief, caution: info?.caution,
         title: (report && info?.heading) || title, to: status === 'D' ? undefined : doc?.permalink,
         diff: createHash('sha256').update(path).digest('hex'), excerpt: info?.excerpt, sources: info?.sources});
     }

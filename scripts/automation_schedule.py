@@ -25,7 +25,7 @@ def values(field, low, high):
     return result
 
 
-def latest_slot(schedules, now):
+def latest_slot(schedules, now, *, future=False):
     found = []
     for expression in schedules:
         minute, hour, day, month, weekday = expression.split()
@@ -33,20 +33,20 @@ def latest_slot(schedules, now):
         days, months, weekdays = values(day, 1, 31), values(month, 1, 12), values(weekday, 0, 7)
         weekdays = {value % 7 for value in weekdays}
         for offset in range(367):
-            date = now.date() - timedelta(days=offset)
+            date = now.date() + timedelta(days=offset if future else -offset)
             dom, dow = date.day in days, (date.weekday() + 1) % 7 in weekdays
             matches = (dom and dow) if day == '*' or weekday == '*' else (dom or dow)
             if date.month not in months or not matches:
                 continue
             slots = [datetime(date.year, date.month, date.day, h, m, tzinfo=timezone.utc)
                      for h in hours for m in minutes]
-            slots = [slot for slot in slots if slot <= now]
+            slots = [slot for slot in slots if (slot > now) == future]
             if slots:
-                found.append(max(slots))
+                found.append(min(slots) if future else max(slots))
                 break
     if not found:
         raise ValueError('无法确定当前计划时段')
-    return max(found)
+    return min(found) if future else max(found)
 
 
 def assess(task, event, now):

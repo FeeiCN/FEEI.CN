@@ -148,6 +148,35 @@ async function checkFirstTap(browser) {
   console.log('入口脚本暂停时的首次点击、输入和章节跳转通过');
 }
 
+async function checkCodeBlocks(page, goto, mobile) {
+  await goto('/nginx-http2-flow-control-rce-cve-2026-123007/');
+  const single = page.locator('article pre.singleLineCode').first();
+  await expect(single).toBeVisible();
+  await expect(single.locator('..').getByRole('button', {name: /复制/})).toBeVisible();
+  if (mobile) {
+    assert.ok(await single.evaluate(pre => pre.getBoundingClientRect().right <=
+      pre.nextElementSibling.getBoundingClientRect().left));
+  }
+  const code = page.locator('article .theme-code-block.language-c').first();
+  for (const pre of [single, code.locator('pre')]) {
+    await expect(pre).toHaveCSS('font-size', mobile ? '13px' : '14px');
+  }
+  await expect(code.getByText('C', {exact: true}).first()).toBeVisible();
+  if (mobile) {
+    await expect(code.locator('code')).toHaveCSS('white-space', 'pre-wrap');
+    await expect(code.locator('.token-line').first()).toHaveCSS('text-indent', /^-/);
+  }
+  const diff = page.locator('article .theme-code-block.language-diff').first();
+  const added = diff.locator('.codeAdded').first();
+  const removed = diff.locator('.codeRemoved').first();
+  await expect(added).toBeVisible();
+  await expect(removed).toBeVisible();
+  const background = el => getComputedStyle(el).backgroundColor;
+  assert.notEqual(await added.evaluate(background), await removed.evaluate(background));
+  await goto('/flask-security/');
+  await expect(page.locator('code[data-highlight="shiki"] .theme-code-block-highlighted-line').first()).toBeVisible();
+}
+
 async function check(browser, width, height, dark) {
   const mobile = width < 768;
   const page = await browser.newPage({
@@ -281,6 +310,7 @@ async function check(browser, width, height, dark) {
   await expect(page.locator('article h1').first()).toBeVisible();
   await expect.poll(() => page.evaluate(() => performance.getEntriesByType('resource')
     .some(entry => entry.name.includes('/sidebar-about')))).toBe(true);
+  await checkCodeBlocks(page, goto, mobile);
   await goto('/autossh/');
   const block = page.locator('div.theme-code-block:has([data-highlight="shiki"])').first();
   await expect(block).toBeVisible();

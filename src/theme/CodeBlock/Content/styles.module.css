@@ -1,7 +1,21 @@
 .block { margin: 0; padding: 0; }
 .block code { display: block; font: inherit; min-width: 100%; padding: var(--ifm-pre-padding); }
-.block span { color: var(--light); }
-:global([data-theme='dark']) .block span { color: var(--dark); }
+.block code > span { display: block; }
+.block code > span > span { color: var(--light); }
+:global([data-theme='dark']) .block code > span > span { color: var(--dark); }
+
+.language {
+  display: block;
+  padding: 10px 96px 0 var(--ifm-pre-padding);
+  font: 500 12px/20px var(--ifm-font-family-base);
+  color: var(--feei-text-secondary);
+  user-select: none;
+  overflow-wrap: anywhere;
+}
+
+@media (hover: none) {
+  .language { padding-top: 12px; }
+}
 @media print { .block code { white-space: pre-wrap; } }
 
 @media screen and (max-width: 640px) {

@@ -3,7 +3,7 @@ import readingTemplate from './plugins/readingTemplate';
 import rehypeDiagrams from './plugins/rehypeDiagrams';
 import rehypeShiki from './plugins/rehypeShiki';
 import pagePerformancePlugin from './plugins/pagePerformancePlugin';
-import {themes as prismThemes} from 'prism-react-renderer';
+import {githubCodeTheme} from './config/codeTheme';
 import type {Config} from '@docusaurus/types';
 import type * as Preset from '@docusaurus/preset-classic';
 import remarkMath from 'remark-math';
@@ -60,7 +60,11 @@ const config: Config = {
       {type: 'search', position: 'right'},
     ]},
     footer: {copyright: `<span class="footer-copyright">Copyright © 2012–${new Date().getFullYear()} FEEI&nbsp;&nbsp;All Rights Reserved</span><span class="footer-beian"><a class="footer-beian-link" href="https://beian.miit.gov.cn/" target="_blank" rel="noopener noreferrer">浙ICP备2021009229号</a><span class="footer-beian-dot">·</span><a class="footer-beian-link" href="http://www.beian.gov.cn/portal/registerSystemInfo?recordcode=33011002015586" target="_blank" rel="noopener noreferrer">浙公网安备33011002015586号</a></span>`},
-    prism: {theme: prismThemes.github, darkTheme: prismThemes.dracula},
+    prism: {
+      theme: githubCodeTheme(false),
+      darkTheme: githubCodeTheme(true),
+      additionalLanguages: ['bash', 'diff', 'powershell', 'haskell'],
+    },
   } satisfies Preset.ThemeConfig,
 };
 export default config;

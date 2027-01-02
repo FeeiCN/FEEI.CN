@@ -37,11 +37,6 @@
   font-variant-numeric: tabular-nums;
 }
 .byline span { white-space: nowrap; }
-:global(.markdown) .header .byline a[rel="author"] {
-  text-decoration: none;
-  color: var(--ifm-font-color-base);
-}
-:global(.markdown) .header .byline a[rel="author"]:hover { text-decoration: underline; }
 .header [data-headline] { display: inline; }
 @media (max-width: 640px) {
   .header [data-headline] { display: block; }

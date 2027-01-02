@@ -83,11 +83,6 @@ export default function homeRecordsPlugin(context: LoadContext): Plugin {
       await Promise.all([
         process.env.FEEI_SSG_STATE && actions.createData('references.json', collectReferencePages()),
         actions.createData('revisions.json', revisions),
-        actions.createData('articleDates.json', Object.fromEntries(docs.flatMap(doc => {
-          const time = revisions[doc.permalink]?.updatedAt;
-          if (!time || !doc.source.startsWith('@site/docs/01-网络安全/')) return [];
-          return [[doc.permalink, new Date(time + 8 * 3600_000).toISOString().slice(0, 10)]];
-        }))),
         actions.createData('titles.json', docs.map(doc => {
           const topic = topics.has(doc.slug.replace(/\/$/, '')) || doc.frontMatter.sidebar_label?.endsWith('专题导读');
           const syllables = pinyin(doc.title, {toneType: 'none', type: 'array', nonZh: 'consecutive'})

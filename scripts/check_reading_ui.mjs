@@ -427,9 +427,7 @@ async function checkArticleDetails(page, goto, width, dark) {
   const mobile = width < 768;
   const byline = page.locator('.theme-doc-markdown [data-reading-meta]');
   await ready('/security-design/');
-  await expect(byline.locator('[rel=author]')).toHaveAttribute('href', /\/about\/?$/);
-  await expect(byline.locator('[rel=author]')).toHaveText('吴飞飞');
-  await expect(byline.locator('time[datetime="2026-12-27"][title="首次发布"]')).toHaveText('2026年12月27日');
+  await expect(byline).toHaveCount(0);
   await expect(page.locator('.articleEnd p')).toContainText('演讲原图');
   const profile = 'https://github.com/FeeiCN';
   await expect(page.getByRole('link', {name: '在 GitHub 上关注我'})).toHaveAttribute('href', profile);
@@ -499,7 +497,7 @@ async function checkArticleDetails(page, goto, width, dark) {
   await articleLink.click();
   await expect(page).toHaveURL(/equifax-breach/);
   await expect(byline).toContainText('2017 年安全事件复盘');
-  await expect(byline.locator('time[title="首次发布"]')).toHaveCount(0);
+  await expect(byline.locator('[rel=author], time')).toHaveCount(0);
   await expect(page.locator('article a[href*="www.ftc.gov"]').first()).toContainText('FTC');
   await expect(page.locator('article h3').first().locator('.headingPhrase')).toHaveCount(2);
   await page.goBack();
@@ -517,7 +515,7 @@ async function checkArticleDetails(page, goto, width, dark) {
   await page.keyboard.press('Escape');
   await ready('/deterrence-and-protection/');
   await expect(byline).toContainText('演讲原稿');
-  await expect(byline).not.toContainText('更新');
+  await expect(byline.locator('[rel=author], time')).toHaveCount(0);
   await ready('/');
   await expect(page.getByText('从 2012 年开始记录', {exact: true}).first()).toBeVisible();
   await ready('/about/');

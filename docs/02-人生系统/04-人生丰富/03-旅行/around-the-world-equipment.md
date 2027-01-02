@@ -1,10 +1,11 @@
 ---
+description: 越野床车的原厂配置与后期改装照片，包括金属护杠、磷酸铁锂电池和拖挂房车。
 slug: /around-the-world-equipment
 title: 环游世界装备
 icon: globe-icon
 ---
 
-
+出发前改了几个月的车。能不能在车上睡一夜，电够不够在山上煮顿火锅，去[川西](/western-sichuan-paradise)都试过了。
 
 ## 高强度越野床车
 
@@ -53,7 +54,7 @@ icon: globe-icon
 ![](/media/around-the-world-equipment/IMG_1487.webp)
 ![](/media/around-the-world-equipment/IMG_1532.webp)
 ![](/media/around-the-world-equipment/IMG_1635.webp)
-
+*5.5 度电的磷酸铁锂电池*
 *5.5度磷酸铁锂电池*
 
 <!-- truncate -->

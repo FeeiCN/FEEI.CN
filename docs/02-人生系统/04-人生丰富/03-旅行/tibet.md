@@ -1,20 +1,15 @@
 ---
+description: 拉萨、羊湖和林芝的旅行照片，沿途经过布达拉宫、巴松措和南迦巴瓦峰。
 slug: /tibet
 title: 西藏
 icon: globe-icon
 ---
 
-
-
-- 藏服
-- Citywalk
-- 羊湖呼吸性碱中毒
-- 特色住宿体验
-- 布达拉宫拍照景观位
+在拉萨穿藏服、逛街，找地方拍布达拉宫。在羊湖，还经历了一次呼吸性碱中毒。
 
 <!-- truncate -->
 
-## Lhasa
+## 拉萨
 
 ![](/media/tibet/f191096b8e812e0d2fbc3e8d812972e9.webp)
 ![](/media/tibet/a2876b9d0c3dfdb14ba91626c1623d6d.webp)
@@ -64,11 +59,9 @@ icon: globe-icon
 ![](/media/tibet/5fd2d39867aaf13be81532ec33d58f3c-1.webp)
 ![](/media/tibet/3d3f44b5dff26e90680e609e62ecb35b-1.webp)
 
-## Linzhi
+## 林芝
 
-- 巴松措
-- G318/219
-- 南迦巴瓦峰
+这段行程里有巴松措和南迦巴瓦峰，走过的路有 G318 和 G219。
 
 ![](/media/tibet/106d42a59a99b07c83b07e555b7ed697.webp)
 ![](/media/tibet/7353e19f0a0651feff62413e3015a7f7.webp)

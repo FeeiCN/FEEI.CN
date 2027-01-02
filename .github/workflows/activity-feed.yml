@@ -62,19 +62,29 @@ jobs:
           printf '%s\n' "$SSH_KEY" > "$key"
           unset SSH_KEY
           mkdir -p ~/.ssh
-          ssh-keyscan -t ed25519 -T 10 -p "$PORT" "$HOST" > "$RUNNER_TEMP/feed_host"
-          test "$(ssh-keygen -lf "$RUNNER_TEMP/feed_host" | awk '{print $2}' | sort -u)" = 'SHA256:xJAkOwsadZzwk3MwmG4IJPz/959Mn2aLPSnFLnUscXQ'
-          cp "$RUNNER_TEMP/feed_host" ~/.ssh/known_hosts
-          ssh -o BatchMode=yes -o ConnectTimeout=15 -o StrictHostKeyChecking=yes -i "$key" -p "$PORT" "$USERNAME@$HOST" '
-            set -eu
-            dir=/data/wufeifei-assets/data/automation
-            mkdir -p "$dir"
-            tmp=$(mktemp "$dir/.activity.XXXXXX")
-            cat > "$tmp"
-            python3 -m json.tool "$tmp" > /dev/null
-            chmod 644 "$tmp"
-            mv -f "$tmp" "$dir/activity.json"
-          ' < "$RUNNER_TEMP/activity.json"
+          for attempt in 1 2 3; do
+            if ssh-keyscan -t ed25519 -T 10 -p "$PORT" "$HOST" > "$RUNNER_TEMP/feed_host"; then
+              test "$(ssh-keygen -lf "$RUNNER_TEMP/feed_host" | awk '{print $2}' | sort -u)" = 'SHA256:xJAkOwsadZzwk3MwmG4IJPz/959Mn2aLPSnFLnUscXQ'
+              cp "$RUNNER_TEMP/feed_host" ~/.ssh/known_hosts
+              if ssh -o BatchMode=yes -o ConnectTimeout=15 -o StrictHostKeyChecking=yes -i "$key" -p "$PORT" "$USERNAME@$HOST" '
+                set -eu
+                dir=/data/wufeifei-assets/data/automation
+                mkdir -p "$dir"
+                tmp=$(mktemp "$dir/.activity.XXXXXX")
+                cat > "$tmp"
+                python3 -m json.tool "$tmp" > /dev/null
+                chmod 644 "$tmp"
+                mv -f "$tmp" "$dir/activity.json"
+              ' < "$RUNNER_TEMP/activity.json"; then
+                exit 0
+              else
+                code=$?
+                if [ "$code" != 255 ]; then exit "$code"; fi
+              fi
+            fi
+            if [ "$attempt" -lt 3 ]; then sleep $((attempt * 10)); fi
+          done
+          exit 1
       - name: 完成任务状态
         if: always() && hashFiles('.github/actions/workflow-status/action.yml') != ''
         uses: ./.github/actions/workflow-status

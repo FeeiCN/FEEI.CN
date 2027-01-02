@@ -5,6 +5,7 @@ const path = require('node:path');
 const {createHash} = require('node:crypto');
 const {execFileSync} = require('node:child_process');
 const {isMainThread} = require('node:worker_threads');
+const renderCache = require('./render_cache.cjs');
 const {originalHtml} = require('./reading_styles.cjs');
 
 const digest = value => createHash('sha256').update(value).digest('hex');
@@ -119,7 +120,9 @@ async function incremental(run, args) {
   }
   const selected = routes.filter(route => !Object.hasOwn(reused, route));
   log(`render=${selected.length} reuse=${routes.length - selected.length} total=${routes.length}`);
+  const pipeline = renderCache.start(selected);
   const result = await run({...args, props: {...props, routesPaths: selected}});
+  if (pipeline) require('./reading_styles.cjs').markProcessed(outDir, pipeline.finish());
   const collectedData = {};
   for (const route of routes) {
     const data = reused[route] ?? result.collectedData[route];
@@ -131,7 +134,7 @@ async function incremental(run, args) {
     for (const [route, data] of Object.entries(collectedData)) {
       const id = pages[key(route)];
       if (!id) continue;
-      const htmlHash = digest(fs.readFileSync(htmlFile(outDir, route)));
+      const htmlHash = pipeline?.digest(route) ?? digest(fs.readFileSync(htmlFile(outDir, route)));
       records[route] = {id, data, dataHash: hash(data), htmlHash};
     }
     const temp = file + '.tmp';
@@ -141,6 +144,13 @@ async function incremental(run, args) {
     log('Cannot save state: ' + error.message);
   }
   return {...result, collectedData};
+}
+
+if (process.env.FEEI_PAGE_WORKERS === 'true' && process.env.FEEI_SPLIT_BUILD === 'true' &&
+    process.env.FEEI_SSG_STATE && process.env.RESET_RSPACK_CACHE !== 'true' &&
+    process.env.FEEI_RENDER_CACHE !== 'false' && process.env.SKIP_HTML_MINIFICATION !== 'true' &&
+    (!isMainThread || process.argv[1]?.includes('docusaurus'))) {
+  try { renderCache.install(); } catch (error) { log('Render cache disabled: ' + error.message); }
 }
 
 if (isMainThread && process.env.FEEI_SSG_STATE && process.argv[1]?.includes('docusaurus')) {

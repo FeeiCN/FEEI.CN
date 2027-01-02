@@ -3,12 +3,12 @@ const path = require('node:path');
 const {brotliCompress, constants} = require('node:zlib');
 const compress = require('node:util').promisify(brotliCompress);
 
-async function writeCompressedPage(file, html) {
+async function compressPage(html) {
   const params = {
     [constants.BROTLI_PARAM_MODE]: constants.BROTLI_MODE_TEXT,
     [constants.BROTLI_PARAM_QUALITY]: 6,
   };
-  await writeFile(file + '.br', await compress(html, {params}));
+  return compress(html, {params});
 }
 
 const mainSheet = /<link rel=stylesheet href=\/(assets\/css\/styles\.[a-f0-9]{8}\.css) \/>/;
@@ -61,7 +61,28 @@ function inlineStyles(html, render) {
     '<noscript>' + original + '</noscript>');
 }
 
+function stylePage(html, route, render, formulaSheet) {
+  if (route !== '/' && !html.includes('theme-doc-markdown')) return html;
+  let result = inlineStyles(html, render);
+  if (/class=["']?katex\b/.test(html) && !html.includes('/assets/css/formulas.')) {
+    if (!formulaSheet) throw new Error('公式页面缺少 KaTeX 样式');
+    result = result.replace('</head>', '<link data-feei-formulas rel=stylesheet href=/assets/css/' + formulaSheet + '></head>');
+  }
+  return result;
+}
+
+const processed = new Map();
+function markProcessed(outDir, done) {
+  processed.set(outDir, done);
+}
+
 async function optimizeStyles(outDir, routes) {
+  const done = processed.get(outDir);
+  processed.delete(outDir);
+  if (done) {
+    routes = routes.filter(route => route.endsWith('/') && !done.has(route));
+    if (!routes.length) return;
+  }
   if (process.env.FEEI_PAGE_WORKERS !== 'true') return optimizeGroup(outDir, routes);
   // Every group reads the unmodified homepage to locate the stylesheet.
   await require('./page_workers.cjs').runGroups(routes.filter(route => route !== '/'),
@@ -71,7 +92,7 @@ async function optimizeStyles(outDir, routes) {
 
 async function optimizeGroup(outDir, routes) {
   const home = await readFile(path.join(outDir, 'index.html'), 'utf8');
-  const sheet = home.match(mainSheet)?.[1];
+  const sheet = originalHtml(home).match(mainSheet)?.[1];
   if (!sheet) throw new Error('未找到主样式表，请检查 Docusaurus 模板');
   const render = compileStyles(await readFile(path.join(outDir, sheet), 'utf8'));
   const formulaSheet = (await readdir(path.join(outDir, 'assets/css'))).find(name => /^formulas\.[a-f0-9]{8}\.css$/.test(name));
@@ -81,20 +102,12 @@ async function optimizeGroup(outDir, routes) {
       const route = queue.pop();
       const file = path.join(outDir, route, 'index.html');
       const html = route === '/' ? home : await readFile(file, 'utf8');
-      if (route !== '/' && !html.includes('theme-doc-markdown')) {
-        await writeCompressedPage(file, html);
-        continue;
-      }
-      let result = inlineStyles(html, render);
-      if (/class=["']?katex\b/.test(html) && !html.includes('/assets/css/formulas.')) {
-        if (!formulaSheet) throw new Error('公式页面缺少 KaTeX 样式');
-        result = result.replace('</head>', '<link data-feei-formulas rel=stylesheet href=/assets/css/' + formulaSheet + '></head>');
-      }
+      const result = stylePage(html, route, render, formulaSheet);
       if (result !== html) await writeFile(file, result);
-      await writeCompressedPage(file, result);
+      await writeFile(file + '.br', await compressPage(result));
     }
   }
   await Promise.all(Array.from({length: 6}, worker));
 }
 
-module.exports = {compileStyles, inlineStyles, optimizeStyles, optimizeGroup, originalHtml};
+module.exports = {markProcessed, stylePage, mainSheet, compressPage, compileStyles, inlineStyles, optimizeStyles, optimizeGroup, originalHtml};

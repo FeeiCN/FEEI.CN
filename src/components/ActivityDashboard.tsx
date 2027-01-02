@@ -1,3 +1,4 @@
+import RunChart from './RunChart';
 import React, {useState} from 'react';
 import Link from '@docusaurus/Link';
 import {beijing, taskList, type Task, type Feed, type Run} from '../utils/activity';
@@ -80,9 +81,6 @@ export default function ActivityDashboard({feed, view, day, publications, childr
   const open = tasks.filter(t => t.open).sort((a, b) => b.streak - a.streak);
   const retrying = tasks.filter(t => t.retry);
   const restored = tasks.filter(t => !t.open && !t.retry && t.recovered);
-  const today = feed.rows.filter(r => beijing(r.at).startsWith(day));
-  const finished = today.filter(r => ['成功', '无更新', '失败', '超时', '启动失败', '受阻'].includes(r.status));
-  const passed = finished.filter(r => ['成功', '无更新'].includes(r.status)).length;
   const recoveredToday = restored.filter(t => beijing(t.recovered!.updated).startsWith(day));
   const other = feed.rows.filter(r => ['取消', '跳过'].includes(r.status));
   const attention = <>
@@ -106,16 +104,16 @@ export default function ActivityDashboard({feed, view, day, publications, childr
       </details>
       <p className={styles.hint}>同一任务按最近有效结果归并。后续成功或明确无更新才视为恢复，取消和跳过不代表问题解决。私有任务仅显示脱敏状态。</p>
     </> : <>
-      <div className={styles.stats}>
-        <Link to="/updates/?view=errors"><strong className={open.length ? styles.problem : ''}>{open.length}</strong>待关注</Link>
-        <Link to="/updates/?view=runs"><strong>{today.length}</strong>今日运行</Link>
-        <Link to="/updates/?view=runs"><strong>{finished.length ? Math.round(passed * 100 / finished.length) + '%' : '—'}</strong>成功率</Link>
-        <Link to="/updates/?view=errors"><strong>{recoveredToday.length}</strong>今日恢复</Link>
+      <div className={styles.summary}>
+        <Link to="/updates/?view=errors">待关注 <strong className={open.length ? styles.problem : ''}>{open.length}</strong></Link>
+        <Link to="/updates/?view=errors">今日恢复 <strong>{recoveredToday.length}</strong></Link>
+        <Link to="/updates/?view=runs">运行历史 →</Link>
       </div>
       {attention}
+      <RunChart feed={feed} tasks={tasks} day={day}/>
       {children}
       {!!recoveredToday.length && <><h2>今日恢复</h2><Recovery tasks={recoveredToday}/></>}
-      <p className={styles.hint}>仅统计当前快照中的今日运行。成功率按已得出结果的运行计算，无更新计入成功，取消、跳过和进行中不计入。<Link to="/automation-tasks/">查看调度说明</Link></p>
+      <p className={styles.hint}><Link to="/automation-tasks/">查看调度说明</Link></p>
     </>}
   </>;
 }

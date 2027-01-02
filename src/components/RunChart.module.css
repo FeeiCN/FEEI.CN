@@ -1,0 +1,103 @@
+.chart {
+  --run-0: var(--chart-2, #168574);
+  --run-1: var(--chart-5, #db6047);
+  --run-2: var(--chart-1, #4d81da);
+  --run-3: var(--chart-4, #a3afbd);
+  --run-line: var(--border, var(--ifm-color-emphasis-200, #e0e5eb));
+  --run-muted: var(--muted-foreground, var(--ifm-color-emphasis-700, #616c78));
+  margin: 1rem 0;
+  padding: 1.15rem 1.25rem;
+  border: 1px solid var(--run-line);
+  border-radius: var(--radius, .8rem);
+  font-size: .86rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--foreground, var(--ifm-font-color-base, #192230));
+  background: var(--card, var(--ifm-background-surface-color, #fff));
+}
+.chart *, .chart { box-sizing: border-box; }
+.chart button, .chart select {
+  appearance: auto;
+  font: inherit;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.chart button:enabled:hover { color: inherit; }
+.chart button:focus-visible, .chart select:focus-visible { outline: 2px solid var(--run-2); outline-offset: 2px; }
+.chart .toolbar, .caption, .legend, .ranges, .row { display: flex; align-items: center; justify-content: space-between; gap: .45rem; }
+.chart select { border: 1px solid var(--run-line); padding: .35rem .55rem; min-width: 0; max-width: 52%; border-radius: .45rem; }
+.chart option { color: var(--foreground, var(--ifm-font-color-base, #192230)); background: var(--background, var(--ifm-background-color, #fff)); }
+.ranges { flex: none; gap: .1rem; border-bottom: 1px solid var(--run-line); }
+.ranges button { padding: .4rem .7rem; color: var(--run-muted); white-space: nowrap; border-bottom: 2px solid transparent; border-radius: 0; }
+.ranges button[aria-pressed=true] { border-color: var(--run-0); color: inherit; font-weight: 650; }
+.plot { display: grid; grid-template-columns: 21% 1fr; gap: 6%; align-items: center; margin: 1.25rem 0; }
+.dial { position: relative; text-align: center; }
+.dial svg { display: block; width: 100%; transform: rotate(-90deg); fill: none; stroke-width: 9; }
+.dial circle { transition: stroke-dasharray .5s, stroke-dashoffset .5s; }
+.dial div { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; }
+.dial strong { font-size: 1.8rem; line-height: 1.15; letter-spacing: -.04em; }
+.dial span, .caption span, .chart small, .axis, .tick, .row time { color: var(--run-muted); font-size: .77rem; }
+.trend { min-width: 0; }
+.bars {
+  display: flex;
+  position: relative;
+  align-items: stretch;
+  height: 6.3rem;
+  margin: .7rem 0 1.4rem 1.35rem;
+  border-block: 1px solid var(--run-line);
+  background: linear-gradient(transparent calc(50% - .5px), var(--run-line) 50%, transparent calc(50% + .5px));
+}
+.axis { white-space: nowrap; position: absolute; right: calc(100% + .3rem); top: -.6rem; }
+.chart .column {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  justify-content: center;
+  align-items: end;
+  height: 100%;
+  border-radius: 0;
+}
+.column:disabled { cursor: default; opacity: .45; }
+.column:enabled:hover, .column[aria-pressed=true], .legend button[aria-pressed=true] { background: color-mix(in srgb, var(--run-2) 13%, transparent); }
+.column[aria-pressed=true] { box-shadow: 0 2px var(--run-2); }
+.stack { display: flex; flex-direction: column-reverse; height: 100%; width: 70%; max-width: 2.4rem; transform-origin: bottom; }
+.stack:empty::before { content: ''; height: 2px; background: var(--run-line); }
+.stack i { display: block; transition: height .4s, opacity .2s; }
+.stack i:last-child { border-radius: 3px 3px 0 0; }
+.tick { position: absolute; top: calc(100% + .22rem); white-space: nowrap; font-size: .7rem; }
+.legend { display: grid; grid-template-columns: repeat(4, 1fr); gap: .3rem; }
+.legend button { min-height: 34px; border-radius: .4rem; white-space: nowrap; }
+.legend button:hover { text-decoration: underline; text-underline-offset: .25em; }
+.legend i, .row i { display: inline-block; width: .65em; height: .65em; border-radius: 2px; margin-right: .35em; }
+.chart small { display: block; margin-top: .55rem; line-height: 1.6; }
+.detail { margin: .75rem 0; padding-top: .8rem; border-top: 1px solid var(--run-line); }
+.detail button { text-decoration: underline; text-underline-offset: .25em; }
+.row { display: grid; grid-template-columns: auto 1fr auto; gap: .8rem; padding: .45rem 0; border-bottom: 1px solid var(--run-line); }
+@media (prefers-reduced-motion: no-preference) {
+  .stack { animation: lift .42s ease-out; }
+  @keyframes lift { from { transform: scaleY(.04); } to { transform: scaleY(1); } }
+}
+@media (prefers-reduced-motion: reduce) {
+  .stack i, .dial circle { transition: none; }
+}
+@media (max-width: 620px) {
+  .chart { padding: 1rem; font-size: .79rem; }
+  .ranges button { padding: .4rem .33rem; }
+  .chart select { width: 42%; padding-inline: .2rem; }
+  .plot { grid-template-columns: 4.7rem 1fr; gap: .75rem; margin: .85rem 0; }
+  .dial strong { font-size: 1.1rem; }
+  .dial span, .axis, .caption span, .chart small, .row time { font-size: .7rem; }
+  .caption { flex-wrap: wrap; gap: .12rem; }
+  .bars { height: 4.8rem; margin-left: 1.22rem; }
+  .tick { font-size: .6rem; }
+  .column:nth-last-child(6):nth-child(3) .tick, .column:nth-last-child(4):nth-child(5) .tick, .column:nth-last-child(2):nth-child(7) .tick { display: none; }
+  .legend { gap: .1rem; font-size: .73rem; }
+  .legend b { display: block; font-size: .92rem; }
+  .row { gap: .45rem; }
+}
+@media (max-width: 390px) {
+  .plot { grid-template-columns: 4.35rem 1fr; gap: .45rem; }
+}

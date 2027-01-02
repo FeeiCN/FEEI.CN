@@ -81,18 +81,10 @@
 .stamp, .hint, .entry .hint, .compact { color: var(--muted); font-size: .84rem; line-height: 1.65; }
 .stamp { margin-bottom: 1rem; }
 .hint, .entry .hint { margin: .65rem 0; }
-.stats {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  padding: .95rem 0;
-  background: var(--ifm-color-emphasis-100);
-  border-radius: .65rem;
-  margin-bottom: 1rem;
-}
-.stats a { text-align: center; color: var(--muted); font-size: .84rem; }
-.stats a + a { border-left: 1px solid var(--ifm-color-emphasis-300); }
-.stats strong { display: block; font-size: 1.55rem; color: var(--ifm-font-color-base); font-variant-numeric: tabular-nums; }
-.problem, .stats .problem { color: #ac3327; }
+.summary { display: flex; align-items: center; gap: 1rem; font-size: .9rem; }
+.summary a:last-child { margin-left: auto; }
+.summary strong { font-size: 1.15rem; margin-left: .2rem; }
+.problem { color: #ac3327; }
 :global([data-theme='dark']) .problem { color: #ff9c92; }
 .alert { margin: 1rem 0; padding: .2rem 0 .2rem 1rem; border-left: 3px solid #c3634e; }
 .alert p { margin: .25rem 0; font-size: .95rem; }
@@ -124,8 +116,8 @@
   .page h1 { font-size: 1.62rem; }
   .page h2 { margin-top: 1.5rem; font-size: 1rem; }
   .page h2 a { font-size: .78rem; }
-  .stats strong { font-size: 1.22rem; }
-  .stats a, .stamp { font-size: .76rem; }
+  .summary { gap: .6rem; font-size: .8rem; }
+  .stamp { font-size: .76rem; }
   .head { display: none; }
   .task { grid-template-columns: 1fr auto; gap: .35rem; }
   .task b { grid-row: 1; grid-column: 2; }

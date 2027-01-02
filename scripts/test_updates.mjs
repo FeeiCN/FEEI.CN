@@ -94,3 +94,20 @@ test('矩阵任务独立归并，保留没有运行记录的计划', () => {
     rows: [{key: 'sync', task: '甲、乙', status: '失败', parts: {甲: '成功', 乙: '失败'}}]});
   assert.deepEqual(tasks.map(t => t.open), [false, false, true]);
 });
+
+const {chartData} = load('../src/utils/runChart.ts');
+test('运行图按北京时间分桶，排队、取消和跳过不影响成功率', () => {
+  const rows = ['成功', '无更新', '失败', '排队中', '取消', '跳过'].map(status =>
+    ({at: '2027-01-01T16:00:00Z', status}));
+  rows.push({at: '2027-01-01T15:59:59Z', status: '失败'});
+  const day = '2027-01-02';
+  const generated = '2027-01-01T17:10:00Z';
+  const today = chartData(rows, '今日', day, generated);
+  assert.deepEqual(today.totals, [2, 1, 1, 2]);
+  assert.equal(today.rate, '67%');
+  assert.equal(today.bins[0].rows.length, 6);
+  assert.equal(today.bins[2].future, true);
+  assert.equal(chartData(rows, '近 24 小时', day, generated).total, 7);
+  assert.equal(chartData(rows, '近 7 天', day, generated).bins[5].rows.length, 1);
+  assert.equal(chartData([], '今日', day, generated).rate, '—');
+});

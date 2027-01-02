@@ -2,18 +2,17 @@ name: Mac mini 数据同步
 
 # 使用本机 self-hosted runner（label: macnimi）替代原 crontab：
 # - 北京时间每天 06:00 更新账户资产数据（UTC 22:00）
-# - 北京时间每天 06:10 更新港股打新数据（UTC 22:10）
+# - 港股打新仅允许手动单独选择 hk-ipo
 # - 每小时 30 分同步健康数据
 
 on:
   schedule:
     - cron: '0 22 * * *'
-    - cron: '10 22 * * *'
     - cron: '30 * * * *'
   workflow_dispatch:
     inputs:
       task:
-        description: '需要运行的任务'
+        description: 'all 仅同步资产和健康，港股打新请单独选择 hk-ipo'
         required: true
         default: all
         type: choice
@@ -52,13 +51,13 @@ jobs:
         run: |
           python3 - <<'PYTASKS'
           import json, os
-          schedules = {'0 22 * * *': 'account-assets', '10 22 * * *': 'hk-ipo', '30 * * * *': 'health'}
+          schedules = {'0 22 * * *': 'account-assets', '30 * * * *': 'health'}
           if os.environ['EVENT_NAME'] == 'schedule':
               task = schedules[os.environ['EVENT_SCHEDULE']]
           else:
               task = os.environ.get('INPUT_TASK') or 'all'
-          tasks = ['account-assets', 'hk-ipo', 'health'] if task == 'all' else [task]
-          if any(task not in schedules.values() for task in tasks):
+          tasks = list(schedules.values()) if task == 'all' else [task]
+          if any(name not in {*schedules.values(), 'hk-ipo'} for name in tasks):
               raise SystemExit('未知同步任务')
           with open(os.environ['GITHUB_OUTPUT'], 'a') as handle:
               handle.write('tasks=' + json.dumps(tasks) + '\n')

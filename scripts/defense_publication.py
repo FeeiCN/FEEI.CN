@@ -86,6 +86,8 @@ def markup_feedback(root, result):
 
     for name, text in core.files_mapping(result['files']).items():
         path = core.target_path(root, name)
+        if path.exists() and text.partition('\n---\n')[0] != path.read_text().partition('\n---\n')[0]:
+            return f'{name} 须逐字保留原文件头，包括字段顺序和空白。修订说明写入正文，不新增 revision_note。'
         meta = yaml.safe_load(text.split('\n---\n', 1)[0][4:])
         try:
             check_markup(meta, text, path.read_text() if path.exists() else '')
@@ -150,10 +152,15 @@ def seal(result, meta, out, root):
     check_scope(root, draft)
     today = datetime.fromisoformat(meta['prepared_at']).astimezone(ZoneInfo('Asia/Shanghai')).date().isoformat()
     check_content(root, files, today)
+    number = meta.get('historical_issue')
+    if number is not None:
+        knowledge.check_historical_target(number, files, draft['baseline'])
+        if (knowledge.lane() != 'security-knowledge-integration' or not knowledge.historical_issue(number)):
+            raise ValueError('历史议题状态变化，停止交接')
     directory = Path(os.environ['RUNNER_TEMP']) / 'defense'
     directory.mkdir()
     payload = json.dumps({'run': os.environ['GITHUB_RUN_ID'], 'attempt': os.environ['GITHUB_RUN_ATTEMPT'],
-                          'draft': draft}, ensure_ascii=False).encode()
+                          'draft': draft, 'historical_issue': number}, ensure_ascii=False).encode()
     (directory / 'draft.json').write_bytes(payload)
     return hashlib.sha256(payload).hexdigest()
 
@@ -179,6 +186,8 @@ def deliver(result, meta, out, root):
         with open(os.environ['GITHUB_OUTPUT'], 'a') as stream:
             stream.write(f'defense_digest={checksum}\n')
     meta['knowledge'] = knowledge.record(result, out, root)
+    if meta.get('historical_issue'):
+        meta['knowledge']['historical_issue'] = meta['historical_issue']
     meta.update(status=status, duplicate=duplicate, audit=result['audit'], sources=result['sources'],
                 delivery_status='pending_validation' if status == 'completed' else status)
     if preview:
@@ -213,6 +222,10 @@ def stage(root, directory):
     if staged != set(files):
         raise ValueError('暂存文件与审稿范围不同')
     git(root, 'diff', '--cached', '--check')
+    if envelope.get('historical_issue') is not None:
+        number = envelope['historical_issue']
+        knowledge.check_historical_target(number, files, draft['baseline'])
+        draft['historical_issue'] = number
     return draft
 
 
@@ -277,9 +290,10 @@ def run(mode, root, directory):
         return
     if mode != 'publish' or os.environ['GITHUB_REF'] != 'refs/heads/main':
         raise ValueError('仅允许在 main 上执行已验证的发布')
+    reference = ['-m', f"Fixes #{draft['historical_issue']}"] if 'historical_issue' in draft else []
     git(root, '-c', 'user.name=github-actions[bot]',
         '-c', 'user.email=41898282+github-actions[bot]@users.noreply.github.com',
-        'commit', '-m', '更新网络安全专题与防御实践', '-m', 'Security-Run: ' + os.environ['GITHUB_RUN_ID'])
+        'commit', '-m', '更新网络安全专题与防御实践', *reference, '-m', 'Security-Run: ' + os.environ['GITHUB_RUN_ID'])
     if not push_reviewed(root, base, draft):
         return
     commit = git(root, 'rev-parse', 'HEAD')

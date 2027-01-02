@@ -203,6 +203,53 @@ class DefensePublicationTests(unittest.TestCase):
         self.deliver()
         self.assertEqual(json.loads((self.package / 'draft.json').read_text())['draft']['files'], revised['files'])
 
+    def test_front_matter_is_repaired_before_handoff(self):
+        self.out = self.root / "output"
+        self.put("output/prompt.md", "审稿")
+        revised = copy.deepcopy(self.result)
+        self.result['files'][0]['content'] = self.result['files'][0]['content'].replace(
+            'icon:', 'revision_note: 修改说明\nicon:')
+        self.write(self.review(self.result), revised, self.review(revised))
+        goal = json.loads((self.out / 'writing/goal.json').read_text())
+        self.assertIn('文件头', goal['publication_errors']['0'])
+        self.assertEqual(goal['selected_version'], 1)
+        self.deliver()
+
+    def test_only_approved_unchanged_reports_rotate_in_integration(self):
+        k = defense.knowledge
+        repo = 'FeeiCN/FEEI.CN'
+        raw = {'number': 1314, 'updated_at': k.BACKLOG[1314][0], 'user': {'login': 'github-actions[bot]'},
+               'state': 'open', 'comments': 0, 'body': '<!-- ignored -->旧稿'}
+        with patch.object(k.subprocess, 'check_output', side_effect=lambda *a, **kw: json.dumps(raw)):
+            self.assertEqual(k.historical_issue(1314), '旧稿')
+            for key, value in [('comments', 1), ('updated_at', 'later'), ('state', 'closed'),
+                               ('user', {'login': 'another'}), ('pull_request', {})]:
+                with patch.dict(raw, {key: value}):
+                    self.assertIsNone(k.historical_issue(1314))
+        with patch.object(k, 'historical_issue', return_value='正文') as fetch:
+            self.assertIsNone(k.pending_issue(repo, []))
+            fetch.assert_not_called()
+            with patch.object(k, 'lane', return_value='security-knowledge-integration'):
+                self.assertIsNone(k.pending_issue('owner/example', []))
+                self.assertEqual(k.pending_issue(repo, [])['number'], 1314)
+                self.assertEqual(k.pending_issue(repo, [{'knowledge': {'historical_issue': 1314}}])['number'], 1245)
+
+    def test_historical_handoff_requires_matching_reviewed_article(self):
+        k = defense.knowledge
+        path = str(defense.THREATS / '01-历史攻击事件/2019-CapitalOne云数据泄露事件分析.md')
+        self.put(path, self.old)
+        self.commit()
+        self.meta.update(commit=self.git('rev-parse', 'HEAD'), historical_issue=1235)
+        self.result['files'] = [{'path': path, 'content': self.old + 'Capital One 影响范围。[公告](https://example.org/a)\n'}]
+        self.write(self.review(self.result))
+        with patch.object(k, 'lane', return_value='security-knowledge-integration'), patch.object(
+                k, 'historical_issue', return_value='旧稿'):
+            self.deliver()
+        self.assertEqual(json.loads((self.package / 'draft.json').read_text())['historical_issue'], 1235)
+        for number in [1314, 999, '1235']:
+            with self.assertRaises(ValueError):
+                k.check_historical_target(number, {path: 'Capital One'}, {path: 'existing'})
+
     def test_tampered_review_or_substituted_content_fails(self):
         self.write(self.review(self.result))
         review = self.out / 'writing/review-0.json'

@@ -320,6 +320,10 @@ def prepare(t, out):
         context['goal_progress'] = goals.history(repo, t)
         if t['id'] == defense.TASK:
             context['security'] = knowledge.context(ROOT, context['goal_progress'])
+            pending = knowledge.pending_issue(repo, context['goal_progress'])
+            if pending:
+                (out / 'historical-issue.json').write_text(json.dumps(pending, ensure_ascii=False))
+                context['security']['historical_issue'] = pending['number']
             context['schedule'] = [item for item in t['schedule']
                                    if item == (context['schedule_check'] or {}).get('trigger_schedule')]
     if t['id'] == 'site-improvement':
@@ -374,6 +378,7 @@ def prepare(t, out):
                                 re.findall(r'<!-- report-sha256:([a-f0-9]{64}) -->', issue.get('body') or '')],
     }
     if t['id'] == defense.TASK:
+        meta['historical_issue'] = context['security'].get('historical_issue')
         meta['published_fingerprints'] = [
             record['knowledge']['fingerprint'] for record in context['goal_progress']
             if record.get('knowledge', {}).get('published_commit')]

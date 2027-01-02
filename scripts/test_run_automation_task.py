@@ -234,7 +234,7 @@ class WritingLoopTests(unittest.TestCase):
     def test_stages_keep_task_criteria_without_restarting_selection(self):
         for task in ('security-architecture-defense', 'ai-coding-rd-efficiency'):
             with self.subTest(task=task):
-                phases = writing.writing_instructions(task, '调查和选题要求')
+                phases = writing.writing_instructions(task, '调查和选题要求', lane='security-architecture-defense')
                 self.assertIn('调查和选题要求', phases['draft'])
                 for phase in ('review', 'revise'):
                     self.assertNotIn('调查和选题要求', phases[phase])

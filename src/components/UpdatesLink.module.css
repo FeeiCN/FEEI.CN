@@ -1,0 +1,24 @@
+.updates {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  min-width: 36px;
+  gap: .35rem;
+  color: var(--nav-text);
+  font-size: .93rem;
+  font-weight: 500;
+}
+.updates:hover { text-decoration: none; color: var(--nav-strong); }
+.updates b {
+  padding: .1rem .3rem;
+  border-radius: 1rem;
+  font: 600 11px/1.2 var(--ifm-font-family-base);
+  background: #b3372d;
+  color: white;
+}
+@media (max-width: 1150px) {
+  .updates span { display: none; }
+  .updates b { position: absolute; top: 0; right: -5px; }
+}

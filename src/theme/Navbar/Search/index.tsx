@@ -1,3 +1,4 @@
+import UpdatesLink from '@site/src/components/UpdatesLink';
 import {useEffect, useState, type ReactNode} from 'react';
 import clsx from 'clsx';
 import OriginalNavbarSearch from '@theme-original/Navbar/Search';
@@ -9,6 +10,7 @@ export default function NavbarSearch(props: Props): ReactNode {
   const [ready, setReady] = useState(false);
   useEffect(() => setReady(true), []);
   return <>
+    <UpdatesLink />
     <OriginalNavbarSearch {...props} className={clsx(props.className, styles.search)} />
     <MusicButton />
     <span data-mobile-toc-slot className={styles.tocSlot}>

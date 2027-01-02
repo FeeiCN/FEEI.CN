@@ -47,7 +47,9 @@ export default function homeRecordsPlugin(context: LoadContext): Plugin {
       const docs = (content?.loadedVersions.find((version) => version.isLast)?.docs ?? [])
         .filter((doc) => !doc.unlisted && !doc.draft);
       const updates = buildUpdates(context.siteDir, docs);
+      await actions.createData('updatesSeen.json', updates.slice(0, 100).map(row => row.sha.slice(0, 12)));
       await actions.createData('updates.json', {
+        publications: updates.filter(row => row.run && row.to).map(({run, title, to, diff}) => ({run, title, to, diff})),
         rows: updates.slice(0, 24), total: updates.length,
         domains: [...new Set(updates.map(row => row.domain))],
         tasks: [...new Set(updates.map(row => row.task))],

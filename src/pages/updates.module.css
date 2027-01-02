@@ -52,3 +52,26 @@
   .filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .bar, .links, .meta { gap: .5rem .75rem; font-size: .81rem; }
 }
+.tabs {
+  display: flex;
+  gap: clamp(1rem, 5vw, 2rem);
+  border-bottom: 1px solid var(--line);
+  margin: .7rem 0 1.25rem;
+}
+.tabs a {
+  padding: .65rem 0;
+  border-bottom: 2px solid transparent;
+  color: var(--muted);
+  text-decoration: none;
+}
+.tabs a[aria-current="page"] {
+  color: var(--ifm-font-color-base);
+  font-weight: 600;
+  border-color: currentColor;
+}
+.wide { grid-column: span 2; }
+.scope { margin: 1rem 0; color: var(--muted); font-size: .87rem; }
+.scope summary { cursor: pointer; }
+.scope p, .meta + p, .meta + .links:not(:empty) { margin: .55rem 0 0; }
+.meta .problem { color: #b3372d; }
+:global([data-theme='dark']) .meta .problem { color: #ff9c92; }

@@ -1,0 +1,94 @@
+name: 自动化动态同步
+
+on:
+  schedule:
+    - cron: '13,43 * * * *'
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency:
+  group: activity-feed
+  cancel-in-progress: false
+
+jobs:
+  snapshot:
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || github.actor == github.repository_owner)
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            .github/actions/workflow-status
+            .github/workflows
+            scripts
+      - name: 开始任务状态
+        uses: ./.github/actions/workflow-status
+        continue-on-error: true
+        with:
+          phase: preparing
+          task: ${{ github.job }}
+      - name: 更新阶段：执行任务
+        uses: ./.github/actions/workflow-status
+        continue-on-error: true
+        with:
+          phase: running
+      - name: 汇总脱敏任务状态
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 -m unittest scripts.test_activity_feed
+          python3 scripts/activity_feed.py "$RUNNER_TEMP/activity.json"
+      - name: 更新阶段：交付结果
+        uses: ./.github/actions/workflow-status
+        continue-on-error: true
+        with:
+          phase: delivering
+      - name: 发布状态快照
+        env:
+          HOST: ${{ secrets.SERVER_HOST }}
+          PORT: ${{ secrets.SERVER_PORT }}
+          USERNAME: ${{ secrets.SERVER_USER }}
+          SSH_KEY: ${{ secrets.SERVER_SSH_KEY }}
+        run: |
+          set -euo pipefail
+          umask 077
+          key="$RUNNER_TEMP/feed_key"
+          trap 'rm -f "$key"' EXIT
+          printf '%s\n' "$SSH_KEY" > "$key"
+          unset SSH_KEY
+          mkdir -p ~/.ssh
+          ssh-keyscan -t ed25519 -T 10 -p "$PORT" "$HOST" > "$RUNNER_TEMP/feed_host"
+          test "$(ssh-keygen -lf "$RUNNER_TEMP/feed_host" | awk '{print $2}' | sort -u)" = 'SHA256:xJAkOwsadZzwk3MwmG4IJPz/959Mn2aLPSnFLnUscXQ'
+          cp "$RUNNER_TEMP/feed_host" ~/.ssh/known_hosts
+          ssh -o BatchMode=yes -o ConnectTimeout=15 -o StrictHostKeyChecking=yes -i "$key" -p "$PORT" "$USERNAME@$HOST" '
+            set -eu
+            dir=/data/wufeifei-assets/data/automation
+            mkdir -p "$dir"
+            tmp=$(mktemp "$dir/.activity.XXXXXX")
+            cat > "$tmp"
+            python3 -m json.tool "$tmp" > /dev/null
+            chmod 644 "$tmp"
+            mv -f "$tmp" "$dir/activity.json"
+          ' < "$RUNNER_TEMP/activity.json"
+      - name: 完成任务状态
+        if: always() && hashFiles('.github/actions/workflow-status/action.yml') != ''
+        uses: ./.github/actions/workflow-status
+        continue-on-error: true
+        with:
+          phase: finished
+          state: ${{ job.status }}
+          task: ${{ github.job }}
+      - name: 保存任务状态
+        continue-on-error: true
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: workflow-status-${{ github.run_id }}-${{ github.job }}-${{ github.run_attempt }}-0
+          path: ${{ runner.temp }}/workflow-status/${{ github.run_id }}-${{ github.run_attempt }}/${{ github.job }}-${{ env.WORKFLOW_STATUS_TASK }}.json
+          if-no-files-found: ignore
+          retention-days: 30

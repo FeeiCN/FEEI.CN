@@ -262,7 +262,7 @@ jobs:
              [ -n "$(find "$sync_file" -mmin +1440 -print)" ]; then
             node scripts/build_weather_cache.mjs "$data_root/weather"
             python3 scripts/sleep_score_storage.py seed --root "$data_root/sleep-score" --legacy-root static/data/sleep-score
-            rsync -a --delete --exclude 'weather/' --exclude 'health/' --exclude 'sleep-score/' static/data/ "$data_root/"
+            rsync -a --delete --exclude 'automation/' --exclude 'weather/' --exclude 'health/' --exclude 'sleep-score/' static/data/ "$data_root/"
             printf '%s\n' "$new_head" > "$sync_file.tmp"
             mv -f "$sync_file.tmp" "$sync_file"
           else

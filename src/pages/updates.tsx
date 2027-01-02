@@ -2,14 +2,16 @@ import React, {useEffect, useState} from 'react';
 import Layout from '@theme/Layout';
 import Link from '@docusaurus/Link';
 import {useHistory, useLocation} from '@docusaurus/router';
+import RunHistory from '../components/RunHistory';
+import {articleKey, mark, useMarker} from '../utils/activity';
 import type {Update} from '../../plugins/updates';
 import styles from './updates.module.css';
 
-const {rows, total, domains, tasks} = require('@generated/home-records-plugin/default/updates.json') as {
-  rows: Update[]; total: number; domains: string[]; tasks: string[];
+const {rows, total, domains, tasks, publications} = require('@generated/home-records-plugin/default/updates.json') as {
+  rows: Update[]; total: number; domains: string[]; tasks: string[]; publications: Pick<Update, 'run' | 'title' | 'to' | 'diff'>[];
 };
 const repo = 'https://github.com/FeeiCN/FEEI.CN';
-const storageKey = 'feei.updates.seen';
+
 const defaults = {domain: '', task: '', kind: '', date: '', unread: false};
 const filters = [
   ['domain', '领域', domains], ['task', '任务', ['自动研究', ...tasks]],
@@ -50,15 +52,14 @@ export default function Updates() {
     unread: query.get('unread') === '1',
   };
   const [limit, setLimit] = useState(24);
-  const [seen, setSeen] = useState('');
+  const seen = useMarker(articleKey);
   const [failed, setFailed] = useState(false);
   const [memoryOnly, setMemoryOnly] = useState(false);
-  useEffect(() => {
-    try {setSeen(localStorage.getItem(storageKey) || '');} catch {setMemoryOnly(true);}
-  }, []);
+  const view = query.get('view');
+  const activity = view === 'runs' || view === 'errors';
   const active = Object.values(filter).some(Boolean);
   const boundary = seen ? all.findIndex(row => row.sha === seen) : 0;
-  const loading = all.length < total && (active || limit > all.length || boundary < 0);
+  const loading = !activity && all.length < total && (active || limit > all.length || boundary < 0);
   useEffect(() => {
     if (!loading || failed) return;
     import('../utils/updatesArchive').then(module => setAll(rows.concat(module.default))).catch(() => setFailed(true));
@@ -78,13 +79,18 @@ export default function Updates() {
     setLimit(24);
   }
   function markRead() {
-    setSeen(rows[0].sha);
-    try {localStorage.setItem(storageKey, rows[0].sha);} catch {setMemoryOnly(true);}
+    try {mark(articleKey, rows[0].sha);} catch {setMemoryOnly(true);}
     change({unread: false});
   }
-  return <Layout title="最近更新" description="按日期、领域和任务查看文章的新增、修改、纠错和删除记录。">
+  return <Layout title="自动化动态" description="查看站内文章变化、自动任务结果和异常处理记录。">
     <main className={styles.page}>
-      <h1>最近更新</h1>
+      <h1>自动化动态</h1>
+      <nav className={styles.tabs} aria-label="动态视图">
+        <Link to="/updates/" aria-current={!activity ? 'page' : undefined}>内容更新</Link>
+        <Link to="/updates/?view=runs" aria-current={view === 'runs' ? 'page' : undefined}>任务动态</Link>
+        <Link to="/updates/?view=errors" aria-current={view === 'errors' ? 'page' : undefined}>异常记录</Link>
+      </nav>
+      {activity ? <RunHistory key={view} issues={view === 'errors'} articles={publications}/> : <>
       <p>按北京时间排列。选择「自动研究」可只看自动入库的文章。</p>
       <div className={styles.filters}>
         {filters.map(([key, label, values]) => <label key={key}>{label}
@@ -100,15 +106,16 @@ export default function Updates() {
         {loading && failed && <button onClick={() => setFailed(false)}>重试</button>}
         {active && <button onClick={() => change(defaults)}>清除筛选</button>}
         {(seen || filter.unread) && <label><input type="checkbox" checked={filter.unread} onChange={e => change({unread: e.target.checked})}/> 只看未读（{unreadCount}）</label>}
-        <button disabled={!rows.length || seen === rows[0]?.sha} onClick={markRead}>全部标为已读</button>
+        <button disabled={!rows.length || seen === rows[0]?.sha} onClick={markRead}>全部内容标为已读</button>
       </div>
-      <small>{memoryOnly ? '无法保存，已读位置仅在本页有效。' : '已读位置只保存在当前浏览器。标记后，下次可只看新变化。'}</small>
+      <small>{memoryOnly ? '浏览器不允许保存已读位置。' : '已读位置只保存在当前浏览器。标记后，下次可只看新变化。'}</small>
       {!loading && !count && <p className={styles.empty}>没有符合条件的更新。</p>}
       {matches.slice(0, limit).map((row, i) => <React.Fragment key={row.sha + row.diff}>
         {row.date.slice(0, 10) !== matches[i - 1]?.date.slice(0, 10) && <h2>{row.date.slice(0, 10)}</h2>}
         <Entry row={row} unread={all.indexOf(row) < unreadCount}/>
       </React.Fragment>)}
       {!loading && count > limit && <button className={styles.more} onClick={() => setLimit(limit + 24)}>加载更多</button>}
+      </>}
     </main>
   </Layout>;
 }

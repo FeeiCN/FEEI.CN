@@ -354,6 +354,10 @@ def execute(prompt, context, executor):
     prompt += '\n' + stage('research')
     offline_trial = (state['cycles'].get('月') == '2027-01-01' and 'tsmc-guidance/2026Q4' in state['predictions']
                      and not state['due'] and 'guidance-range-check' not in state['topics'])
+    from research.evidence import boundary_evidence, TOPIC
+    trial = boundary_evidence(state) if not offline_trial else None
+    if trial:
+        prompt += stage('boundary-trial') + json.dumps(trial, ensure_ascii=False)
     candidate = verify_range_trial(executor) if offline_trial else executor('research', prompt, CANDIDATE)
     try:
         validate(candidate, state)
@@ -373,6 +377,16 @@ def execute(prompt, context, executor):
         if any(item['topic'] in (ledger.TSMC, 'guidance-range-check') for item in candidate['items']):
             from research.guidance import review_evidence
             packet['baseline'] = review_evidence()
+        for item in candidate['items']:
+            if item['topic'] != TOPIC:
+                continue
+            if not trial or not set(trial['sources']).issubset(item['sources']) or not item['experiment']:
+                raise Rejected('boundary_evidence_missing')
+            exp = item['experiment'][0]
+            if (exp['mode'] != '越低越好' or exp['rows'] != [r['errors'] for r in trial['rows']]
+                    or exp['tool'] != '预期核验' or list(map(lab.number, exp['inputs'])) != list(map(lab.number, ['0','0.30','0.30']))):
+                raise Rejected('boundary_replay_mismatch')
+            packet['boundary_trial'] = trial
         checks = executor('review-public', stage('review-public') + json.dumps(packet, ensure_ascii=False), CHECKS)
         check_approval(checks)
         questions = [{k: i[k] for k in ('topic', 'title', 'sources')} for i in candidate['items']]

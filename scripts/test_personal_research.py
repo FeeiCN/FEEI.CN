@@ -415,8 +415,27 @@ class PersonalResearchTests(unittest.TestCase):
         self.assertEqual(after['predictions'], state['predictions'])
         call = Mock(return_value=dict(status='no_update', blocker='none', items=[], reviews=[],
                                       checked_sources=self.item['sources']))
-        research.execute('prepare', dict(context, research=after), call)
+        with patch('research.evidence.source_snapshots', return_value={}):
+            research.execute('prepare', dict(context, research=after), call)
         self.assertEqual(call.call_args.args[0], 'research')
+
+    def test_boundary_trial_requires_sources_and_unaltered_measurements(self):
+        from research import evidence
+        state = {**self.state, 'topics': {'guidance-range-check': {}}, 'cycles': {}}
+        pages = {link: {'公开原文节选': 'sample'} for link in (evidence.FLOAT, evidence.DECIMAL)}
+        with patch.object(evidence, 'source_snapshots', return_value=pages):
+            trial = evidence.boundary_evidence(state)
+            self.assertEqual([r['errors'] for r in trial['rows']], ['0/0', '1/0', '0/0', '0/0'])
+            for extra in [dict(due=['x']), dict(cycles={'月': '2027-01-01'}),
+                          dict(topics={**state['topics'], evidence.TOPIC: {}})]:
+                self.assertIsNone(evidence.boundary_evidence({**state, **extra}))
+            item = dict(self.item, topic=evidence.TOPIC, prediction=[], sources=list(pages), experiment=[
+                dict(mode='越低越好', rows=['0/0']*4, tool='预期核验', inputs=['0','0.30','0.30'], metric='错误次数')])
+            with self.assertRaisesRegex(research.Rejected, 'boundary_replay_mismatch'):
+                research.execute('test', dict(research=state, history_errors=[]),
+                                 Mock(return_value=dict(self.candidate, items=[item], reviews=[])))
+        with patch.object(evidence, 'source_snapshots', return_value={evidence.FLOAT: {}}):
+            self.assertIsNone(evidence.boundary_evidence(state))
 
     def test_local_private_review(self):
         home = Path(self.temp.name)

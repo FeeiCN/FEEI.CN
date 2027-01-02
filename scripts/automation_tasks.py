@@ -193,7 +193,7 @@ def task_prompt(t, *, lane=knowledge.DEFAULT):
 
 def runtime_inputs(task, lane):
     if task == personal_research.TASK:
-        for name in ('baseline', 'forecast'):
+        for name in ('baseline', 'forecast', 'boundary-trial'):
             yield 'research', name, personal_research.stage(name)
         return
     if task not in goals.GOALS:

@@ -247,6 +247,12 @@ def execute(base, executor, schema, check, *, review_prompt):
         if review['passed']:
             return candidate
         diagnostic('review_failed', attempt)
+        if os.getenv('TASK_ID') == 'decision-support':
+            reasons = [label for label, words in {
+                'source': '来源|原文|链接|出处', 'boundary': '条件|阈值|例外|边界',
+                'calculation': '计算|复算|算术', 'alternatives': '反例|备选|替代',
+                'history': '重复|历史|增量'}.items() if re.search(words, review['evidence'])]
+            print('复核意见涉及：' + ','.join(reasons or ['other']), flush=True)
         if attempt == 0:
             feedback = correction(payload, evidence=review['evidence'])
     raise ValueError('两轮均未通过独立复核，不交付候选内容')

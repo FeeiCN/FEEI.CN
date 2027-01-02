@@ -290,6 +290,11 @@ def execute(task_id, out, executor):
             validate_shape(candidate, schema)
             validate_result({'id': task_id}, candidate, out)
         review_prompt = goal_review(task_id)
+        if task_id == 'decision-support':
+            from research.evidence import decision_evidence
+            evidence = decision_evidence(ROOT)
+            base += evidence
+            review_prompt += evidence
         result = goals.execute(base, executor, schema, check, review_prompt=review_prompt)
         if os.getenv('TASK_DELIVERY') == 'reviewed':
             from conversation import digest as receipt

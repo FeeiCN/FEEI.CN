@@ -153,6 +153,15 @@ class WritingLoopTests(unittest.TestCase):
         self.assertEqual([phase for phase, _ in self.calls], ['draft'])
         self.assertEqual(self.goal()['state'], 'failed')
 
+    def test_nested_audit_labels_do_not_shift_sections(self):
+        fields = {'检索': '检索：公告；交叉核验：时间', '核验': '核验: 影响', '融入': '正文'}
+        summary = writing.format_audit_summary(fields)
+        self.result['audit']['summary'] = summary
+        automation_tasks.validate_result({'id': 'ai-coding-rd-efficiency'}, self.result, self.out)
+        self.assertEqual(summary, '检索：公告；交叉核验 ：时间；核验：影响；融入：正文')
+        with self.assertRaises(ValueError):
+            writing.format_audit_summary({**fields, '核验': '核验：'})
+
     def test_executor_uses_only_the_current_stage_schema(self):
         candidate = writing.with_files(self.result)
         responses = {'draft': self.draft(candidate), 'review-0': self.review(candidate, 'logic'),

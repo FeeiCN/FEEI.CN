@@ -6,6 +6,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import subprocess
 import sys
 import time
@@ -48,6 +49,18 @@ REVISION_SCHEMA = {**WRITING_SCHEMA, 'properties': {
     **WRITING_SCHEMA['properties'], 'status': {'type': 'string', 'enum': ['completed', 'blocked']},
 }}
 DRAFT_SCHEMA = object_schema({'brief': BRIEF_SCHEMA, 'result': WRITING_SCHEMA})
+
+
+def format_audit_summary(fields):
+    parts = []
+    for key in ('检索', '核验', '融入'):
+        value = re.sub(rf'^(?:{key}\s*[：:]\s*)+', '', fields[key].strip())
+        if not value.strip(' ；;。\n\t'):
+            raise ValueError('研究摘要字段没有实质内容')
+        # Reserve unspaced labels for the three section boundaries.
+        value = re.sub(r'(检索|核验|融入)([：:])', r'\1 \2', value)
+        parts.append(f'{key}：{value}')
+    return '；'.join(parts)
 
 
 def review_schema(task_id):
@@ -242,7 +255,7 @@ class CodexExecutor:
             validate_shape(value, schema)
         if structured_audit:
             audit = (value['result'] if phase == 'draft' else value)['audit']
-            audit['summary'] = '；'.join(f'{key}：{audit["summary"][key].strip()}' for key in ('检索', '核验', '融入'))
+            audit['summary'] = format_audit_summary(audit['summary'])
         return value
 
 

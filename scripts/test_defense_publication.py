@@ -377,6 +377,21 @@ class DefensePublicationTests(unittest.TestCase):
         self.assertNotIn('rebuild=true', self.outputs.read_text())
         self.assertEqual(self.git('--git-dir', str(remote), 'rev-parse', 'main'), defense.git(other, 'rev-parse', 'HEAD'))
 
+    def test_only_historical_articles_accept_matching_negative_year(self):
+        chapter = defense.THREATS / '01-历史攻击事件'
+        name = str(chapter / '2017-2019-事件分析.md')
+        guide = str(defense.guide_for(Path(name)))
+        self.put(guide, self.intro)
+        article = self.old.replace('icon:', 'published_at: 2027-01-01\nsidebar_position: -2019\nicon:')
+        files = {name: article, guide: self.intro + '[案例](/identity)\n'}
+        defense.check_content(self.root, files, '2027-01-01')
+        for value in ['-2017', '2019', '"-2019"', '-2019.0', '-2019\nrevision_note: test']:
+            with self.assertRaises(ValueError):
+                defense.check_content(self.root, {**files, name: article.replace('-2019', value)}, '2027-01-01')
+        with self.assertRaises(ValueError):
+            defense.check_content(self.root, {str(Path(self.article).with_name('2019-事件.md')): article},
+                                  '2027-01-01')
+
     def test_reject_unsafe_paths_partial_guides_and_metadata_changes(self):
         self.add_article()
         new, guide = self.result['files']

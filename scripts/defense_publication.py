@@ -119,7 +119,15 @@ def check_content(root, files, today):
             if not headings.issubset(body.splitlines()):
                 raise ValueError('自动融入须保留原有章节')
         else:
-            if (set(meta) - {'slug', 'title', 'sidebar_label', 'icon', 'description', 'published_at'}
+            allowed = {'slug', 'title', 'sidebar_label', 'icon', 'description', 'published_at'}
+            if path.parent == root / THREATS / '01-历史攻击事件' and 'sidebar_position' in meta:
+                years = re.match(r'^(\d{4})(?:[-—–](\d{4}))?', path.name)
+                year = int(years[2] or years[1]) if years else 0
+                if (not 1900 <= year <= int(today[:4]) or type(meta['sidebar_position']) is not int
+                        or meta['sidebar_position'] != -year):
+                    raise ValueError('事件排序须使用文件名中最近事件年份的负整数')
+                allowed.add('sidebar_position')
+            if (set(meta) - allowed
                     or not re.fullmatch(r'/[a-z0-9]+(?:-[a-z0-9]+)*', meta.get('slug', ''))
                     or str(meta.get('published_at')) != today
                     or not re.fullmatch(r'[a-z0-9-]+', meta.get('icon', ''))

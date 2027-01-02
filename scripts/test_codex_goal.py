@@ -47,6 +47,7 @@ class NativeGoalTests(unittest.TestCase):
                             invalid, self.submit, self.event('completed'), self.state(5, 'complete'))
         self.assertEqual(json.loads(result[0]), {'value': 'ok'})
         calls = [json.loads(line) for line in self.sent.getvalue().splitlines()]
+        self.assertEqual(calls[0]['params']['clientInfo'], {'name': 'codex_exec', 'version': codex_runner.CODEX_VERSION})
         self.assertEqual([c['method'] for c in calls if 'method' in c],
                          ['initialize', 'initialized', 'thread/start', 'thread/goal/set',
                           'thread/goal/get', 'thread/goal/get'])

@@ -17,7 +17,7 @@ test('index generation changes rebuild only search; client loaders rebuild pages
   for (const file of ['scripts/build_search_index.mjs', 'scripts/search_index_storage.mjs', 'config/search-zh-dict.txt']) {
     assert.deepEqual(deploymentScope([file]), {pages: false, search: true, data: false});
   }
-  for (const file of ['docs/测试.md', 'src/theme/TOC/index.tsx', 'static/data-backup/day.json', 'scripts/search_worker_loader.cjs', 'scripts/incremental_ssg.cjs', 'scripts/page_workers.cjs', 'scripts/reading_styles.cjs', 'scripts/split_build.sh', 'scripts/split_compiler.cjs', 'scripts/markdown_dependencies_loader.cjs', 'plugins/fastSearchPlugin.ts', 'package-lock.json']) {
+  for (const file of ['docs/测试.md', 'src/theme/TOC/index.tsx', 'static/data-backup/day.json', 'scripts/search_worker_loader.cjs', 'scripts/incremental_ssg.cjs', 'scripts/build_independent.txt', 'scripts/page_workers.cjs', 'scripts/reading_styles.cjs', 'scripts/split_build.sh', 'scripts/split_compiler.cjs', 'scripts/markdown_dependencies_loader.cjs', 'plugins/fastSearchPlugin.ts', 'package-lock.json']) {
     assert.equal(deploymentScope([file]).pages, true, file);
   }
 });
@@ -324,28 +324,43 @@ test('parallel compilers overlap, isolate metadata and both finish before render
 test('high-memory builds share one process and propagate failures', t => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'feei-combined-'));
   t.after(() => fs.rmSync(root, {recursive: true, force: true}));
-  const head = 'a'.repeat(40);
   for (const part of ['client', 'server']) {
     const cache = path.join(root, 'node_modules/.cache/rspack', part);
     fs.mkdirSync(cache, {recursive: true});
     fs.writeFileSync(path.join(cache, 'storage_meta'), 'cached');
   }
-  fs.writeFileSync(path.join(root, 'git'), `#!/bin/bash
-    [[ "$1 $2 $3 $4" == "diff --quiet ${head} HEAD" ]]
-  `, {mode: 0o755});
+  const git = (...args) => {
+    const result = spawnSync('git', ['-c', 'user.name=Fixture', '-c', 'user.email=test@example.invalid',
+      '-c', 'commit.gpgsign=false', ...args], {cwd: root, encoding: 'utf8'});
+    assert.equal(result.status, 0, result.stderr);
+    return result.stdout.trim();
+  };
+  git('init', '-q');
+  git('commit', '--allow-empty', '-qm', 'baseline');
+  const head = git('rev-parse', 'HEAD');
+  fs.mkdirSync(path.join(root, 'scripts'));
+  const addScript = name => {
+    fs.writeFileSync(path.join(root, 'scripts', name), 'fixture');
+    git('add', 'scripts/' + name);
+    git('commit', '-qm', name);
+  };
+  addScript('automation_tasks.py');
   fs.writeFileSync(path.join(root, 'node'), `#!/bin/bash
     set -eu
     [[ "$FEEI_PAGE_WORKERS" == true && "$FEEI_SPLIT_BUILD" == true ]]
+    if [[ "\${FEEI_COMPILER:-}" == client ]]; then exit 23; fi
     [[ "$NODE_OPTIONS" == --require=./scripts/incremental_ssg.cjs ]]
     [[ -z \${FEEI_COMPILER:-} && -z \${DOCUSAURUS_SKIP_BUNDLING:-} ]]
     mkdir "$4"
     echo html > "$4/index.html"
     exit "$STATUS"
   `, {mode: 0o755});
-  for (const status of [0, 12]) {
+  fs.writeFileSync(path.join(root, 'unshare'), '#!/bin/bash\nexit 0\n', {mode: 0o755});
+  for (const status of [0, 12, 23]) {
+    if (status === 23) addScript('build_compliance_ontology.py');
     const result = spawnSync('bash', [path.resolve('scripts/split_build.sh'), path.join(root, 'out-' + status)],
       {cwd: root, encoding: 'utf8', env: {...process.env, PATH: root + ':' + process.env.PATH,
-        FEEI_PARALLEL_BUILD: 'true', FEEI_SSG_PREVIOUS: '/' + head, FEEI_SSG_STATE: path.join(root, 'state'), STATUS: String(status)}});
+        FEEI_PARALLEL_BUILD: 'true', FEEI_SSG_PREVIOUS: '/' + head, FEEI_SSG_STATE: path.join(root, 'state'), STATUS: status === 12 ? "12" : "0"}});
     assert.equal(result.status, status, result.stdout + result.stderr);
   }
 });

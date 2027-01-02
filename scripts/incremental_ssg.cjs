@@ -59,7 +59,8 @@ function previousState(file, previous, shared) {
       !/^[a-f0-9]{40}$/.test(state.head)) return null;
   // MDX routes always render. Unchanged Markdown pages still require matching dependencies.
   const changes = git('diff', '--no-renames', '--name-only', '-z', state.head, 'HEAD', '--').split('\0').filter(Boolean);
-  if (changes.some(name => !/^docs\/.+\.mdx?$/.test(name) && !name.startsWith('static/data/'))) return null;
+  const independent = new Set(fs.readFileSync(path.join(__dirname, 'build_independent.txt'), 'utf8').split(/\r?\n/));
+  if (changes.some(name => !independent.has(name) && !/^docs\/.+\.mdx?$/.test(name) && !name.startsWith('static/data/'))) return null;
   return state;
 }
 

@@ -116,6 +116,16 @@ test('MDX edits permit Markdown reuse but never cache dynamic pages or bypass sh
     commit('docs/page.mdx');
     assert.deepEqual(adapter.previousState(stateFile, head, 'same'), state);
     assert.equal(adapter.previousState(stateFile, head, 'changed'), null);
+    fs.mkdirSync('scripts');
+    for (const name of ['automation_tasks', 'continuous_improvement', 'conversation', 'test_automation_tasks']) {
+      commit('scripts/' + name + '.py');
+    }
+    assert.deepEqual(adapter.previousState(stateFile, head, 'same'), state);
+    assert.equal(adapter.previousState(stateFile, head, 'changed'), null);
+    commit('scripts/build_compliance_ontology.py');
+    assert.equal(adapter.previousState(stateFile, head, 'same'), null);
+    git('revert', '--no-edit', 'HEAD');
+    assert.deepEqual(adapter.previousState(stateFile, head, 'same'), state);
     commit('theme.ts');
     assert.equal(adapter.previousState(stateFile, head, 'same'), null);
   } finally {

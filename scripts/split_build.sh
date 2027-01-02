@@ -6,8 +6,15 @@ out=${1:?Expected a fresh staging directory}
 can_share_compilers() {
   local previous=${FEEI_SSG_PREVIOUS:-}
   local caches=(node_modules/.cache/rspack/*/storage_meta)
+  local file exclusions=()
+  local list
+  list="$(dirname "$0")/build_independent.txt"
+  [[ -r "$list" ]] || return 1
+  while IFS= read -r file; do
+    [[ $file == scripts/*.py ]] && exclusions+=(":(exclude,literal)$file")
+  done < "$list"
   [[ ${RESET_RSPACK_CACHE:-false} != true && ${#caches[@]} -ge 2 && ${previous##*/} =~ ^[a-f0-9]{40}$ ]] &&
-    git diff --quiet "${previous##*/}" HEAD -- docusaurus.config.ts plugins scripts package.json package-lock.json
+    git diff --quiet "${previous##*/}" HEAD -- docusaurus.config.ts plugins scripts package.json package-lock.json "${exclusions[@]}"
 }
 unset FEEI_PAGE_WORKERS
 if [[ ${FEEI_PARALLEL_BUILD:-false} == true && -n ${FEEI_SSG_STATE:-} ]]; then

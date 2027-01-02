@@ -8,7 +8,7 @@ description: 2024 年英文年度总结，记录工作晋升、知识沉淀、AI
 
 
 
-The 2024 annual review was completed just before the Chinese New Year. I achieved good results in work, life, travel, and finances. In terms of health, there were no significant changes; it remained as poor as in previous years.
+It’s almost Chinese New Year. I’ve just finished looking back at 2024. I was promoted, traveled almost every month and finally set up a study I barely want to leave. My health is the part of this review I wish I didn’t have to write again.
 
 <!-- truncate -->
 
@@ -18,19 +18,19 @@ The 2024 annual review was completed just before the Chinese New Year. I achieve
 
 *The Ring of 5th Anniversary*
 
-**My 5th Anniversary at Ant Group**. The most important things in life — houses, cars, money, career, and marriage — were all settled within these five years. I have gone from a young man eager to change the world to a middle-aged person who hopes to stay financially secure even if laid off at any time.
+**Five years at Ant.** In that time I bought a home and a car, got married and settled into my career. When I joined, I wanted to change the world. These days I also want to know I’d be all right if I lost my job tomorrow.
 
 ![](https://feei.cn/media/annual-review-for-2024/p9.webp)
 
 *From CTO’s Letter*
 
-**Promoted to P9**. I was successfully promoted during the most challenging period, with only one person in the BU nominated for promotion. After joining as a P8 at age 27 five years ago, I finally succeeded in getting promoted to P9 at the age of 32. Instead of happiness and excitement, I feel mostly gratitude toward the [key people in my work life](https://feei.cn/key-people-in-my-work-life/). This promotion taught me that alignment between hierarchy and role is crucial, and that [the rules for advancement in internet companies have changed in today’s era](/fast-promotion/).
+**Promoted to P9.** I joined at P8 when I was 27. Five years later, at 32, I was the only person in my business unit nominated for promotion that round. What I felt most was gratitude to the [key people in my work life](https://feei.cn/key-people-in-my-work-life/). I also came away thinking about how closely a job’s responsibilities need to match its level, and how [promotion decisions have changed at internet companies](/fast-promotion/).
 
 ![](https://feei.cn/media/annual-review-for-2024/IMG_5743.webp)
 
 *The Payment Security Team*
 
-**Achieved Excellent Results in Key Cybersecurity Projects** . Headline risks have been significantly controlled, and multi-layered trustworthy security protection capabilities have been fully implemented; security metrics remain at a high level, with outstanding performance in multiple high-level practical drills. Key security projects for the group have passed external reviews. Anonymous satisfaction surveys among team members received high scores, far exceeding other teams, thereby boosting the overall score of the technical team.
+**The security team.** Our key projects passed external reviews, and the team did well in several exercises. The anonymous staff survey meant a lot to me, too. Our scores stood out across the wider organization.
 
 **Objectives for 2025**
 
@@ -39,13 +39,13 @@ The 2024 annual review was completed just before the Chinese New Year. I achieve
 
 ## 📃 Condense the Valuable Knowledge
 
-**Systematically and Comprehensively Summarize Cybersecurity Experiences** . In addition to refining the existing[Cybersecurity Interview Guide](https://feei.cn/sig/), continuously attempt to summarize and consolidate knowledge in areas such as[Cybersecurity Attack Techniques](/attack-techniques/),[Cybersecurity Defense Systems](/security-system/), and[Cybersecurity Career Guide](/sig/). With more intuitive and understandable structures and presentation methods, clearly define the ideal content you wish to write.
+I’m revising the [Cybersecurity Interview Guide](https://feei.cn/sig/) and organizing my notes on [Cybersecurity Attack Techniques](/attack-techniques/), [Cybersecurity Defense Systems](/security-system/) and the [Cybersecurity Career Guide](/sig/). I want readers to be able to see how the work fits together.
 
-**Starting from November, Monthly Reflection and Improvement** . Using clear and understandable goals as categories, I will summarize every month’s progress in areas such as “Do the Best at Work”, “Condense the Valuable Knowledge”, “Learning and Practicing AI”, “The most Comfortable Life”, “Travel Around the World”, “Open Eyes to the World”, “Financial Freedom”, “Health and Strong Body”. Ensure that I am moving in the right direction, allocating time and resources towards these goals, recognizing both gains and shortcomings, and implementing improvements for the next month. I am confident these goals will soon be achieved.
+In November I started writing a monthly review. It’s a chance to compare where I spent my time and money with what I said mattered, while I can still change next month’s plans.
 
-December 2024 in Review
+- [December 2024 in Review](/december-2024-in-review-trend)
 
-November 2024 in Review
+- [November 2024 in Review](/the-happiness-of-nov-2024)
 
 **Objectives for 2025**
 
@@ -69,7 +69,9 @@ November 2024 in Review
 
 ## 🏖️ The Most Comfortable Life
 
-**The most Comfortable Workspace.** In addition to my top-of-the-line MacBook Pro and four monitors, I recently purchased a Mac mini for use as a home server, at any time or anywhere, I can[remotely control my home computer](https://feei.cn/remotely-control-the-home-computer/). I also got an ergonomic chair that is more comfortable than before. Additionally, I installed a pegboard wall to display various figurines and models. A separate desk serves as my hardware workbench where I learn about IoT-related knowledge. To prevent cat hair from getting into the workspace, I installed glass doors in the room. I also set up an air conditioning system with fresh air ventilation, an air purifier, and a heater to maintain the air quality and temperature at the most comfortable levels, ensuring no dust is present. I also installed a small refrigerator and a water dispenser on my desk so that I can easily access drinks and food at all times, ensuring adequate hydration throughout the day. All devices run automatically, allowing me to go straight into my workspace when I get home, and I even contemplate sleeping there every day.
+**A study I barely want to leave.** A Mac mini joined my MacBook Pro and four monitors. It runs as a home server so I can [remotely control my home computer](https://feei.cn/remotely-control-the-home-computer/). I got a better chair, put my models on a pegboard and set aside a second desk for hardware experiments.
+
+Glass doors keep the cat hair out. The ventilation, purifier and heater take care of the air before I get home. With a small fridge and a water dispenser within reach, I sometimes think I could sleep in here.
 
 ![The Mac mini is so small and light](https://feei.cn/media/annual-review-for-2024/IMG_5252-e1732794322276.webp)
 ![](https://feei.cn/media/annual-review-for-2024/IMG_5271-1-edited.webp)
@@ -86,9 +88,11 @@ November 2024 in Review
 
 ## ⛰️ Travel Around the World
 
-> **Even without early retirement, I can still realize my dream of traveling the world** .
+> **Even without early retirement, I can still realize my dream of traveling the world**.
 
-**I Build a Vehicle that Can Traverse Mountains, Cross Rough Terrain, and Accommodate Eating and Sleeping** . The vehicle is equipped with factory-fitted front and rear metal bumpers and side steps, a 10,000-pound winch, nitrogen shocks, three differential locks, and an externally mounted spare tire. Additionally, I installed a stationary air conditioner, a 5.5 kWh lithium iron phosphate battery, on-the-go charging capabilities, and a 220V inverter for external power supply. I also added a CB radio and walkie-talkies. The rear seats were removed to create a large bed measuring 190 inches, with bags installed on the windows and a side tent mounted on the roof rack, along with shovels, recovery boards, and tables/chairs. This vehicle allows me to achieve my dream of traveling around the world, but currently, I can only camp overnight in the city outskirts.
+**A car I can sleep in.** I took out the rear seats to make room for a bed. I added a parking air conditioner, a 5.5 kWh lithium iron phosphate battery, charging on the road and a 220 V inverter. The window bags hold gear, and the roof rack carries an awning.
+
+The car came with metal bumpers, side steps, a 10,000-pound winch, nitrogen shocks, three differential locks and an external spare. I packed radios, shovels, recovery boards, a table and chairs. I had dreams of driving around the world. So far, my overnight camping trips have taken me to the outskirts of town.
 
 ![](https://feei.cn/media/annual-review-for-2024/IMG_9091.webp)
 ![](https://feei.cn/media/annual-review-for-2024/IMG_1559.webp)
@@ -105,14 +109,14 @@ November 2024 in Review
 ![](https://feei.cn/media/annual-review-for-2024/ad4124b93b931ec76efd9efdad9bc74e-1024x683.webp)
 ![](https://feei.cn/media/annual-review-for-2024/IMG_3818.webp)
 
-**Investigating a Variety of RV Options and Early Retirement Ways of Life** . As I mentioned before, my customized vehicle already meets most of my travel needs. However, in remote areas like Tibet and Xinjiang, accommodation can be poor or nonexistent, making an RV essential for long-term nomadic living. My close friend had the same idea as me, but he already bought two RVs and quit his job to put it into action. I have looked into trailer RVs, class B motorhomes, class C motorhomes, and truck-based RVs. The one that best fits my needs is the trailer RV, and I am currently preparing to get a C6 driver’s license. Moreover, I have subscribed to numerous channels of F.I.R.E practitioners, travel bloggers, off-road bloggers, and rural cottage bloggers to learn about their lifestyles.
+**Investigating a Variety of RV Options and Early Retirement Ways of Life**. As I mentioned before, my customized vehicle already meets most of my travel needs. However, in remote areas like Tibet and Xinjiang, accommodation can be poor or nonexistent, making an RV essential for long-term nomadic living. My close friend had the same idea as me, but he already bought two RVs and quit his job to put it into action. I have looked into trailer RVs, class B motorhomes, class C motorhomes, and truck-based RVs. The one that best fits my needs is the trailer RV, and I am currently preparing to get a C6 driver’s license. Moreover, I have subscribed to numerous channels of F.I.R.E practitioners, travel bloggers, off-road bloggers, and rural cottage bloggers to learn about their lifestyles.
 
 ![](https://feei.cn/media/annual-review-for-2024/622BC652-4F53-4052-8109-06F4E28D4246_1_105_c.webp)
 ![](https://feei.cn/media/annual-review-for-2024/IMG_2987.webp)
 ![](https://feei.cn/media/annual-review-for-2024/IMG_2245.webp)
 ![](https://feei.cn/media/annual-review-for-2024/IMG_1508-1.webp)
 
-**This Year, I have Traveled to a Different Place Almost Every Month** . My trips included several long road trips, such as the Yunnan north-to-south loop, Guizhou loop drive, Neimenggu loop drive, and Fujian self-drive trip. I visited numerous cities including Chongqing, Jiujiang, Nanjing, Huzhou, Phuket, Lugu Lake, Dali, Lijiang, Xishuangbanna, Chengdu, Panzhihua, Guiyang, Jiaxing, Guangzhou, Xining, Qiqihar, Harbin, Qingdao, Hulunbeier, Aershan, Tongxiang, Moganshan, Shishi, Xiamen, and Shenzhen.
+**This Year, I have Traveled to a Different Place Almost Every Month**. My trips included several long road trips, such as the Yunnan north-to-south loop, Guizhou loop drive, Neimenggu loop drive, and Fujian self-drive trip. I visited numerous cities including Chongqing, Jiujiang, Nanjing, Huzhou, Phuket, Lugu Lake, Dali, Lijiang, Xishuangbanna, Chengdu, Panzhihua, Guiyang, Jiaxing, Guangzhou, Xining, Qiqihar, Harbin, Qingdao, Hulunbeier, Aershan, Tongxiang, Moganshan, Shishi, Xiamen, and Shenzhen.
 
 ![](https://feei.cn/media/annual-review-for-2024/IMG_9269-300x200.webp)
 ![](https://feei.cn/media/annual-review-for-2024/IMG_9149-300x200.webp)
@@ -191,7 +195,7 @@ November 2024 in Review
 
 ### English
 
-**Completed Duolingo’s 365-Day Streak** . After more than a year of practice, my English skills—reading, listening, writing, and speaking—have improved. I can read cybersecurity-related articles without needing translation, but still struggle with man professional terms on Twitter and news platforms. Watching American TV shows, I only understand common sentences. My writing is good enough to complete monthly summaries independently, though there are issues with pronunciation for many words.
+**Completed Duolingo’s 365-Day Streak**. After more than a year of practice, my English skills—reading, listening, writing, and speaking—have improved. I can read cybersecurity-related articles without needing translation, but still struggle with man professional terms on Twitter and news platforms. Watching American TV shows, I only understand common sentences. My writing is good enough to complete monthly summaries independently, though there are issues with pronunciation for many words.
 
 ![](https://feei.cn/media/annual-review-for-2024/Duolingo_Sharing.webp)
 ![](https://feei.cn/media/annual-review-for-2024/duolingo-a-year.webp)
@@ -202,7 +206,7 @@ November 2024 in Review
 
 *MEM Books*
 
-**Preparing for the Master of Engineering Management at Zhejiang University** . I enrolled in a training class, planning to thoroughly review math, English, and logic for the national unified exam to obtain a part-time master’s degree. However, my work suddenly became extremely busy, and considering the need to study at school for over a year after being admitted, I decided to give up.
+**Preparing for the Master of Engineering Management at Zhejiang University**. I enrolled in a training class, planning to thoroughly review math, English, and logic for the national unified exam to obtain a part-time master’s degree. However, my work suddenly became extremely busy, and considering the need to study at school for over a year after being admitted, I decided to give up.
 
 In 2024, I spent a total of 158 hours reading, an increase of one hundred hours compared to last year. My focus was primarily on books related to history and economics.
 
@@ -299,7 +303,7 @@ Based on this trend, achieving financial freedom won’t take long.
 
 ## 🏃 Health and Strong Body
 
-**The Malignant Bladder Cancer in My Grandmother Has Been Cured** . My grandmother started bleeding from her urine in February, but she didn’t tell anyone. When the situation became severe, my uncles took her to a county hospital for an examination. The doctor said that a cystoscopy was needed to determine if the tumor was malignant or benign. Upon hearing this, my uncles thought it was too risky and too dangerous because of her age, so they took her to a town clinic where she received saline drips and medications to stop the bleeding.
+**The Malignant Bladder Cancer in My Grandmother Has Been Cured**. My grandmother started bleeding from her urine in February, but she didn’t tell anyone. When the situation became severe, my uncles took her to a county hospital for an examination. The doctor said that a cystoscopy was needed to determine if the tumor was malignant or benign. Upon hearing this, my uncles thought it was too risky and too dangerous because of her age, so they took her to a town clinic where she received saline drips and medications to stop the bleeding.
 
 In early May, when I learned about her condition, I felt like she was just waiting for death to come, so I immediately went back home and took my grandmother to Hangzhou for further examination at Zhejiang Fist Hospital. She was diagnosed with a malignant tumor, and after discussing the consequences with the doctors, I called an emergency family meeting and convinced everyone to support the surgery.
 
@@ -311,14 +315,14 @@ My grandmother is a kind and devoted Buddhist, and I spent a significant portion
 ![](https://feei.cn/media/annual-review-for-2024/IMG_3703.webp)
 ![](https://feei.cn/media/annual-review-for-2024/IMG_3708.webp)
 
-**Weight Roll Coaster** . By following a strict diet and regular exercise routine, my weight dropped from 81.3kg in January to 76.43kg in June (a loss of nearly 5kg or about 10 pounds), but by December it had returned to 80kg.
+**Weight Roll Coaster**. By following a strict diet and regular exercise routine, my weight dropped from 81.3kg in January to 76.43kg in June (a loss of nearly 5kg or about 10 pounds), but by December it had returned to 80kg.
 
 ![](https://feei.cn/media/annual-review-for-2024/bmi.webp)
 ![](https://feei.cn/media/annual-review-for-2024/Weight.webp)
 
 *BMI*
 
-**Health Data Analysis** . Compared to the first half of the year, my workouts in the second half increased significantly and need to be maintained. However, my daily walking (3 kilometers/d), steps (4,279 steps/d), and climbing stairs (11 floors/d) are still below average. My sleep quality has been consistently good, with an average of 8.5 hours per night. In November, I spent more time outdoors, which improved my sleep duration and time in daylight. While I wash my hands twice a day, the duration is relatively short. My resting heart rate remains stable at 68 beats per minute, within the normal range. However, I failed to meet my goals for standing, moving, and exercising in most months, so I need to adjust my habits.
+**Health Data Analysis**. Compared to the first half of the year, my workouts in the second half increased significantly and need to be maintained. However, my daily walking (3 kilometers/d), steps (4,279 steps/d), and climbing stairs (11 floors/d) are still below average. My sleep quality has been consistently good, with an average of 8.5 hours per night. In November, I spent more time outdoors, which improved my sleep duration and time in daylight. While I wash my hands twice a day, the duration is relatively short. My resting heart rate remains stable at 68 beats per minute, within the normal range. However, I failed to meet my goals for standing, moving, and exercising in most months, so I need to adjust my habits.
 
 ![](https://feei.cn/media/annual-review-for-2024/Steps.webp)
 ![](https://feei.cn/media/annual-review-for-2024/Workouts.webp)
@@ -333,13 +337,13 @@ My grandmother is a kind and devoted Buddhist, and I spent a significant portion
 
 *Steps*
 
-**Gout Flares Up Frequently This Year** . As I age, my metabolic function declines, and with less exercise, more stress, and poor dietary control, gout has recurred multiple times this year. My quality of life has been severely affected, so I need to prioritize it as the most important issue.
+**Gout kept coming back.** I exercised less, was under more stress and found it harder to stick to my diet. The flare-ups disrupted enough of my year that I want to put my health first in 2025.
 
 **Objective for 2025**
 
 - O: BMI decreased to a health level of 22 (weight dropped from 80kg to 70kg), blood uric acid levels back to normal (from over 600 to below 420)
 
-Wishing everyone a Happy Chinese New Year! May we all achieve our goals by this time next year! ?
+Happy Chinese New Year! I hope we’ll all have good news to share this time next year.
 
 By Feei
 January 25, 2025

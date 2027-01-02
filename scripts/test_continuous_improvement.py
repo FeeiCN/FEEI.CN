@@ -83,7 +83,7 @@ class ContinuousImprovementTests(unittest.TestCase):
                     'comments_scope': 'empty', 'errors': ['读取不完整']}
 
         for slot, week in [('2027-01-03T02:17:00+00:00', 1), ('2027-01-16T16:00:00+00:00', 3),
-                           ('2027-02-07T02:17:00+00:00', 6)]:
+                           ('2027-02-07T02:17:00+00:00', 1), ('2027-03-14T02:17:00+00:00', 1)]:
             (self.out / 'schedule-check.json').write_text(json.dumps({'slot': slot}))
             with patch.object(issues, 'read_task_history', side_effect=read), \
                     patch.object(goals, 'history', return_value=[]), \
@@ -91,6 +91,7 @@ class ContinuousImprovementTests(unittest.TestCase):
                 tasks.prepare(task, self.out)
             context = json.loads((self.out / 'context.md').read_text())
             self.assertEqual(context['research_week'], week)
+            self.assertEqual(context['research_cycle'], int(slot[5:7]))
             related = context['related_proposals']
             self.assertEqual(related['site-experience']['recent'][0]['title'], peer['title'])
             self.assertEqual(related['knowledge-base-governance']['errors'], ['读取不完整'])

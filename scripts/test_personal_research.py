@@ -69,6 +69,7 @@ class PersonalResearchTests(unittest.TestCase):
         runner.execute(research.TASK, self.out, executor)
         self.assertEqual([c.args[0] for c in executor.call_args_list], ['research', 'review-public', 'challenge', 'adjudicate'])
         self.assertIn('原始季报样例', executor.call_args_list[0].args[1])
+        self.assertIn(research.stage('baseline'), executor.call_args_list[0].args[1])
         packet = json.loads(executor.call_args_list[1].args[1].removeprefix(research.stage('review-public')))
         self.assertEqual(len(packet['baseline']['逐季出处']), 24)
         self.assertEqual(packet['candidate'], self.candidate)
@@ -88,6 +89,7 @@ class PersonalResearchTests(unittest.TestCase):
         rerun = Mock(side_effect=[self.candidate, self.checks, self.objections, self.verdict])
         runner.execute(research.TASK, self.out, rerun)
         self.assertNotIn('原始季报样例', rerun.call_args_list[0].args[1])
+        self.assertNotIn(research.stage('baseline'), rerun.call_args_list[0].args[1])
         with patch.object(tasks, 'gh') as gh:
             tasks.deliver(self.task, self.out)
             gh.assert_not_called()

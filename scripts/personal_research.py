@@ -65,7 +65,7 @@ CHECKS = record({key: {'type': 'boolean'} for key in (
     'no_personal_advice', 'limitations_clear', 'research_only')})
 
 
-STAGES = ('research', 'baseline', 'verify-range', 'format-public',
+STAGES = ('research', 'baseline', 'forecast', 'verify-range', 'format-public',
           'review-public', 'challenge-range', 'challenge', 'adjudicate')
 
 
@@ -349,6 +349,8 @@ def execute(prompt, context, executor):
         snapshot = replay()
         print('[personal-research] baseline=tsmc-guidance periods=24', flush=True)
         prompt += '\n\n' + stage('baseline') + json.dumps(snapshot, ensure_ascii=False)
+    if ledger.TSMC in state['due']:
+        prompt += '\n' + stage('forecast')
     prompt += '\n' + stage('research')
     offline_trial = (state['cycles'].get('月') == '2027-01-01' and 'tsmc-guidance/2026Q4' in state['predictions']
                      and not state['due'] and 'guidance-range-check' not in state['topics'])

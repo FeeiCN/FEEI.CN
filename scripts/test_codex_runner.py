@@ -173,6 +173,8 @@ Path(sys.argv[sys.argv.index('--output-last-message') + 1]).write_text('{"ok":tr
         self.assertEqual(record['attempt'], 2)
         self.assertEqual(record['cli_version'], 'codex-cli ' + runner.CODEX_VERSION)
         self.assertEqual(len(record['prompt_sha256']), 64)
+        self.assertEqual(record['prompt_chars'], len('test prompt'))
+        self.assertEqual(record['objective_chars'], 0)
         self.assertNotIn('test prompt', json.dumps(record))
         self.assertNotIn('private-test-key', json.dumps(record))
 

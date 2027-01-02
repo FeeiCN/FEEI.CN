@@ -25,9 +25,9 @@ class TaskPromptTests(unittest.TestCase):
             with self.subTest(task=task['id']):
                 text = automation.task_prompt(task)
                 self.assertIn('仓库只读', text)
-                research = task['id'] not in ('daily-personal-record', 'update-weight-wallpaper')
+                research = task['id'] not in ('weekly-reading-review', 'personal-health-trend-research')
                 self.assertEqual('本轮主动联网检索' in text, research)
-                self.assertEqual('检索：公开问题' in text, research and task['id'] != 'personal-research')
+                self.assertEqual('检索：核对范围' in text, task['id'] != 'personal-research')
                 self.assertIn('不自行调用 GitHub 写入接口', text)
                 self.assertNotIn('phase_runs', text)
                 self.assertNotIn('批准必须逐字引用', text)
@@ -77,6 +77,28 @@ class TaskPromptTests(unittest.TestCase):
             issue_conversation.enrich_context(context, Path(folder))
         self.assertEqual(context['task_prompt_source'], entry['prompt_source'])
         self.assertNotIn('regenerate', conversation.RESPONSE_SCHEMA['properties']['action']['enum'])
+
+    def test_audit_detects_conflicts_and_duplicate_sources(self):
+        for phase, text in [('draft', 'report_markdown 写交付正文'), ('review', '## 哪些值得写'),
+                            ('goal-review', '禁止联网，仓库只读，必须联网'), ('revise', 'no_update')]:
+            with self.subTest(phase=phase), self.assertRaises(ValueError):
+                automation.prompt_audit.validate('example', phase, text, automation.SKILLS)
+        with self.assertRaisesRegex(ValueError, '个人记录'):
+            automation.prompt_audit.validate('personal-health-trend-research', 'task', '每轮用公开指标检索', automation.SKILLS)
+        sentence = '正文就近引用与 sources 一致的站外原文。'
+        with self.assertRaisesRegex(ValueError, '自动化执行约定.md'):
+            automation.prompt_audit.validate('example', 'task', sentence * 2, automation.SKILLS)
+
+    def test_only_architecture_gets_design_method_and_each_review_is_distinct(self):
+        entry = next(t for t in automation.tasks() if t['id'] == automation.defense.TASK)
+        routes = dict(automation.prompt_routes(entry))
+        checks = set()
+        for lane, stages in routes.items():
+            self.assertEqual('## 方案取舍' in stages['draft'], lane == automation.defense.TASK)
+            self.assertNotIn('report_markdown 写交付正文', stages['draft'])
+            checks.add(stages['review'].replace(automation.knowledge.LANES[lane], ''))
+        self.assertEqual(len(checks), len(routes))
+        self.assertEqual(len({automation.goal_review(k) for k in automation.goals.GOALS - automation.WRITING_TASKS}), 5)
 
     def test_initial_tasks_exclude_other_stages(self):
         cases = {
@@ -279,6 +301,18 @@ class AutomationResultTests(unittest.TestCase):
                 for status, sources in [('no_update', one), ('blocked', [])]:
                     automation.validate_result({'id': task}, {**self.result, 'status': status, 'sources': sources}, self.out)
         automation.validate_result({'id': 'hk-ipo-alerts'}, self.result, self.out)
+
+    def test_measurement_summary_requires_valid_index_without_exposing_record_links(self):
+        entry = {'id': 'personal-health-trend-research'}
+        result = dict(self.result, sources=['https://feei.cn/data/health/'])
+        with self.assertRaisesRegex(ValueError, '测量记录'):
+            automation.validate_result(entry, result, self.out)
+        source = result['sources'][0] + '2027/01/01.json'
+        (self.out / 'personal-data-index.json').write_text(json.dumps([
+            {'source': source, 'local': 'output/health/2027-01-01.json', 'sha256': 'a' * 64}]))
+        automation.validate_result(entry, result, self.out)
+        with self.assertRaisesRegex(ValueError, '原始记录地址'):
+            automation.validate_result(entry, dict(result, sources=[source]), self.out)
 
     def test_external_evidence_required_even_without_an_update(self):
         task = {'id': 'personal-health-trend-research'}

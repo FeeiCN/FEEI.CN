@@ -93,6 +93,20 @@ class WritingLoopTests(unittest.TestCase):
         self.assertEqual(self.calls, [])
         self.assertEqual(json.loads((self.out / 'result.json').read_text()), result)
 
+    def test_reading_review_filters_old_feedback_but_keeps_recent_edits(self):
+        comment = {'author': {'login': 'owner'}, 'body': '已读', 'createdAt': '2026-10-14T00:00:00Z'}
+        with patch.dict('os.environ', {'GITHUB_REPOSITORY': 'owner/repo'}):
+            self.reading_history([comment])
+            result = writing.execute('weekly-reading-review', self.out, self.executor())
+            self.assertEqual(result['status'], 'no_update')
+            self.assertEqual(self.calls, [])
+            self.reading_history([{**comment, 'updatedAt': '2026-11-06T10:00:00Z'}])
+            self.assertIsNone(writing.reading_review_preflight(self.out))
+            checked = {**self.result, 'status': 'no_update', 'sources': result['sources']}
+            writing.validate_result({'id': 'weekly-reading-review'}, checked, self.out)
+            with self.assertRaisesRegex(ValueError, '站外原文'):
+                writing.validate_result({'id': 'weekly-reading-review'}, {**checked, 'status': 'completed'}, self.out)
+
     def test_reading_review_missing_history_is_blocked_instead_of_assuming_no_feedback(self):
         self.reading_history(errors=['评论读取失败'])
         with patch.dict('os.environ', {'GITHUB_REPOSITORY': 'owner/repo'}):

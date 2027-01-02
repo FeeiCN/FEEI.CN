@@ -167,6 +167,22 @@ def writing_instructions(task_id, base, *, lane=None):
     }
 
 
+def review_input(candidate, version, previous=None, parent=None):
+    text = (f'\n读取 output/writing/brief.json、output/writing/draft-{candidate}.json。'
+            f'返回 draft_sha256={version}。')
+    if previous is not None:
+        text += (f'上次意见为 output/writing/review-{previous}.json；'
+                 '核对问题是否解决，并与上一版比较是否丢失证据或引入错误。')
+    if parent is not None:
+        text += f'本版编辑基线为 output/writing/draft-{parent}.json，必须核对重要内容是否保留。'
+    return text
+
+
+def revision_input(candidate, previous, markup):
+    return (f'\n写作目标在 output/writing/brief.json；编辑基线为 output/writing/draft-{candidate}.json；'
+            f'本轮意见为 output/writing/review-{previous}.json。{markup}')
+
+
 class CodexExecutor:
     def __init__(self, out, time_budget=TIME_BUDGET, target='', goal_session=None):
         self.goal_session = goal_session
@@ -268,7 +284,10 @@ def execute(task_id, out, executor):
     instructions = writing_instructions(task_id, base)
     automatic = task_id == defense.TASK
     if automatic and (out / 'historical-issue.json').is_file():
-        instructions = {phase: text + '\n\n' + historical_prompt() for phase, text in instructions.items()}
+        if knowledge.lane() != 'security-knowledge-integration':
+            raise ValueError('历史复核材料与当前安全方向不符')
+        historical = historical_prompt()
+        instructions = {phase: text + '\n\n' + historical for phase, text in instructions.items()}
     goal = {
         'task_id': task_id, 'max_revisions': MAX_REVISIONS, 'time_budget_seconds': WRITING_TIME_BUDGET,
         'phase_timeout_seconds': PHASE_TIMEOUTS,
@@ -421,17 +440,8 @@ def execute(task_id, out, executor):
             goal['state'] = 'reviewing'
             checkpoint()
             current = versions[candidate]
-            previous = (f'上次意见为 output/writing/review-{len(reviews) - 1}.json；'
-                        '核对问题是否解决，并与上一版比较是否丢失证据或引入错误。' if reviews else '')
-            if parents[candidate] is not None:
-                previous += f'本版编辑基线为 output/writing/draft-{parents[candidate]}.json，必须核对重要内容是否保留。'
-            review, ready, validation_error = review_with_retry(
-                round_number,
-                instructions['review'] + '\n' +
-                f'读取 output/writing/brief.json、output/writing/draft-{candidate}.json。'
-                f'返回 draft_sha256={digest(current)}。{previous}',
-                current,
-            )
+            extra = review_input(candidate, digest(current), len(reviews) - 1 if reviews else None, parents[candidate])
+            review, ready, validation_error = review_with_retry(round_number, instructions['review'] + extra, current)
             if validation_error:
                 return finish(blocked_result(versions[0], validation_error),
                               'blocked', validation_error)
@@ -451,9 +461,8 @@ def execute(task_id, out, executor):
                 candidate -= 1
             goal['state'] = 'revising'
             checkpoint()
-            revised = call_phase(f'revise-{round_number + 1}', instructions['revise'] + '\n' +
-                               f'写作目标在 output/writing/brief.json；编辑基线为 output/writing/draft-{candidate}.json；'
-                               f'本轮意见为 output/writing/review-{len(reviews) - 1}.json。{markup}', REVISION_SCHEMA)
+            extra = revision_input(candidate, len(reviews) - 1, markup)
+            revised = call_phase(f'revise-{round_number + 1}', instructions['revise'] + extra, REVISION_SCHEMA)
             revised = with_files(revised)
             validate_shape(revised, REVISION_SCHEMA)
             revised = prepare_review_copy(revised, task_id)

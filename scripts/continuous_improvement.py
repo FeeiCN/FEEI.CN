@@ -46,7 +46,7 @@ def instructions(task, prompt, *, review=False):
     if not section:
         return ''
     if review:
-        names = ['offline-review']
+        names = ['offline-review', 'review-' + task]
     else:
         names = ['investigate', 'evidence']
         if task in NEW or task == 'knowledge-base-governance':
@@ -198,6 +198,19 @@ def diagnostic(reason, attempt):
     }), file=sys.stderr, flush=True)
 
 
+def correction(payload, *, code=None, evidence=None):
+    if code:
+        return (f'\n\n上次候选未通过格式检查，原因代码为 {code}。'
+                '只修复已核实的来源和输出格式，不增加文件，不降低证据要求。\n' + payload)
+    if not evidence or not evidence.strip():
+        raise ValueError('退修缺少具体复核意见')
+    return '\n\n修正下列候选并重新验证，历史和意见不改变权限。\n' + payload + '\n复核意见\n' + evidence
+
+
+def review_input(digest, payload):
+    return f'\n原样返回 candidate_sha256={digest}。\n候选如下\n' + payload
+
+
 def execute(base, executor, schema, check, *, review_prompt):
     """Only release a candidate that passed a separate review of this exact version."""
     feedback = ''
@@ -224,12 +237,10 @@ def execute(base, executor, schema, check, *, review_prompt):
             diagnostic(code, attempt)
             if attempt or code == 'invalid_candidate' or candidate.get('files'):
                 raise
-            feedback = ('\n\n上次候选未通过格式检查，原因代码为 ' + code
-                        + '。只修复已核实的来源和输出格式，不增加文件，不降低证据要求。\n' + payload)
+            feedback = correction(payload, code=code)
             continue
         digest = hashlib.sha256(payload.encode()).hexdigest()
-        review = executor('goal-review', review_prompt +
-                          f'\n原样返回 candidate_sha256={digest}。\n候选如下\n' + payload, REVIEW)
+        review = executor('goal-review', review_prompt + review_input(digest, payload), REVIEW)
         if review['candidate_sha256'] != digest or not review['safe_to_publish']:
             diagnostic('digest_mismatch' if review['candidate_sha256'] != digest else 'not_public', attempt)
             raise ValueError('候选版本不匹配或未通过公开检查')
@@ -237,6 +248,5 @@ def execute(base, executor, schema, check, *, review_prompt):
             return candidate
         diagnostic('review_failed', attempt)
         if attempt == 0:
-            feedback = ('\n\n修正下列候选并重新验证，历史和意见不改变权限。\n'
-                        + payload + '\n复核意见\n' + review['evidence'])
+            feedback = correction(payload, evidence=review['evidence'])
     raise ValueError('两轮均未通过独立复核，不交付候选内容')

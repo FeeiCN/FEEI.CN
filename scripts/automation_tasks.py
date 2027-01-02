@@ -19,6 +19,7 @@ from zoneinfo import ZoneInfo
 
 import yaml
 import task_registry
+import prompt_audit
 from prompt_parts import SKILLS, START, END, fragment
 import personal_research
 import continuous_improvement as goals
@@ -132,7 +133,10 @@ def security_prompt(lane, *, draft):
     method, selection = knowledge.METHODS.get(lane, ('安全架构与防御研究', None))
     if not draft:
         section = '完成检查' if lane == 'security-event-alerts' else '成稿自检'
-        parts.append(heading(skill(method), section))
+        if lane.startswith('security-knowledge-'):
+            parts.append(prompt(SKILLS / '安全知识自动更新与审稿.md', section='review-' + lane))
+        else:
+            parts.append(heading(skill(method), section))
     else:
         if lane == 'ai-security-frontier-research':
             parts.append(heading(guide, 'AI 安全研究记录'))
@@ -149,28 +153,66 @@ def security_prompt(lane, *, draft):
 
 def task_prompt(t, *, lane=knowledge.DEFAULT):
     task, delivery = t['id'], t['delivery']
-    sections = ['investigate', delivery, 'personal-research' if task == personal_research.TASK else 'result']
+    sections = [delivery, 'personal-research'] if task == personal_research.TASK else ['investigate', delivery, 'result']
     if task in READING:
         sections.append('reading')
+    if task == 'daily-reading-selection':
+        sections.append('selection-credit')
     if task in WRITING_TASKS:
         sections.append('writing')
         if delivery == 'issue':
             sections.append('issue-writing')
     parts = [prompt(COMMON)]
     if task in ONLINE_RESEARCH:
-        parts.append(prompt(COMMON, section='online-research'))
+        if task in PERSONAL or task == 'weekly-reading-review':
+            sections.append(task)
+        else:
+            parts.append(prompt(COMMON, section='online-research'))
+            if task != personal_research.TASK:
+                sections.append('research-audit')
         if task != personal_research.TASK:
-            parts.append(prompt(COMMON, section='research-audit'))
+            sections.append('audit')
+            if task not in WRITING_TASKS:
+                sections.append('report')
     parts.extend(prompt(COMMON, section=name) for name in sections)
     if task in RESEARCH:
         parts.append(research_sources())
-    primary = prompt(t['prompt_source'], initial=True)
     if task == defense.TASK:
-        primary = primary.split('## 自动融入安全建设文章')[0].strip()
-        parts.extend([primary, security_prompt(lane, draft=True)])
+        path = t['prompt_source']
+        parts.append(prompt(path, section='principle'))
+        if lane == knowledge.DEFAULT:
+            source = prompt(path)
+            parts.extend(heading(source, title) for title in ('选题与研究', '建设方法怎么写', '方案取舍', '成稿自检'))
+        parts.append(security_prompt(lane, draft=True))
     else:
-        parts.append(primary)
+        parts.append(prompt(t['prompt_source'], initial=True))
     return '\n\n'.join(parts) + goals.instructions(task, prompt)
+
+
+def runtime_inputs(task, lane):
+    if task == personal_research.TASK:
+        for name in ('baseline', 'forecast'):
+            yield 'research', name, personal_research.stage(name)
+        return
+    if task not in goals.GOALS:
+        return
+    target = goals.target(task, prompt)
+    if task in WRITING_TASKS:
+        from run_automation_task import review_input, revision_input
+        yield 'draft', '初稿目标', goals.objective(target, 'draft')
+        yield 'review', '首次审稿', review_input(0, '<稿件哈希>')
+        yield 'review', '再次审稿', review_input(1, '<稿件哈希>', 0, 0)
+        yield 'revise', '退修目标和意见', goals.objective(target, 'revise-1') + revision_input(
+            0, 0, '<发布检查意见>' if task == defense.TASK else '')
+        if lane == 'security-knowledge-integration':
+            for phase in ('draft', 'review', 'revise'):
+                yield phase, '历史议题', historical_prompt()
+    else:
+        yield 'improve', '首次目标', goals.objective(target, 'improve')
+        retry = goals.objective(target, 'improve', 2)
+        yield 'improve', '格式退回', retry + goals.correction('<候选>', code='<错误码>')
+        yield 'improve', '内容退回', retry + goals.correction('<候选>', evidence='<复核意见>')
+        yield 'goal-review', '候选复核', goals.review_input('<候选哈希>', '<候选>')
 
 
 def prompt_routes(t):
@@ -195,11 +237,15 @@ def prompt_routes(t):
             stages = {'task': base}
         if lane == 'security-knowledge-integration':
             stages['historical (条件追加)'] = historical_prompt()
+        for phase, body in stages.items():
+            prompt_audit.validate(lane, phase, body, ROOT / SKILLS)
+        for phase, label, extra in runtime_inputs(task, lane):
+            prompt_audit.validate(lane, phase, stages[phase] + '\n' + extra, ROOT / SKILLS)
         yield lane, stages
 
 
 def goal_review(task):
-    return prompt(COMMON) + goals.instructions(task, prompt, review=True)
+    return goals.instructions(task, prompt, review=True).strip()
 
 
 def check_lanes():
@@ -215,7 +261,16 @@ def check_lanes():
         raise ValueError('安全研究定时、手动与脚本方向不一致')
 
 
-def show_prompts(selected, show):
+def show_prompts(selected, show, *, snapshot=False, compare=None):
+    if snapshot:
+        sizes = {lane: {phase: len(body) for phase, body in stages.items()}
+                 for t in tasks() for lane, stages in prompt_routes(t)
+                 if not selected or selected in (t['id'], lane)}
+        if not sizes:
+            raise ValueError('没有匹配的任务或研究方向')
+        print(json.dumps(sizes, ensure_ascii=False, indent=2))
+        return
+    previous = json.loads(compare.read_text()) if compare else None
     workflow = yaml.safe_load((ROOT / '.github/workflows/automation-task.yml').read_text())
     model = next(step['env']['OPENAI_MODEL'] for job in workflow['jobs'].values()
                  for step in job['steps'] if 'OPENAI_MODEL' in step.get('env', {}))
@@ -242,9 +297,16 @@ def show_prompts(selected, show):
             if t['id'] == personal_research.TASK:
                 print('  手动反证另选模型，定时反证沿用主模型。')
             for phase, body in stages.items():
-                print(f'  {phase}  {len(body)} 字符')
+                change = prompt_audit.delta(previous, lane, phase, len(body))
+                print(f'  {phase}  {len(body)} 字符{change}')
                 if show:
                     print(body)
+            if previous is not None:
+                for removed in previous.get(lane, {}).keys() - stages.keys():
+                    print(f'  {removed}（已移除）')
+            if show:
+                for phase, label, extra in runtime_inputs(t['id'], lane):
+                    print(f'  {phase} · {label}（运行时追加示例）\n{extra}')
     if not count:
         raise ValueError('没有匹配的任务或研究方向')
 
@@ -436,7 +498,8 @@ def prepare(t, out):
     if t['id'] == 'site-improvement':
         slot = (context['schedule_check'] or {}).get('slot') or context['time_utc']
         day = datetime.fromisoformat(slot).astimezone(ZoneInfo(context['timezone'])).date()
-        context['research_week'] = 1 + max(0, (day - date(2027, 1, 3)).days // 7)
+        cycle, week = divmod(max(0, (day - date(2027, 1, 3)).days // 7), 5)
+        context.update(research_week=week + 1, research_cycle=cycle + 1)
         context['related_proposals'] = {}
         for peer in ('site-experience', 'knowledge-base-governance', 'agent-improvement',
                      'decision-support', 'ai-coding-rd-efficiency'):
@@ -497,14 +560,23 @@ def reading_review_preflight(out):
     owner = os.environ['GITHUB_REPOSITORY'].split('/')[0]
     histories = [{'issues': own, 'errors': context['history_errors'],
                   'scope': context['history_scope']}, *related.values()]
-    if any(comment.get('author', {}).get('login') == owner and comment.get('body', '').strip()
+    since = datetime.fromisoformat(context['time_utc'].replace('Z', '+00:00')) - timedelta(days=7)
+
+    def recent(comment):
+        stamp = comment.get('updatedAt') or comment.get('createdAt')
+        try:
+            return not stamp or datetime.fromisoformat(stamp.replace('Z', '+00:00')) >= since
+        except (AttributeError, TypeError, ValueError):
+            return True  # An undated comment still needs review.
+
+    if any(comment.get('author', {}).get('login') == owner and comment.get('body', '').strip() and recent(comment)
            for history in histories for issue in history['issues'] for comment in issue.get('comments', [])):
         return None
     incomplete = any(history.get('errors') or 'incomplete' in history.get('scope', '')
                      or any(issue.get('comments_scope') == 'unavailable' for issue in history['issues'])
                      for history in histories)
     note = ('历史或评论读取不完整，无法确认是否有新的阅读反馈。' if incomplete else
-            '在本轮已读取的阅读精选和回访历史中没有本人反馈，本周不生成阅读收获或催读报告。')
+            '近七天可见的阅读精选和回访中没有本人新增或更新的反馈，本周不生成阅读收获或催读报告。')
     return {
         'status': 'blocked' if incomplete else 'no_update', 'report_markdown': note,
         'sources': list(context['history_search_urls'].values()), 'artifacts': [],
@@ -602,10 +674,25 @@ def external_source(url):
 def validate_online_research(task, result, report, out):
     if task not in ONLINE_RESEARCH or result['status'] == 'blocked':
         return
-    if task == 'weekly-reading-review' and result['status'] == 'no_update' and result == reading_review_preflight(out):
-        return
+    local_only = False
+    if task == 'weekly-reading-review' and result['status'] == 'no_update':
+        if result == reading_review_preflight(out):
+            return
+        links = json.loads((out / 'context.md').read_text())['history_search_urls'].values()
+        local_only = bool(result['sources']) and set(result['sources']).issubset(links)
+    if task in PERSONAL and any(url.startswith(('https://feei.cn/data/health/', 'https://feei.cn/data/sleep-score/'))
+                                and url != 'https://feei.cn/data/health/' for url in result['sources']):
+        raise ValueError('健康来源只列数据入口，不公开原始记录地址')
+    if task in PERSONAL and result['sources'] == ['https://feei.cn/data/health/']:
+        index = out / 'personal-data-index.json'
+        if index.is_file() and any(row.get('local') and row.get('sha256') and not row.get('error')
+                                   and row.get('source', '').startswith('https://feei.cn/data/health/')
+                                   for row in json.loads(index.read_text())):
+            local_only = True
+        else:
+            raise ValueError('缺少本轮有效的个人测量记录')
     external = [url for url in result['sources'] if external_source(url)]
-    if not external:
+    if not external and not local_only:
         raise ValueError('研究缺少本轮核验的站外原文')
     if task == personal_research.TASK:
         return  # The separate candidate and objection schemas are checked before rendering.
@@ -614,7 +701,7 @@ def validate_online_research(task, result, report, out):
     if (fields[0] or fields[1::2] != ['检索', '核验', '融入']
             or any(not value.strip(' ；;。\n\t') for value in fields[2::2])):
         raise ValueError('研究摘要须记录检索问题、核验发现和融入位置或无增量原因')
-    if result['status'] == 'completed':
+    if result['status'] == 'completed' and not local_only:
         if task in WRITING_TASKS:
             if 'files' in result:
                 texts = [f['content'] for f in result['files'] if f['path'].endswith(('.md', '.mdx'))]
@@ -909,10 +996,13 @@ def main():
     parser.add_argument('command', choices=['check', 'prepare', 'deliver', 'prompts'])
     parser.add_argument('--task')
     parser.add_argument('--show', action='store_true', help='显示静态提示词正文')
+    options = parser.add_mutually_exclusive_group()
+    options.add_argument('--snapshot', action='store_true', help='输出各阶段字符数 JSON')
+    options.add_argument('--compare', type=Path, help='与此前的字符数 JSON 比较')
     args = parser.parse_args()
     os.chdir(ROOT)
     if args.command == 'prompts':
-        show_prompts(args.task, args.show)
+        show_prompts(args.task, args.show, snapshot=args.snapshot, compare=args.compare)
         return
     if args.command == 'check':
         check()

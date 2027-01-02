@@ -162,6 +162,7 @@ def run_codex(prompt, *, output, timeout, cwd=ROOT, schema=None, permissions=Non
         'started_at': datetime.now(timezone.utc).isoformat(), 'timeout_seconds': timeout,
         'commit': repository_commit(cwd), 'trigger_commit': os.environ.get('GITHUB_SHA'),
         'prompt_sha256': hashlib.sha256(prompt.encode()).hexdigest(),
+        'prompt_chars': len(prompt), 'objective_chars': len(native_goal or ''),
         'permissions_sha256': hashlib.sha256((permissions or sandbox).encode()).hexdigest(),
         'cli_version': cli_version(binary), 'expected_cli_version': CODEX_VERSION,
         'model': selected_model, 'reasoning_effort': effort, 'schema': schema is not None,

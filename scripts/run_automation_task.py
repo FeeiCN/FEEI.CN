@@ -198,7 +198,7 @@ class CodexExecutor:
         review_only = phase in ('format-public', 'review-public', 'challenge', 'challenge-range', 'adjudicate')
         offline = phase in ('verify-range', 'goal-review')
         model = None
-        if phase in ('challenge', 'challenge-range'):
+        if phase in ('challenge', 'challenge-range') and os.getenv('GITHUB_EVENT_NAME') != 'schedule':
             model = 'gpt-6.1-sol' if os.environ['OPENAI_MODEL'] != 'gpt-6.1-sol' else 'gpt-6-astra'
         objective = goals.objective(self.target, phase, attempt)
         if objective:

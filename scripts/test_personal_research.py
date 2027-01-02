@@ -185,6 +185,21 @@ class PersonalResearchTests(unittest.TestCase):
             gh.assert_not_called()
         self.assertEqual(json.loads((self.out / 'metadata.json').read_text())['status'], 'no_update')
 
+    def test_scheduled_challenges_inherit_model_in_separate_calls(self):
+        self.out.mkdir()
+        def respond(prompt, **options):
+            self.assertIsNone(options['model'])
+            self.assertFalse(options['allow_shell'])
+            self.assertIsNone(options['permissions'])
+            options['output'].write_text(json.dumps(self.objections))
+
+        with patch.dict(os.environ, OPENAI_MODEL='gpt-6.3-astra', GITHUB_EVENT_NAME='schedule'), \
+                patch.object(runner, 'run_codex', side_effect=respond) as call:
+            executor = runner.CodexExecutor(self.out)
+            for phase in ('challenge', 'challenge-range'):
+                executor(phase, 'verify', research.OBJECTIONS)
+            self.assertEqual([c.kwargs['search'] for c in call.call_args_list], ['live', 'disabled'])
+
     def test_distinct_model_independent_views_and_rejection(self):
         self.out.mkdir()
         def respond(prompt, **options):
@@ -195,7 +210,7 @@ class PersonalResearchTests(unittest.TestCase):
             options['output'].write_text(json.dumps(self.objections))
 
         for model in ('gpt-6-astra', 'gpt-6.1-sol'):
-            with patch.dict(os.environ, OPENAI_MODEL=model), patch.object(runner, 'run_codex', side_effect=respond):
+            with patch.dict(os.environ, OPENAI_MODEL=model, GITHUB_EVENT_NAME='workflow_dispatch'), patch.object(runner, 'run_codex', side_effect=respond):
                 runner.CodexExecutor(self.out)('challenge', 'verify', research.OBJECTIONS)
         context = {'history_errors': [], 'research': self.state}
         for failed in self.verdict:

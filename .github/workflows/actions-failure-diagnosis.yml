@@ -82,7 +82,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
           OPENAI_BASE_URL: ${{ secrets.OPENAI_BASE_URL }}
-          OPENAI_MODEL: ${{ vars.OPENAI_MODEL }}
+          OPENAI_MODEL: ${{ github.event_name == 'schedule' && 'gpt-6.3-astra' || vars.OPENAI_MODEL }}
         run: python3 scripts/codex_actions_diagnosis.py execute
       - uses: actions/upload-artifact@v4
         if: always() && steps.prepare.outcome == 'success'

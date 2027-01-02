@@ -94,14 +94,8 @@ jobs:
     timeout-minutes: 150
     env:
       TZ: Asia/Shanghai
-      APPIUM_HOST: ${{ vars.IOS_APPIUM_HOST || '127.0.0.1' }}
-      APPIUM_PORT: ${{ vars.IOS_APPIUM_PORT || '4723' }}
-      APPIUM_URL: http://${{ vars.IOS_APPIUM_HOST || '127.0.0.1' }}:${{ vars.IOS_APPIUM_PORT || '4723' }}
-      IOS_DEVICE_UDID: ${{ vars.IOS_DEVICE_UDID || '00008101-0014494A1A83001E' }}
-      XCODE_ORG_ID: ${{ vars.IOS_XCODE_ORG_ID || '792GZF4XQ4' }}
-      UPDATED_WDA_BUNDLE_ID: ${{ vars.IOS_UPDATED_WDA_BUNDLE_ID || 'com.feei.WebDriverAgentRunner' }}
       NODE_OPTIONS: --max-old-space-size=1024
-      NO_PROXY: 127.0.0.1,localhost,${{ vars.IOS_APPIUM_HOST || '127.0.0.1' }}
+      NO_PROXY: 127.0.0.1,localhost
       HTTP_PROXY: ''
       HTTPS_PROXY: ''
       ALL_PROXY: ''
@@ -141,68 +135,6 @@ jobs:
             git checkout -B main origin/main
           fi
 
-      - name: Ensure Health Auto Export server
-        id: health_service
-        if: matrix.task == 'health'
-        env:
-          HAE_HOST: ${{ vars.HAE_HOST }}
-          HAE_PORT: ${{ vars.HAE_PORT }}
-        run: |
-          test -n "$HAE_HOST" && test -n "$HAE_PORT" || { echo "::error::请配置 HAE_HOST 和 HAE_PORT"; exit 1; }
-          if /opt/homebrew/bin/node scripts/health_auto_export_mcp_server.mjs --check; then
-            exit 0
-          fi
-          echo "Health Auto Export 无响应，正在检查设备并恢复服务"
-          python3 scripts/check_ios_automation_device.py --udid "$IOS_DEVICE_UDID"
-
-          if ! curl -fsS "${APPIUM_URL%/}/status" >/dev/null 2>&1; then
-            mkdir -p "$HOME/Library/Logs"
-            nohup appium --address "$APPIUM_HOST" --port "$APPIUM_PORT" > "$HOME/Library/Logs/FEEI.CN-ios-appium.log" 2>&1 &
-            for _ in $(seq 1 30); do
-              if curl -fsS "${APPIUM_URL%/}/status" >/dev/null 2>&1; then
-                break
-              fi
-              sleep 2
-            done
-          fi
-          curl -fsS "${APPIUM_URL%/}/status" >/dev/null
-
-          python3 scripts/ios_appium_capture.py \
-            --health-server-only \
-            --appium-url "$APPIUM_URL" \
-            --udid "$IOS_DEVICE_UDID" \
-            --xcode-org-id "$XCODE_ORG_ID" \
-            --updated-wda-bundle-id "$UPDATED_WDA_BUNDLE_ID" \
-            --show-xcode-log \
-            --allow-provisioning-updates \
-            --restart-health-server \
-            --new-command-timeout 600
-
-          for _ in $(seq 1 15); do
-            if /opt/homebrew/bin/node scripts/health_auto_export_mcp_server.mjs --check; then
-              exit 0
-            fi
-            sleep 2
-          done
-          echo "::error::Health Auto Export 在 30 秒内未就绪"
-          exit 1
-
-      - name: 收集健康自动化构建错误
-        if: failure() && steps.health_service.outcome == 'failure'
-        run: |
-          shopt -s nullglob
-          logs=("$HOME/Library/Logs/"*appium*.log /tmp/*appium*.log)
-          appium_pid="$(lsof -nP -iTCP:"$APPIUM_PORT" -sTCP:LISTEN -t | head -n 1)"
-          if [ -n "$appium_pid" ]; then
-            while IFS= read -r line; do
-              if [[ "$line" == n/* ]] && [ -f "${line#n}" ]; then logs+=("${line#n}"); fi
-            done < <(lsof -a -p "$appium_pid" -d 1,2 -Fn)
-          fi
-          for log in "${logs[@]}"; do
-            echo "Xcode/Appium 构建错误：$(basename "$log")"
-            tail -n 600 "$log" | grep -Ei 'error:|code 65|provisioning profile|device.*locked|signing.*failed|certificate.*expired' | tail -n 30 || true
-          done
-
       - name: 更新阶段：执行任务
         uses: ./.github/actions/workflow-status
         continue-on-error: true
@@ -224,7 +156,6 @@ jobs:
           import sys
           import time
           from pathlib import Path
-          from urllib.request import urlopen
 
           commands = {
               "account-assets": (["/usr/bin/python3", "scripts/account_assets.py"], "FEEI.CN-account-assets.log"),
@@ -237,6 +168,24 @@ jobs:
           tasks = os.environ["TASKS"].split()
           log_dir = Path.home() / "Library" / "Logs"
           log_dir.mkdir(parents=True, exist_ok=True)
+
+          def health_ready():
+              try:
+                  return subprocess.run(
+                      ["/opt/homebrew/bin/node", "scripts/health_auto_export_mcp_server.mjs", "--check"],
+                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=15,
+                  ).returncode == 0
+              except subprocess.TimeoutExpired:
+                  return False
+
+          def wait_for_health(*, first_check_failed=False):
+              for attempt in range(1 if first_check_failed else 0, 3):
+                  if attempt:
+                      print("Health Auto Export 暂无响应，5 秒后重试")
+                      time.sleep(5)
+                  if health_ready():
+                      return
+              sys.exit("::error::Health Auto Export 无响应，请检查局域网、HAE_HOST、HAE_PORT 和 iPhone 上的 TCP 服务")
 
           def run_logged(command, log_path):
               print(f"Running: {' '.join(command)}")
@@ -269,46 +218,13 @@ jobs:
               for task in tasks:
                   command, log_name = commands[task]
                   log_path = log_dir / log_name
+                  if task == "health":
+                      wait_for_health()
                   status = run_logged(command, log_path)
-                  service_unavailable = False
-                  if status != 0 and task == "health":
-                      try:
-                          service_unavailable = subprocess.run(
-                              ["/opt/homebrew/bin/node", "scripts/health_auto_export_mcp_server.mjs", "--check"],
-                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=60,
-                          ).returncode != 0
-                      except subprocess.TimeoutExpired:
-                          service_unavailable = True
-                  if service_unavailable:
-                      print("健康同步失败，重启 Health Auto Export 后重试一次")
-                      try:
-                          urlopen(f"{os.environ['APPIUM_URL'].rstrip('/')}/status", timeout=2).read()
-                      except Exception:
-                          appium_log = log_dir / "FEEI.CN-ios-appium.log"
-                          with appium_log.open("a", encoding="utf-8") as appium_output:
-                              subprocess.Popen(
-                                  ["appium", "--address", os.environ["APPIUM_HOST"], "--port", os.environ["APPIUM_PORT"]],
-                                  stdout=appium_output,
-                                  stderr=subprocess.STDOUT,
-                              )
-                          for _ in range(30):
-                              try:
-                                  urlopen(f"{os.environ['APPIUM_URL'].rstrip('/')}/status", timeout=2).read()
-                                  break
-                              except Exception:
-                                  time.sleep(2)
-                      recovery = [
-                          "python3", "scripts/ios_appium_capture.py", "--health-server-only",
-                          "--appium-url", os.environ["APPIUM_URL"],
-                          "--udid", os.environ["IOS_DEVICE_UDID"],
-                          "--xcode-org-id", os.environ["XCODE_ORG_ID"],
-                          "--updated-wda-bundle-id", os.environ["UPDATED_WDA_BUNDLE_ID"],
-                          "--show-xcode-log",
-                          "--allow-provisioning-updates",
-                          "--restart-health-server", "--new-command-timeout", "600",
-                      ]
-                      if run_logged(recovery, log_path) == 0:
-                          status = run_logged(command, log_path)
+                  if status != 0 and task == "health" and not health_ready():
+                      print("健康同步中断，等待局域网服务恢复后重试一次")
+                      wait_for_health(first_check_failed=True)
+                      status = run_logged(command, log_path)
                   if status != 0:
                       sys.exit(status)
           PY

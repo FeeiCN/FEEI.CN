@@ -52,6 +52,11 @@ class TaskPromptTests(unittest.TestCase):
         for lane, stages in routes.items():
             for phase, body in stages.items():
                 with self.subTest(lane=lane, phase=phase):
+                    if phase.startswith('historical'):
+                        self.assertEqual(lane, 'security-knowledge-integration')
+                        self.assertIn('output/historical-issue.json', body)
+                        continue
+                    self.assertNotIn('output/historical-issue.json', body)
                     self.assertEqual(body.count(automation.writing_quality()), int(phase != 'review'))
                     for key, (method, selection) in automation.knowledge.METHODS.items():
                         if selection:

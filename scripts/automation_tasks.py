@@ -33,7 +33,7 @@ WRITING_TASKS = {'security-event-research', 'ai-security-frontier-research',
 RESEARCH_MIN_SOURCES = 2
 RESEARCH = WRITING_TASKS | {'hk-ipo-alerts'}
 REVIEW = RESEARCH | {'knowledge-base-governance'}
-PERSONAL = {'personal-health-trend-research', 'update-weight-wallpaper', 'daily-personal-record'}
+PERSONAL = {'personal-health-trend-research'}
 READING = {'daily-reading-selection', 'weekly-reading-review'}
 ONLINE_RESEARCH = REVIEW | goals.NEW | READING | {'personal-health-trend-research', personal_research.TASK}
 SCHEMA = {
@@ -109,6 +109,10 @@ def writing_quality():
     return '\n\n'.join([heading(skill('通用写作'), '写作原则'), heading(skill('去AI味'), '日常自检')])
 
 
+def historical_prompt():
+    return prompt(SKILLS / '安全知识自动更新与审稿.md', section='historical')
+
+
 def security_prompt(lane, *, draft):
     guide = skill('安全知识自动更新与审稿')
     parts = [f'本轮唯一研究方向为{knowledge.LANES[lane]}。']
@@ -121,7 +125,10 @@ def security_prompt(lane, *, draft):
         if len(rows) != 1:
             raise ValueError(f'{lane} 的研究要求缺失或重复')
         if draft:
-            parts.append(rows[0].strip('|- ').split('|')[-1].strip())
+            instruction = rows[0].partition(f'`{lane}`')[2].strip(' |')
+            if not instruction:
+                raise ValueError(f'{lane} 缺少研究要求')
+            parts.append(instruction)
     method, selection = knowledge.METHODS.get(lane, ('安全架构与防御研究', None))
     if not draft:
         section = '完成检查' if lane == 'security-event-alerts' else '成稿自检'
@@ -186,6 +193,8 @@ def prompt_routes(t):
             stages = {'improve': base, 'goal-review': goal_review(task)}
         else:
             stages = {'task': base}
+        if lane == 'security-knowledge-integration':
+            stages['historical (条件追加)'] = historical_prompt()
         yield lane, stages
 
 
@@ -211,6 +220,10 @@ def show_prompts(selected, show):
     model = next(step['env']['OPENAI_MODEL'] for job in workflow['jobs'].values()
                  for step in job['steps'] if 'OPENAI_MODEL' in step.get('env', {}))
     print(f'主模型 {model}。以下字符数仅统计静态指令，条件片段单列。')
+    if not selected:
+        index = (ROOT / 'AGENTS.md').read_text()
+        unlisted = sorted(p.stem for p in (ROOT / SKILLS).glob('*.md') if f'`{p.stem}`' not in index)
+        print('AGENTS.md 未索引的专项文档 ' + ('、'.join(unlisted) or '无'))
     count = 0
     for t in tasks():
         for lane, stages in prompt_routes(t):
@@ -226,6 +239,8 @@ def show_prompts(selected, show):
             if t['id'] in WRITING_TASKS:
                 names.extend(['通用写作', '去AI味'])
             print(f"\n{lane} · {t['workflow']} → {t['delivery']}\n" + ' / '.join(names))
+            if t['id'] == personal_research.TASK:
+                print('  手动反证另选模型，定时反证沿用主模型。')
             for phase, body in stages.items():
                 print(f'  {phase}  {len(body)} 字符')
                 if show:
@@ -242,6 +257,7 @@ def check():
         if not goals.GOALS.issubset(t['id'] for t in entries):
             raise ValueError('长期目标缺少对应任务')
         check_lanes()
+    route_count = 0
     for t in entries:
         if t['id'] in {'daily-personal-record', 'update-weight-wallpaper'}:
             raise ValueError('已停用的任务不能注册')
@@ -252,9 +268,7 @@ def check():
         if t['delivery'] != (defense.DELIVERY if t['id'] == defense.TASK else 'issue'):
             raise ValueError(f"{t['id']}: 无效的交付类型")
         try:
-            routes = list(prompt_routes(t))
-            if not routes:
-                raise ValueError('缺少任务方向')
+            route_count += sum(1 for _ in prompt_routes(t))
         except (ValueError, OSError) as error:
             raise ValueError(f"{t['workflow']}: {t['prompt_source']}: {error}") from error
         variable = 'AUTOMATION_' + t['id'].upper().replace('-', '_')
@@ -273,7 +287,7 @@ def check():
             raise ValueError(f"{t['id']}: 缺少对应的启用开关")
         if not t['schedule'] or not t['manual']:
             raise ValueError(f"{t['id']}: 缺少定时或手动触发入口")
-    print(f'通过：{len(entries)} 项任务的配置、文档提示词与启用开关有效')
+    print(f'通过：{len(entries)} 项任务、{route_count} 条提示词路径和启用开关有效')
 
 
 def destination(t):

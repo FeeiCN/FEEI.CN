@@ -226,9 +226,9 @@ def enrich_context(context, directory):
         if current:
             context['task_prompt_source'] = current['prompt_source']
         else:
-            archived = {'security-event-research': '安全事件分析', 'security-event-alerts': '安全事件动态提醒',
-                        'security-vulnerability-research': '重大漏洞分析', 'ai-security-frontier-research': 'AI安全前沿研究'}
-            context['task_prompt_source'] = 'docs/05-吴飞飞/01-关于/关于FEEI.CN/SKILL/' + archived[task] + '.md'
+            from security_knowledge import METHODS
+            from prompt_parts import SKILLS
+            context['task_prompt_source'] = str(SKILLS / f'{METHODS[task][0]}.md')
 
 
 def write_json(path, value):

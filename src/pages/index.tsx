@@ -82,6 +82,7 @@ function HomeFooter(): ReactNode {
           <span>从 2012 年开始记录</span>
         </span>
         <nav aria-label="联系与订阅">
+          <Link to="/updates/">最近更新 <Arrow /></Link>
           <Link to="/contact">
             联系 <Arrow />
           </Link>

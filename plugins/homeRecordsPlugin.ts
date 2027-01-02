@@ -1,3 +1,4 @@
+import {buildUpdates} from './updates';
 import {articleHistories} from './articleHistory';
 import {articleTools} from '../src/utils/articleTools';
 import {pinyin} from 'pinyin-pro';
@@ -45,6 +46,13 @@ export default function homeRecordsPlugin(context: LoadContext): Plugin {
       const docMetadata = allContent['doc-mtime-plugin']?.default as DocMetadataMap | undefined;
       const docs = (content?.loadedVersions.find((version) => version.isLast)?.docs ?? [])
         .filter((doc) => !doc.unlisted && !doc.draft);
+      const updates = buildUpdates(context.siteDir, docs);
+      await actions.createData('updates.json', {
+        rows: updates.slice(0, 24), total: updates.length,
+        domains: [...new Set(updates.map(row => row.domain))],
+        tasks: [...new Set(updates.map(row => row.task))],
+      });
+      await actions.createData('updatesArchive.json', updates.slice(24));
       histories.clear();
       const articles = docs.flatMap(doc => {
         const {history, slug} = articleTools(doc, doc.frontMatter);

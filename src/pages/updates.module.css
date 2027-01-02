@@ -1,0 +1,54 @@
+.page {
+  width: min(100% - 2.5rem, 50rem);
+  margin: 3rem auto 5rem;
+  overflow-wrap: anywhere;
+  --muted: var(--ifm-color-emphasis-700);
+  --line: var(--ifm-color-emphasis-200);
+}
+.page h1 { font-size: 2rem; margin-bottom: .5rem; }
+.page > p, .page small, .meta, .filters { color: var(--muted); }
+.filters {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: .8rem;
+  margin: 1.75rem 0 .75rem;
+  font-size: .875rem;
+}
+.filters select, .filters input, .page button {
+  font: inherit;
+  color: var(--ifm-font-color-base);
+  border-radius: .45rem;
+  background: var(--ifm-background-surface-color);
+  border: 1px solid var(--ifm-color-emphasis-300);
+  cursor: pointer;
+  padding: .4rem .6rem;
+}
+.filters select, .filters input { width: 100%; min-width: 0; height: 2.6rem; display: block; margin-top: .3rem; }
+.page button:enabled:hover { border-color: var(--ifm-color-primary); color: var(--ifm-color-primary); }
+.page button:disabled { opacity: .6; cursor: default; }
+.bar, .meta, .links {
+  display: flex;
+  align-items: center;
+  gap: .4rem 1rem;
+  flex-wrap: wrap;
+  font-size: .875rem;
+}
+.bar > span { margin-right: auto; }
+.page h2 { margin: 2.3rem 0 0; font-size: 1.1rem; padding-bottom: .8rem; border-bottom: 2px solid var(--line); }
+.entry { padding: 1.25rem 0; border-bottom: 1px solid var(--line); }
+.entry h3 { font-size: 1.18rem; line-height: 1.5; margin: .4rem 0; }
+.entry h3 a { color: inherit; }
+.links a, .entry details a { text-decoration: underline; text-underline-offset: .22em; text-decoration-color: var(--ifm-color-emphasis-400); }
+.links a:hover, .entry details a:hover { text-decoration-color: currentColor; }
+.entry p { margin-bottom: .6rem; line-height: 1.75; }
+.meta strong, .meta b { color: var(--ifm-color-primary); }
+.meta time { font-variant-numeric: tabular-nums; }
+.entry details { margin-top: .6rem; font-size: .875rem; }
+.entry summary { cursor: pointer; color: var(--muted); }
+.entry ul { margin: .5rem 0 0; }
+.more, .empty { display: block; margin: 2rem auto; text-align: center; }
+@media (max-width: 680px) {
+  .page { margin-top: 1.5rem; }
+  .filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .bar, .links, .meta { gap: .5rem .75rem; font-size: .81rem; }
+}

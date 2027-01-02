@@ -26,6 +26,9 @@ class WritingLoopTests(unittest.TestCase):
         document = self.root / writing.COMMON
         document.parent.mkdir(parents=True)
         document.write_text(stage_document)
+        for name in ('通用写作', '去AI味', '安全知识自动更新与审稿', '安全架构与防御研究'):
+            path = writing.COMMON.parent / f'{name}.md'
+            (self.root / path).write_text((writing.ROOT / path).read_text())
         for module in (writing, automation_tasks):
             override = patch.object(module, 'ROOT', self.root)
             override.start()

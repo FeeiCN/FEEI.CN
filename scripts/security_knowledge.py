@@ -11,14 +11,20 @@ from urllib.parse import urldefrag
 DEFAULT = 'security-architecture-defense'
 LANES = {
     DEFAULT: '架构与防御设计',
-    'security-event-alerts': '事件进展，查阅安全事件动态提醒.md',
-    'security-event-research': '事件复盘，查阅安全事件分析.md',
-    'security-vulnerability-research': '重大漏洞，查阅重大漏洞分析.md',
-    'ai-security-frontier-research': 'AI 安全，查阅 AI安全前沿研究.md',
+    'security-event-alerts': '事件进展',
+    'security-event-research': '事件复盘',
+    'security-vulnerability-research': '重大漏洞',
+    'ai-security-frontier-research': 'AI 安全',
     'security-knowledge-discovery': '新知识发现',
     'security-knowledge-integration': '跨文章联动',
     'security-knowledge-audit': '存量复查',
     'security-knowledge-evolution': '月度复盘',
+}
+METHODS = {
+    'security-event-alerts': ('安全事件动态提醒', None),
+    'security-event-research': ('安全事件分析', '安全事件自动选题'),
+    'security-vulnerability-research': ('重大漏洞分析', '重大漏洞自动选题'),
+    'ai-security-frontier-research': ('AI安全前沿研究', None),
 }
 WORKFLOW = '.github/workflows/security-research.yml'
 WORKFLOWS = {WORKFLOW} | {f'.github/workflows/{key}.yml' for key in LANES}

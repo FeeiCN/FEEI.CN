@@ -12,9 +12,10 @@ import tempfile
 
 from codex_runner import run_codex
 import personal_research
+import security_knowledge as knowledge
 import continuous_improvement as goals
 import defense_publication as defense
-from automation_tasks import (COMMON, ROOT, SCHEMA, WRITING_TASKS, goal_schema, prompt as read_prompt,
+from automation_tasks import (goal_review, security_prompt, writing_quality, COMMON, ROOT, SCHEMA, WRITING_TASKS, goal_schema, prompt as read_prompt,
                               reading_review_preflight, research_sources, validate_result)
 from conversation import source_preview
 
@@ -153,19 +154,20 @@ def stage_instructions(stage):
     return body
 
 
-def writing_instructions(task_id, base):
+def writing_instructions(task_id, base, *, lane=None):
+    quality = writing_quality()
     shared = [read_prompt(COMMON)]
     if task_id == defense.TASK:
-        shared.append(stage_instructions('defense'))
+        shared.extend([stage_instructions('defense'), security_prompt(lane or knowledge.lane(), draft=False)])
     elif task_id == 'ai-coding-rd-efficiency':
         shared.append(stage_instructions('efficiency'))
     review = [*shared, stage_instructions('review')]
     if task_id == defense.TASK:
         review.append(stage_instructions('defense-review'))
     return {
-        'draft': base + '\n\n' + stage_instructions('draft'),
+        'draft': '\n\n'.join([base, quality, stage_instructions('draft')]),
         'review': '\n\n'.join(review),
-        'revise': '\n\n'.join([*shared, research_sources(), stage_instructions('revise')]),
+        'revise': '\n\n'.join([*shared, quality, research_sources(), stage_instructions('revise')]),
     }
 
 
@@ -251,7 +253,7 @@ def execute(task_id, out, executor):
         def check(candidate):
             validate_shape(candidate, schema)
             validate_result({'id': task_id}, candidate, out)
-        review_prompt = read_prompt(COMMON) + goals.instructions(task_id, read_prompt, review=True)
+        review_prompt = goal_review(task_id)
         result = goals.execute(base, executor, schema, check, review_prompt=review_prompt)
         save(out, 'result.json', result)
         return result

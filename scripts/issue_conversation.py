@@ -210,8 +210,6 @@ def decision(context, result, issue=None):
         if old and old.get('origin') != 'report':
             expected = re.search(r'review-source=([a-f0-9]{64})', old['body'])[1]
             legacy.approval_source(issue, context['owner'], context['request'], old, expected)
-    if action == 'regenerate':
-        raise ValueError('壁纸重做任务已停用')
     return action
 
 
@@ -223,11 +221,10 @@ def enrich_context(context, directory):
         (directory / 'history.json').write_text(json.dumps(history, ensure_ascii=False))
         context['history'] = {'path': str(directory / 'history.json'), 'scope': history['scope']}
         context['history_errors'] = history['errors']
-        workflow = ROOT / legacy.registered_tasks()[task]
-        if workflow.is_file():
-            match = re.search(r'^\s*task_id: ' + re.escape(task) + r'\s*\n\s*prompt_source: (.+?)\s*$',
-                              workflow.read_text(), re.M)
-            context['task_prompt_source'] = match[1] if match else None
+        from task_registry import tasks
+        current = next((entry for entry in tasks(ROOT) if entry['id'] == task), None)
+        if current:
+            context['task_prompt_source'] = current['prompt_source']
         else:
             archived = {'security-event-research': '安全事件分析', 'security-event-alerts': '安全事件动态提醒',
                         'security-vulnerability-research': '重大漏洞分析', 'ai-security-frontier-research': 'AI安全前沿研究'}
@@ -446,7 +443,7 @@ def publish_result(context, directory, outcome, root=ROOT):
         result = json.loads(result_path.read_text())
         issue, _ = check_fresh(context, root)
         action = decision(context, result, issue)
-        if action in {'approve', 'regenerate'}:
+        if action == 'approve':
             execution = {'action': action, 'state': 'failed', 'draft_id': (context['current_draft'] or {}).get('id', ''),
                          'request': {'id': context['request']['id'], 'hash': core.request_hash(context['request'])}}
         if result['draft'] and core.git_baselines(context['base'], result['draft']['file_hashes'], root) != result['draft']['baseline']:
@@ -482,12 +479,12 @@ def publish_result(context, directory, outcome, root=ROOT):
             label = 'failed' if failed else 'discussing'
         elif receipt_path.exists():
             receipt = json.loads(receipt_path.read_text())
-            states = {'approve': {'done', 'unchanged', 'failed'}, 'regenerate': {'requested', 'failed'}}
+            states = {'approve': {'done', 'unchanged', 'failed'}}
             if action not in states or receipt['state'] not in states[action]:
                 raise ValueError('执行回执与本轮动作不一致')
             if receipt['commit'] and not re.fullmatch(r'[a-f0-9]{40}', receipt['commit']):
                 raise ValueError('执行回执缺少有效提交编号')
-            if receipt['state'] == 'done' and not receipt['commit'] or receipt['state'] in {'failed', 'requested'} and receipt['commit']:
+            if receipt['state'] == 'done' and not receipt['commit'] or receipt['state'] == 'failed' and receipt['commit']:
                 raise ValueError('执行结果与提交状态不一致')
             if execution:
                 execution['state'] = receipt['state']
@@ -501,7 +498,7 @@ def publish_result(context, directory, outcome, root=ROOT):
                 value['message'] += '回复“继续”可重试原版本。'
             body = core.render_turn(context if fulfilled else {**context, 'requests': []}, value,
                                     commit=receipt['commit'], execution=execution, footer=run_footer(context))
-        elif action not in {'approve', 'regenerate'}:
+        elif action != 'approve':
             try:
                 body = core.render_turn(context, result['response'], result['draft'], footer=run_footer(context))
                 label = 'plan-ready' if result['draft'] else 'paused' if action in {'pause', 'clarify'} else 'discussing'

@@ -36,7 +36,9 @@ class DefensePublicationTests(unittest.TestCase):
         })
         env.start()
         self.addCleanup(env.stop)
-        self.put(tasks.COMMON, (tasks.ROOT / tasks.COMMON).read_text())
+        for name in ('自动化执行约定', '通用写作', '去AI味', '安全知识自动更新与审稿', '安全架构与防御研究'):
+            path = tasks.COMMON.parent / f'{name}.md'
+            self.put(path, (tasks.ROOT / path).read_text())
         override = patch.object(tasks, 'ROOT', self.root)
         override.start()
         self.addCleanup(override.stop)

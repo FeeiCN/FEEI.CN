@@ -69,7 +69,7 @@ class PersonalResearchTests(unittest.TestCase):
         runner.execute(research.TASK, self.out, executor)
         self.assertEqual([c.args[0] for c in executor.call_args_list], ['research', 'review-public', 'challenge', 'adjudicate'])
         self.assertIn('原始季报样例', executor.call_args_list[0].args[1])
-        packet = json.loads(executor.call_args_list[1].args[1].removeprefix(research.REVIEW))
+        packet = json.loads(executor.call_args_list[1].args[1].removeprefix(research.stage('review-public')))
         self.assertEqual(len(packet['baseline']['逐季出处']), 24)
         self.assertEqual(packet['candidate'], self.candidate)
         with patch.object(tasks, 'gh', return_value='https://github.com/owner/project/issues/8') as gh:

@@ -45,6 +45,34 @@ class TaskPromptTests(unittest.TestCase):
                     self.assertIn('外部原文网址', text)
                 self.assertEqual('研究文章每次只讲透' in text, task['id'] in automation.WRITING_TASKS)
 
+    def test_each_security_route_uses_only_its_own_selection_and_checks(self):
+        task = next(t for t in automation.tasks() if t['id'] == automation.defense.TASK)
+        routes = dict(automation.prompt_routes(task))
+        self.assertEqual(set(routes), set(automation.knowledge.LANES))
+        for lane, stages in routes.items():
+            for phase, body in stages.items():
+                with self.subTest(lane=lane, phase=phase):
+                    self.assertEqual(body.count(automation.writing_quality()), int(phase != 'review'))
+                    for key, (method, selection) in automation.knowledge.METHODS.items():
+                        if selection:
+                            self.assertEqual(automation.skill(selection) in body, key == lane and phase == 'draft')
+                        if key == lane:
+                            title = '完成检查' if key == 'security-event-alerts' else '成稿自检'
+                            self.assertIn(automation.heading(automation.skill(method), title), body)
+                    if phase != 'draft':
+                        self.assertNotIn('no_update', body)
+                        self.assertNotIn('## 选题与研究', body)
+
+    def test_issue_uses_same_source_despite_intervening_lane_input(self):
+        entry = next(t for t in automation.tasks() if t['id'] == automation.defense.TASK)
+        context = {'repository': 'owner/project', 'task': entry['id']}
+        with tempfile.TemporaryDirectory() as folder, patch.object(
+                review, 'read_task_history', return_value={'scope': '', 'errors': []}), patch.object(
+                review, 'related_task_history', return_value={}):
+            issue_conversation.enrich_context(context, Path(folder))
+        self.assertEqual(context['task_prompt_source'], entry['prompt_source'])
+        self.assertNotIn('regenerate', conversation.RESPONSE_SCHEMA['properties']['action']['enum'])
+
     def test_initial_tasks_exclude_other_stages(self):
         cases = {
             'daily-reading-selection': ('rights_evidence', '阅读后的讨论'),
@@ -193,9 +221,11 @@ class AutomationWorkflowTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, '提示词路径'):
             automation.check()
 
-    def test_personal_tasks_allow_public_issue_delivery(self):
-        self.workflow(task_id='daily-personal-record')
-        automation.check()
+    def test_retired_tasks_cannot_be_registered(self):
+        for task in ('daily-personal-record', 'update-weight-wallpaper'):
+            self.workflow(task_id=task)
+            with self.assertRaisesRegex(ValueError, '已停用'):
+                automation.check()
 
     def test_runtime_inputs_must_match_workflow(self):
         self.workflow()

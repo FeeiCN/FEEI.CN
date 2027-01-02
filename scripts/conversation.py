@@ -26,10 +26,10 @@ FILE_SCHEMA = {'type': 'object', 'additionalProperties': False,
 RESPONSE_SCHEMA = {
     'type': 'object', 'additionalProperties': False,
     'properties': {
-        'action': {'type': 'string', 'enum': ['answer', 'revise', 'approve', 'clarify', 'pause', 'regenerate']},
+        'action': {'type': 'string', 'enum': ['answer', 'revise', 'approve', 'clarify', 'pause']},
         'message': {'type': 'string'}, 'files': {'type': 'array', 'items': FILE_SCHEMA},
         'draft_id': {'type': 'string', 'description': '只有 approve 或引用现有稿件的 clarify 使用 current_draft.id；其他动作填空字符串，新稿 ID 由程序生成'},
-        'quote': {'type': 'string', 'description': 'approve/regenerate 逐字引用最新完整请求并去掉首尾空白；其他动作填空字符串'}, 'has_changes': {'type': 'boolean'},
+        'quote': {'type': 'string', 'description': 'approve 逐字引用最新完整请求并去掉首尾空白；其他动作填空字符串'}, 'has_changes': {'type': 'boolean'},
         'risk': {'type': 'string', 'enum': ['low', 'medium', 'high']},
         'verification': {'type': 'array', 'items': {'type': 'string'}},
     },
@@ -254,7 +254,7 @@ def validate_response(value, context):
     value = dict(value)
     if value['action'] not in {'approve', 'clarify'}:
         value['draft_id'] = ''
-    if value['action'] not in {'approve', 'regenerate'}:
+    if value['action'] != 'approve':
         value['quote'] = ''
     draft = context.get('current_draft')
     if value['action'] == 'approve':
@@ -265,9 +265,6 @@ def validate_response(value, context):
             raise ValueError('当前稿件之后仍有未处理的本人意见，请先处理再确认版本')
         if not approval_requested(context):
             raise ValueError('当前完整请求没有明确批准写入，也不属于已批准失败动作的重试')
-    elif value['action'] == 'regenerate':
-        if files or value['has_changes'] or value['quote'] != context['request']['body'].strip():
-            raise ValueError('壁纸重做必须引用完整请求且不夹带修改')
     elif value['draft_id'] and not (value['action'] == 'clarify' and draft and value['draft_id'] == draft['id']):
         raise ValueError('回复引用了不属于当前会话的稿件')
     if value['action'] != 'revise' and files:
@@ -443,7 +440,6 @@ def prompt_for(context, archive):
                          '.github/actions/、.github/workflows/ 以及 AGENTS.md、package.json、package-lock.json、tsconfig 和站点工具配置文本，'
                          '由固定程序验证后创建待审 PR；不允许凭证、Git 内部文件、生成产物、static/data/ 原始数据或无关文件。'
                          '涉及 workflow、权限、认证或部署时仍先给计划并等待本人确认；新增修改不能继承旧版本批准，不能直接合并或发布。')
-    instructions += '本任务不支持 regenerate。'
     selected = {key: context.get(key) for key in (
         'session_id', 'task', 'goal', 'request', 'current_draft', 'previous_draft', 'pending_requests',
         'approval_confirmation_allowed', 'retry_allowed', 'last_execution', 'history', 'history_errors')}
@@ -518,8 +514,6 @@ def local_turn(session, message, root=ROOT, executor=None):
                'retry_allowed': retry_allowed(state, state['requests'], request)}
     directory = path.parent / (path.stem + '-turn')
     result = respond(context, directory, root, executor)
-    if result['response']['action'] == 'regenerate':
-        raise ValueError('本地入口不调度 GitHub 壁纸工作流')
     if path.read_text() != saved:
         raise ValueError('本地会话收到新输入，停止保存旧轮次结果')
     state = advance(state, result['response'], result['draft'], {item['id']: request_hash(item) for item in state['requests']})

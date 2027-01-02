@@ -18,16 +18,16 @@ from urllib.request import Request, urlopen
 from zoneinfo import ZoneInfo
 
 import yaml
+import task_registry
+from prompt_parts import SKILLS, START, END, fragment
 import personal_research
 import continuous_improvement as goals
 import defense_publication as defense
 import security_knowledge as knowledge
 
 ROOT = Path(__file__).resolve().parents[1]
-BACKSTAGE = Path('docs/05-吴飞飞/01-关于/关于FEEI.CN')
-COMMON = BACKSTAGE / 'SKILL/自动化执行约定.md'
-START = '<!-- automation-prompt:start -->'
-END = '<!-- automation-prompt:end -->'
+BACKSTAGE = SKILLS.parent
+COMMON = SKILLS / '自动化执行约定.md'
 WRITING_TASKS = {'security-event-research', 'ai-security-frontier-research',
                  'ai-coding-rd-efficiency', defense.TASK}
 RESEARCH_MIN_SOURCES = 2
@@ -64,26 +64,7 @@ def gh(*args):
 
 
 def tasks():
-    entries = []
-    for path in sorted((ROOT / '.github/workflows').glob('*.yml')):
-        workflow = yaml.safe_load(path.read_text())
-        for job in workflow.get('jobs', {}).values():
-            if job.get('uses') != './.github/workflows/automation-task.yml':
-                continue
-            inputs = job.get('with', {})
-            trigger = workflow.get('on', workflow.get(True, {}))
-            schedule = [item['cron'] for item in trigger.get('schedule', [])]
-            if inputs.get('task_id') in goals.SHARED:
-                schedule = [cron for cron in schedule if f"github.event.schedule == '{cron}'" in job.get('if', '')]
-            entries.append({
-                'id': inputs.get('task_id'), 'title': job.get('name', workflow.get('name')),
-                'prompt_source': inputs.get('prompt_source'),
-                'delivery': inputs.get('delivery'),
-                'schedule': schedule,
-                'workflow': str(path.relative_to(ROOT)), 'condition': job.get('if', ''),
-                'manual': 'workflow_dispatch' in trigger,
-            })
-    return entries
+    return task_registry.tasks(ROOT)
 
 
 def prompt(path, *, section=None, initial=False):
@@ -101,12 +82,7 @@ def prompt(path, *, section=None, initial=False):
             content = content[front_matter.end():]
         body = content.strip()
     else:
-        start, end = START, END
-        if section:
-            start, end = f'<!-- task-prompt:{section}:start -->', f'<!-- task-prompt:{section}:end -->'
-        if content.count(start) != 1 or content.count(end) != 1 or content.index(start) >= content.index(end):
-            raise ValueError(f'{path}: 必须有且仅有一对提示词标记 {start}')
-        body = content.split(start)[1].split(end)[0].strip()
+        return fragment(path, content, section)
     if not body:
         raise ValueError(f'{path}: 提示词为空')
     return body
@@ -117,7 +93,54 @@ def research_sources():
             '同一 URL 不重复计数，不用转载凑数。确实无法核足时返回 blocked 并说明缺口。')
 
 
-def task_prompt(t):
+def heading(body, title):
+    sections = re.split(r'(?m)^## ', body)[1:]
+    matches = [part.partition('\n')[2].strip() for part in sections if part.partition('\n')[0] == title]
+    if len(matches) != 1 or not matches[0]:
+        raise ValueError(f'章节缺失、为空或重复：{title}')
+    return f'## {title}\n\n{matches[0]}'
+
+
+def skill(name):
+    return prompt(COMMON.parent / f'{name}.md')
+
+
+def writing_quality():
+    return '\n\n'.join([heading(skill('通用写作'), '写作原则'), heading(skill('去AI味'), '日常自检')])
+
+
+def security_prompt(lane, *, draft):
+    guide = skill('安全知识自动更新与审稿')
+    parts = [f'本轮唯一研究方向为{knowledge.LANES[lane]}。']
+    if lane == knowledge.DEFAULT:
+        if draft:
+            parts.append(heading(guide, '架构研究记录'))
+    else:
+        rows = [line for line in heading(guide, '安全知识的发现与更新').splitlines()
+                if f'`{lane}`' in line]
+        if len(rows) != 1:
+            raise ValueError(f'{lane} 的研究要求缺失或重复')
+        if draft:
+            parts.append(rows[0].strip('|- ').split('|')[-1].strip())
+    method, selection = knowledge.METHODS.get(lane, ('安全架构与防御研究', None))
+    if not draft:
+        section = '完成检查' if lane == 'security-event-alerts' else '成稿自检'
+        parts.append(heading(skill(method), section))
+    else:
+        if lane == 'ai-security-frontier-research':
+            parts.append(heading(guide, 'AI 安全研究记录'))
+        if lane in knowledge.METHODS:
+            body = skill(method)
+            if lane == 'security-event-alerts':
+                body = body.split('## 交互请求中的提醒格式')[0].strip() + '\n\n' + heading(body, '完成检查')
+            parts.append(body)
+        if selection:
+            parts.append(skill(selection))
+        parts.append(heading(guide, '自动融入安全建设文章'))
+    return '\n\n'.join(parts)
+
+
+def task_prompt(t, *, lane=knowledge.DEFAULT):
     task, delivery = t['id'], t['delivery']
     sections = ['investigate', delivery, 'personal-research' if task == personal_research.TASK else 'result']
     if task in READING:
@@ -134,8 +157,81 @@ def task_prompt(t):
     parts.extend(prompt(COMMON, section=name) for name in sections)
     if task in RESEARCH:
         parts.append(research_sources())
-    parts.append(prompt(t['prompt_source'], initial=True))
-    return '\n\n'.join(parts)
+    primary = prompt(t['prompt_source'], initial=True)
+    if task == defense.TASK:
+        primary = primary.split('## 自动融入安全建设文章')[0].strip()
+        parts.extend([primary, security_prompt(lane, draft=True)])
+    else:
+        parts.append(primary)
+    return '\n\n'.join(parts) + goals.instructions(task, prompt)
+
+
+def prompt_routes(t):
+    """Assemble the static inputs with the same loaders used by prepare and execute."""
+    task = t['id']
+    lanes = knowledge.LANES if task == defense.TASK else [task]
+    for lane in lanes:
+        base = task_prompt(t, lane=lane)
+        if task in WRITING_TASKS:
+            from run_automation_task import writing_instructions
+            stages = writing_instructions(task, base, lane=lane)
+            quality = writing_quality()
+            for phase, body in stages.items():
+                if body.count(quality) != int(phase != 'review'):
+                    raise ValueError(f'{lane}/{phase} 写作自检缺失或重复')
+        elif task == personal_research.TASK:
+            stages = {name: personal_research.stage(name) for name in personal_research.STAGES}
+            stages['research'] = base + '\n' + stages['research']
+        elif task in goals.GOALS:
+            stages = {'improve': base, 'goal-review': goal_review(task)}
+        else:
+            stages = {'task': base}
+        yield lane, stages
+
+
+def goal_review(task):
+    return prompt(COMMON) + goals.instructions(task, prompt, review=True)
+
+
+def check_lanes():
+    data = yaml.safe_load((ROOT / knowledge.WORKFLOW).read_text())
+    trigger = data.get('on', data.get(True))
+    options = trigger['workflow_dispatch']['inputs']['lane']['options']
+    routes = next(step['run'] for step in data['jobs']['route']['steps'] if step.get('id') == 'select')
+    pairs = re.findall(r'"([^"]+)"\|([a-z-]+)\)\s+lane=([a-z-]+);', routes)
+    if (sorted(options) != sorted(knowledge.LANES)
+            or sorted(lane for _, lane, _ in pairs) != sorted(options)
+            or any(lane != target for _, lane, target in pairs)
+            or sorted(cron for cron, _, _ in pairs) != sorted(row['cron'] for row in trigger['schedule'])):
+        raise ValueError('安全研究定时、手动与脚本方向不一致')
+
+
+def show_prompts(selected, show):
+    workflow = yaml.safe_load((ROOT / '.github/workflows/automation-task.yml').read_text())
+    model = next(step['env']['OPENAI_MODEL'] for job in workflow['jobs'].values()
+                 for step in job['steps'] if 'OPENAI_MODEL' in step.get('env', {}))
+    print(f'主模型 {model}。以下字符数仅统计静态指令，条件片段单列。')
+    count = 0
+    for t in tasks():
+        for lane, stages in prompt_routes(t):
+            if selected and selected not in (t['id'], lane):
+                continue
+            count += 1
+            names = [COMMON.stem, Path(t['prompt_source']).stem]
+            if t['id'] in goals.GOALS:
+                names.extend(['长期目标', '持续优化执行约定'])
+            if t['id'] == defense.TASK:
+                names.append('安全知识自动更新与审稿')
+                names.extend(name for name in knowledge.METHODS.get(lane, ()) if name)
+            if t['id'] in WRITING_TASKS:
+                names.extend(['通用写作', '去AI味'])
+            print(f"\n{lane} · {t['workflow']} → {t['delivery']}\n" + ' / '.join(names))
+            for phase, body in stages.items():
+                print(f'  {phase}  {len(body)} 字符')
+                if show:
+                    print(body)
+    if not count:
+        raise ValueError('没有匹配的任务或研究方向')
 
 
 def check():
@@ -145,8 +241,10 @@ def check():
     if any(t['id'] in goals.GOALS for t in entries):
         if not goals.GOALS.issubset(t['id'] for t in entries):
             raise ValueError('长期目标缺少对应任务')
-        goals.instructions('site-experience', prompt, review=True)
+        check_lanes()
     for t in entries:
+        if t['id'] in {'daily-personal-record', 'update-weight-wallpaper'}:
+            raise ValueError('已停用的任务不能注册')
         if not isinstance(t['id'], str) or not re.fullmatch(r'[a-z][a-z0-9-]*', t['id']):
             raise ValueError('任务 ID 格式无效')
         if not isinstance(t['prompt_source'], str) or not t['prompt_source']:
@@ -154,8 +252,9 @@ def check():
         if t['delivery'] != (defense.DELIVERY if t['id'] == defense.TASK else 'issue'):
             raise ValueError(f"{t['id']}: 无效的交付类型")
         try:
-            task_prompt(t)
-            goals.instructions(t['id'], prompt)
+            routes = list(prompt_routes(t))
+            if not routes:
+                raise ValueError('缺少任务方向')
         except (ValueError, OSError) as error:
             raise ValueError(f"{t['workflow']}: {t['prompt_source']}: {error}") from error
         variable = 'AUTOMATION_' + t['id'].upper().replace('-', '_')
@@ -287,13 +386,7 @@ def collect_personal_data(t, out):
 def prepare(t, out):
     out.mkdir(parents=True, exist_ok=True)
     repo = destination(t)
-    from scheduled_issue_review import read_task_history, related_task_history, wallpaper_request
-    reply_to = None
-    request = [os.environ.get(key, '') for key in ['REVIEW_ISSUE', 'REVIEW_COMMENT', 'REVIEW_REQUEST_DIGEST']]
-    if any(request):
-        if t['id'] != 'update-weight-wallpaper':
-            raise ValueError('只有壁纸任务支持原 Issue 重做')
-        reply_to = wallpaper_request(repo, *request)
+    from scheduled_issue_review import read_task_history, related_task_history
     source = knowledge.lane() if t['id'] == defense.TASK else t['id']
     history = read_task_history(repo, source)
     related = related_task_history(repo, t['id'])
@@ -311,7 +404,6 @@ def prepare(t, out):
         'history_bodies': 'output/history.json',
         'history_comments_scope': history['comments_scope'],
         'history_errors': history['errors'],
-        'reply_to': reply_to,
         'schedule_check': json.loads((out / 'schedule-check.json').read_text()) if (out / 'schedule-check.json').exists() else None,
     }
     commit = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip()
@@ -339,9 +431,6 @@ def prepare(t, out):
                 'recent': [{k: item[k] for k in ('title', 'html_url', 'state', 'updated_at')}
                            for item in history['issues'][:10]],
             }
-    if t['id'] == 'daily-personal-record':
-        context['target_date'] = os.environ.get('PERSONAL_DATE') or datetime.now(ZoneInfo('Asia/Shanghai')).date().isoformat()
-        context['daily_issue'] = os.environ.get('PERSONAL_ISSUE') or None
     if t['id'] == personal_research.TASK:
         context['research'] = personal_research.plan(context['time_utc'], previous)
     elif t['id'] != 'decision-support':
@@ -359,10 +448,7 @@ def prepare(t, out):
         (out / 'related-history.json').write_text(json.dumps(related, ensure_ascii=False, indent=2))
     (out / 'context.md').write_text(json.dumps(context, ensure_ascii=False, indent=2))
     (out / 'history.json').write_text(json.dumps(previous, ensure_ascii=False))
-    text = task_prompt(t)
-    text += goals.instructions(t['id'], prompt)
-    if t['id'] == defense.TASK:
-        text += '\n本轮唯一研究方向为' + knowledge.LANES[source] + '。按安全架构与防御研究中的分工执行。'
+    text = task_prompt(t, lane=source)
     (out / 'prompt.md').write_text(text)
     meta = {
         'task_id': t['id'], 'prompt_source': t['prompt_source'],
@@ -371,7 +457,6 @@ def prepare(t, out):
         'trigger_commit': os.environ.get('GITHUB_SHA', ''),
         'run_url': f"https://github.com/{os.environ['GITHUB_REPOSITORY']}/actions/runs/{os.environ['GITHUB_RUN_ID']}",
         'delivery_repository': repo, 'prepared_at': context['time_utc'],
-        'reply_to': reply_to,
         'schedule_check': json.loads((out / 'schedule-check.json').read_text()) if (out / 'schedule-check.json').exists() else None,
         'history_scope': history_scope, 'history_count': len(previous),
         'report_fingerprints': [digest for issue in previous for digest in
@@ -806,10 +891,14 @@ def render_wallpaper(t, out):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument('command', choices=['check', 'prepare', 'deliver', 'render-wallpaper'])
+    parser.add_argument('command', choices=['check', 'prepare', 'deliver', 'prompts'])
     parser.add_argument('--task')
+    parser.add_argument('--show', action='store_true', help='显示静态提示词正文')
     args = parser.parse_args()
     os.chdir(ROOT)
+    if args.command == 'prompts':
+        show_prompts(args.task, args.show)
+        return
     if args.command == 'check':
         check()
         return
@@ -820,8 +909,7 @@ def main():
         if os.environ.get(env) != t[key]:
             raise ValueError(f'执行参数 {env} 与任务 workflow 不一致')
     out = ROOT / 'output'
-    {'prepare': prepare, 'deliver': deliver,
-     'render-wallpaper': render_wallpaper}[args.command](t, out)
+    {'prepare': prepare, 'deliver': deliver}[args.command](t, out)
 
 
 if __name__ == '__main__':

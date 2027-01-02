@@ -64,12 +64,8 @@ def registered_tasks():
                 'security-event-alerts', 'security-vulnerability-research',
                 'daily-personal-record', 'update-weight-wallpaper'):
         result[key] = f'.github/workflows/{key}.yml'
-    for path in (ROOT / '.github/workflows').glob('*.yml'):
-        text = path.read_text()
-        if 'uses: ./.github/workflows/automation-task.yml' not in text:
-            continue
-        for task in re.findall(r'^\s+task_id: ([a-z][a-z0-9-]*)\s*$', text, re.M):
-            result[task] = str(path.relative_to(ROOT))
+    from task_registry import tasks
+    result.update({t['id']: t['workflow'] for t in tasks(ROOT)})
     return result
 
 

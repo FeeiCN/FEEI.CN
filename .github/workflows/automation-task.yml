@@ -140,7 +140,7 @@ jobs:
         env:
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
           OPENAI_BASE_URL: ${{ secrets.OPENAI_BASE_URL }}
-          OPENAI_MODEL: ${{ github.event_name == 'schedule' && 'gpt-6.3-astra' || vars.OPENAI_MODEL }}
+          OPENAI_MODEL: ${{ (github.event_name == 'schedule' || github.event.inputs.scheduled_model == 'true') && 'gpt-6.3-astra' || vars.OPENAI_MODEL }}
         shell: bash
         run: |
           set -euo pipefail

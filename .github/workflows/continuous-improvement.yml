@@ -13,6 +13,10 @@ on:
           - agent-improvement
           - site-improvement
           - ai-coding-rd-efficiency
+      scheduled_model:
+        description: 使用定时任务的模型验收，其他权限和交付规则不变
+        type: boolean
+        default: false
       preview:
         description: 预览并复核，不写入或更新长期进度
         type: boolean

@@ -47,11 +47,9 @@ export default function homeRecordsPlugin(context: LoadContext): Plugin {
       const docs = (content?.loadedVersions.find((version) => version.isLast)?.docs ?? [])
         .filter((doc) => !doc.unlisted && !doc.draft);
       const updates = buildUpdates(context.siteDir, docs);
-      const commits = new Map<string, boolean>();
-      for (const row of updates) commits.set(row.sha, !!commits.get(row.sha) || row.priority === 1);
-      const start = [...commits.keys()][12];
+      const commits = new Set(updates.map(row => row.sha));
+      const start = [...commits][12];
       const split = start ? updates.findIndex(row => row.sha === start) : updates.length;
-      await actions.createData('updatesSeen.json', [...commits].slice(0, 150).map(([sha, important]) => [sha.slice(0, 12), important]));
       await actions.createData('updates.json', {
         publications: updates.filter(row => row.run && row.to).map(({run, title, to, diff}) => ({run, title, to, diff})),
         rows: updates.slice(0, split), total: updates.length, groups: commits.size,

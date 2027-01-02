@@ -67,13 +67,12 @@ test('研究报告显示正文标题，浅克隆不把历史边界误判为新�
 
 const load = createJiti(import.meta.url);
 const {priority, describe} = load('../plugins/updates.ts');
-const {taskList, readCount} = load('../src/utils/activity.ts');
-test('维护不打扰，新增文章和重要修订按提交计数', () => {
+const {taskList} = load('../src/utils/activity.ts');
+test('区分日常维护、新增文章和重要修订', () => {
   assert.equal(priority('修改', '将十一篇文章的十三张表改成时间线'), 3);
   assert.equal(priority('修改', '补充研究', '1234'), 1);
   assert.equal(priority('新增', '表格阅读'), 1);
   assert.equal(priority('修改', '完善举例'), 2);
-  assert.equal(readCount([['a', false], ['b', true], ['c', true]], 'c'), 1);
 });
 test('摘要来自审定正文，撤回的段落不能继续展示', () => {
   const text = '> **缘由** 原判断缺少边界。\n> **发现** 边界条件不同。\n> **提醒** 使用前先核对。';
@@ -110,4 +109,17 @@ test('运行图按北京时间分桶，排队、取消和跳过不影响成功�
   assert.equal(chartData(rows, '近 24 小时', day, generated).total, 7);
   assert.equal(chartData(rows, '近 7 天', day, generated).bins[5].rows.length, 1);
   assert.equal(chartData([], '今日', day, generated).rate, '—');
+});
+
+test('任务趋势右侧最新，保留空位，只统计有明确结论的最近十次', () => {
+  const {recentTrend} = load('../src/utils/runChart.ts');
+  const few = recentTrend(['运行中', '取消', '无更新', '失败'].map(status => ({status})));
+  assert.deepEqual(few.slots.slice(-4).map(r => r.status), ['失败', '无更新', '取消', '运行中']);
+  assert.ok(few.slots.slice(0, 6).every(r => !r));
+  assert.equal(few.passed, 1);
+  assert.equal(few.decided, 2);
+  const many = recentTrend(Array.from({length: 14}, (_, i) => ({status: i < 10 ? '成功' : '失败', i})));
+  assert.deepEqual(many.slots.map(r => r.i), [9,8,7,6,5,4,3,2,1,0]);
+  assert.equal(many.passed, 10);
+  assert.equal(recentTrend([]).decided, 0);
 });

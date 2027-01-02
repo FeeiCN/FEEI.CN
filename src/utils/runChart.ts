@@ -39,3 +39,12 @@ export function chartData(rows: Run[], range: Range, day: string, generated: str
   const unit = peak < 10 ? 1 : peak < 50 ? 5 : 10;
   return {bins, totals, rate, total: totals.reduce((a, b) => a + b, 0), ceiling: Math.ceil(peak / unit) * unit};
 }
+
+export function recentTrend(runs: Run[]) {
+  const latest = runs.slice(0, 10);
+  const counts = [0, 0, 0, 0];
+  for (const row of latest) counts[category(row.status)]++;
+  const decided = counts[0] + counts[1];
+  const slots = Array.from({length: 10}, (_, i) => latest[9 - i] as Run | undefined);
+  return {slots, latest, passed: counts[0], decided};
+}

@@ -4,7 +4,7 @@ import Link from '@docusaurus/Link';
 import {useHistory, useLocation} from '@docusaurus/router';
 import RunHistory from '../components/RunHistory';
 import ActivityDashboard from '../components/ActivityDashboard';
-import {articleKey, beijing, mark, runKey, useActivity, useMarker} from '../utils/activity';
+import {beijing, useActivity} from '../utils/activity';
 import type {Update} from '../../plugins/updates';
 import styles from './updates.module.css';
 
@@ -49,7 +49,7 @@ function batches(items: Update[]) {
   return [...byCommit.values()];
 }
 
-function Batch({items, unread}: {items: Update[]; unread?: boolean}) {
+function Batch({items}: {items: Update[]}) {
   const row = items[0];
   const lead = items.find(r => r.kind === '新增') || items.find(r => r.brief);
   const detail = items.filter(r => r !== lead || items.length === 1).map(r => <Entry key={r.diff} row={r}/>);
@@ -59,7 +59,7 @@ function Batch({items, unread}: {items: Update[]; unread?: boolean}) {
     <div className={styles.meta}>
       <time dateTime={row.date + '+08:00'}>{row.date.replace('T', ' ')}</time>
       <strong>{compact ? '日常维护' : [...new Set(items.map(r => r.kind))].join('、')}</strong>
-      <span>{row.task}</span>{unread && <b>未读</b>}
+      <span>{row.task}</span>
       <a href={repo + '/commit/' + row.sha}>查看提交</a>
     </div>
     {lead && multiple && <Entry row={lead}/>}
@@ -77,15 +77,12 @@ function Knowledge({query}: {query: URLSearchParams}) {
   const [all, setAll] = useState(rows);
   const [limit, setLimit] = useState(12);
   const [failed, setFailed] = useState(false);
-  const seen = useMarker(articleKey);
-  const active = [...filters.map(([k]) => k), 'date', 'unread'].some(k => query.has(k));
-  const loading = all.length < total && (active || limit > 12 || (!!seen && !all.some(r => r.sha === seen)));
+  const active = [...filters.map(([k]) => k), 'date'].some(k => query.has(k));
+  const loading = all.length < total && (active || limit > 12);
   useEffect(() => {
     if (loading && !failed) import('../utils/updatesArchive').then(m => setAll(rows.concat(m.default))).catch(() => setFailed(true));
   }, [loading, failed]);
-  const boundary = seen ? all.findIndex(r => r.sha === seen) : 0;
-  const unread = new Set(all.slice(0, boundary < 0 ? all.length : boundary).filter(r => r.priority === 1).map(r => r.sha));
-  const results = batches(all.filter(r => (!query.has('unread') || unread.has(r.sha)) &&
+  const results = batches(all.filter(r =>
     r.date.startsWith(query.get('date') || '') && filters.every(([key]) => {
       const value = query.get(key);
       return !value || (key === 'task' && value === 'auto' ? !!r.run : r[key] === value);
@@ -112,9 +109,8 @@ function Knowledge({query}: {query: URLSearchParams}) {
       <span role="status">{loading ? failed ? '加载失败' : '正在加载…' : '共 ' + count + ' 批更新'}</span>
       {loading && failed && <button onClick={() => setFailed(false)}>重试</button>}
       {active && <button onClick={() => change()}>清除筛选</button>}
-      {seen && <label><input type="checkbox" checked={query.has('unread')} onChange={e => change('unread', e.target.checked ? '1' : '')}/> 只看未读（{unread.size}）</label>}
     </div>
-    {results.slice(0, limit).map(items => <Batch key={items[0].sha} items={items} unread={unread.has(items[0].sha)}/>)}
+    {results.slice(0, limit).map(items => <Batch key={items[0].sha} items={items}/>)}
     {!loading && !count && <p className={styles.empty}>没有符合条件的更新。</p>}
     {!loading && count > limit && <button className={styles.more} onClick={() => setLimit(limit + 12)}>加载更多</button>}
   </>;
@@ -143,35 +139,19 @@ function Highlights({day}: {day: string}) {
 
 export default function Updates() {
   const query = new URLSearchParams(useLocation().search);
-  const view = query.get('view') || (['task', 'date', 'kind', 'domain', 'unread'].some(key => query.has(key)) ? 'knowledge' : 'today');
+  const view = query.get('view') || (['task', 'date', 'kind', 'domain'].some(key => query.has(key)) ? 'knowledge' : 'today');
   const [day, setDay] = useState('');
-  const [message, setMessage] = useState('');
-  useEffect(() => setMessage(''), [view]);
   const {feed, failed, retry} = useActivity(view !== 'runs' && view !== 'knowledge');
   useEffect(() => {
-    try {
-      if (rows[0] && !localStorage.getItem(articleKey)) mark(articleKey, rows[0].sha);
-      if (!localStorage.getItem(runKey)) mark(runKey, '1970-01-01T00:00:00Z');
-    } catch { /* 阅读无需本地存储。 */ }
     const tick = () => setDay(beijing(new Date().toISOString()).slice(0, 10));
     tick();
     const timer = setInterval(tick, 60000);
     return () => clearInterval(timer);
   }, []);
-  function markRead() {
-    try {
-      if (view !== 'errors' && rows.length) mark(articleKey, rows[0].sha);
-      if (feed && view !== 'knowledge') mark(runKey, feed.rows.reduce((s, r) => r.updated > s ? r.updated : s, ''));
-      setMessage('已标记，位置保存在当前浏览器。');
-    } catch {setMessage('浏览器不允许保存已读位置。');}
-  }
   const highlights = day && view === 'today' ? <Highlights day={day}/> : null;
   return <Layout title="自动化动态" description="查看今日知识变化、待处理任务、下次计划与运行历史。">
     <main className={styles.page}>
-      <div className={styles.title}><h1>自动化动态</h1>
-        {['today', 'knowledge', 'errors'].includes(view) && <button onClick={markRead} disabled={view !== 'knowledge' && !feed}>标为已读</button>}
-      </div>
-      {message && <small role="status">{message}</small>}
+      <h1>自动化动态</h1>
       <nav className={styles.tabs} aria-label="动态视图">
         {views.map(([id, name]) => <Link key={id} to={id === 'today' ? '/updates/' : '/updates/?view=' + id}
           aria-current={view === id ? 'page' : undefined}>{name}</Link>)}

@@ -55,7 +55,7 @@ const config: Config = {
       ]},
       {type: 'dropdown', position: 'left', label: '关于', icon: 'at-sign-icon', items: [
         {type: 'docSidebar', sidebarId: 'aboutMeSidebar', label: '关于', icon: 'user'},
-        {to: '/updates/', label: '自动化动态', icon: 'history-circle-icon'},
+        {to: '/updates/', label: '自动化动态'},
         {type: 'docSidebar', sidebarId: 'annualReviewSidebar', label: '年度总结', icon: 'history-circle-icon'},
       ]},
       {type: 'search', position: 'right'},

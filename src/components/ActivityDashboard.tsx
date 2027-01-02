@@ -1,5 +1,6 @@
 import RunChart from './RunChart';
-import React, {useState} from 'react';
+import React from 'react';
+import TaskPanorama from './TaskPanorama';
 import Link from '@docusaurus/Link';
 import {beijing, taskList, type Task, type Feed, type Run} from '../utils/activity';
 import type {Update} from '../../plugins/updates';
@@ -42,38 +43,6 @@ function Recovery({tasks}: {tasks: Task[]}) {
   })}</>;
 }
 
-function Panorama({tasks, publications}: {tasks: Task[]; publications: Publication[]}) {
-  const [query, setQuery] = useState('');
-  const [watch, setWatch] = useState(false);
-  const visible = tasks.filter(t => t.plan.name.toLowerCase().includes(query.trim().toLowerCase())
-    && (!watch || t.open || t.late || t.quiet || t.retry));
-  return <>
-    <div className={styles.bar}>
-      <input type="search" aria-label="查找任务" placeholder="查找任务" value={query} onChange={e => setQuery(e.target.value)}/>
-      <label><input type="checkbox" checked={watch} onChange={e => setWatch(e.target.checked)}/> 只看需关注</label>
-      <span role="status">{visible.length} 项</span>
-    </div>
-    <p className={styles.hint}>下次计划按工作流配置推算，实际运行受开关和排队影响。超过两个计划时段未运行、连续三次无更新会标出。</p>
-    <div className={styles.table}>
-      <div className={styles.head}><span>任务</span><span>最近运行</span><span>最近成果</span><span>下次计划</span><span>状态</span></div>
-      {visible.map(t => {
-        const r = t.latest;
-        const article = publications.find(a => a.run && t.runs.some(item => item.id === a.run));
-        const state = t.open ? t.streak > 1 ? '连续失败 ' + t.streak + ' 次' : t.lastFailure!.status
-          : t.retry ? '重试中' : t.late ? '久未运行' : t.quiet ? '连续无更新' : r?.status || '暂无记录';
-        return <div className={styles.task} key={t.plan.key + t.plan.name}>
-          <Link to={history(t)}>{t.plan.name}</Link>
-          <span data-label="最近运行">{r ? beijing(r.at).slice(5) : '—'}</span>
-          <span data-label="最近成果">{article?.to ? <Link to={article.to}>{article.title}</Link>
-            : r?.id ? <Result run={r}/> : r ? '私有记录' : '—'}</span>
-          <span data-label="下次计划">{t.plan.next ? beijing(t.plan.next).slice(5) : '按需触发'}</span>
-          <b className={t.open ? styles.problem : ''}>{state}</b>
-        </div>;
-      })}
-    </div>
-  </>;
-}
-
 export default function ActivityDashboard({feed, view, day, publications, children}: {
   feed: Feed; view: string; day: string; publications: Publication[]; children: React.ReactNode;
 }) {
@@ -93,7 +62,7 @@ export default function ActivityDashboard({feed, view, day, publications, childr
     <div className={styles.stamp}>北京时间 · {beijing(feed.generated)} 同步 · 约每 30 分钟更新</div>
     {Date.now() - Date.parse(feed.generated) > 7200000 && <p role="alert">快照已超过两小时，状态可能有变化。<a href="https://github.com/FeeiCN/FEEI.CN/actions">核对最新运行</a></p>}
     {!!feed.missing.length && <p role="alert">部分状态缺失：{feed.missing.map(k => feed.workflows[k]).join('、')}</p>}
-    {view === 'tasks' ? <Panorama tasks={tasks} publications={publications}/> : view === 'errors' ? <>
+    {view === 'tasks' ? <TaskPanorama tasks={tasks} publications={publications}/> : view === 'errors' ? <>
       <h2>待关注 · {open.length} 项</h2>
       {attention}
       {!open.length && !retrying.length && <p>当前快照中没有未解决的失败。</p>}

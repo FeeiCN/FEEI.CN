@@ -8,31 +8,7 @@ export type Feed = {
   plans?: Plan[]; generated: string; workflows: Record<string, string>; rows: Run[];
   tasks: string[]; private: string[]; shared: string[]; missing: string[];
 };
-export const articleKey = 'feei.updates.seen';
-export const runKey = 'feei.activity.seen';
 export const errors = new Set(['失败', '超时', '启动失败', '等待处理', '已过期', '受阻']);
-export const readEvent = 'feei:read';
-export function mark(key: string, value: string) {
-  localStorage.setItem(key, value);
-  window.dispatchEvent(new Event(readEvent));
-}
-export function useMarker(key: string) {
-  const [value, set] = useState('');
-  useEffect(() => {
-    function read() {
-      try {set(localStorage.getItem(key) || '');} catch {set('');}
-    }
-    read();
-    window.addEventListener(readEvent, read);
-    window.addEventListener('storage', read);
-    return () => {
-      window.removeEventListener(readEvent, read);
-      window.removeEventListener('storage', read);
-    };
-  }, [key]);
-  return value;
-}
-
 let cached: Feed | undefined;
 let pending: Promise<Feed> | undefined;
 function fetchFeed() {
@@ -116,11 +92,3 @@ export function taskList(feed: Feed) {
   });
 }
 export type Task = ReturnType<typeof taskList>[number];
-export function pendingTasks(feed: Feed) {
-  return taskList(feed).filter(t => t.open);
-}
-export function readCount(recent: [string, boolean][], seen: string) {
-  if (!seen) return 0;
-  const end = recent.findIndex(([sha]) => sha === seen.slice(0, 12));
-  return recent.slice(0, end < 0 ? recent.length : end).filter(([, important]) => important).length;
-}

@@ -264,6 +264,18 @@ class WritingLoopTests(unittest.TestCase):
         self.assertEqual(result['report_markdown'], good['report_markdown'])
         self.assertIn('编辑基线为 output/writing/draft-0.json', self.calls[4][1])
 
+    def test_rejected_draft_has_a_safe_diagnostic_without_content(self):
+        draft = self.draft()
+        draft['result']['sources'] = ['private-value']
+        with self.assertRaises(ValueError):
+            writing.execute('ai-coding-rd-efficiency', self.out, self.executor(draft))
+        goal = json.loads((self.out / 'writing/goal.json').read_text())
+        receipt = goal['validation_error']
+        self.assertEqual((receipt['stage'], receipt['rule']), ('draft', 'validate_result'))
+        self.assertGreater(receipt['line'], 0)
+        self.assertNotIn('private-value', json.dumps(receipt))
+        self.assertFalse((self.out / 'result.json').exists())
+
     def test_stale_review_is_rejected(self):
         review = self.review()
         review['draft_sha256'] = 'stale'

@@ -14,6 +14,19 @@ import fetch_url_content as fetch
 class IssueTitleTests(unittest.TestCase):
     url = 'https://example.org/article'
 
+    def test_fetch_failure_emits_only_safe_metadata_on_stderr(self):
+        import io
+        for error, code in [(RuntimeError("HTTP 503"), 503), (TimeoutError("private"), None)]:
+            with patch.object(fetch, "fetch", side_effect=error), patch.object(
+                    fetch, "try_wayback_fallback", return_value=None), patch("sys.stderr", new_callable=io.StringIO) as log:
+                result = fetch.fetch_url_content(self.url, timeout=1)
+            self.assertEqual(result["status"], "error")
+            receipt = json.loads(log.getvalue().split("ACTION_DIAGNOSTIC ")[1])
+            self.assertEqual(receipt["fallback"], "no_snapshot")
+            self.assertEqual(receipt.get("http_status"), code)
+            self.assertNotIn("private", log.getvalue())
+            self.assertNotIn(self.url, log.getvalue())
+
     def test_falls_back_to_first_real_heading_outside_code(self):
         for title in ['', self.url, 'https://example.org/redirect', '无标题']:
             result = {'title': title, 'markdown': '```md\n# 假标题\n```\n# **反制 AI 黑客**\n正文'}

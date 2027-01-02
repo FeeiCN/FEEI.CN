@@ -865,10 +865,16 @@ def _fetch_raw(url: str, *, timeout: float) -> dict[str, Any]:
     try:
         html, content_type = fetch(url, timeout=timeout)
         source_url = url
-    except RuntimeError:
+    except (RuntimeError, TimeoutError) as error:
         wayback = try_wayback_fallback(url, timeout=timeout)
         if wayback is None:
-            raise
+            status = re.fullmatch(r"HTTP ([1-5][0-9]{2})", str(error))
+            diagnostic = {"version": 1, "stage": "fetch_url", "fallback": "no_snapshot",
+                          "error_code": "timeout" if isinstance(error, TimeoutError) else "origin_failed"}
+            if status:
+                diagnostic["http_status"] = int(status[1])
+            print("ACTION_DIAGNOSTIC " + json.dumps(diagnostic), file=sys.stderr)
+            raise RuntimeError(str(error)) from error
         html, content_type, source_url = wayback
 
     page_title, markdown = html_to_markdown(html)

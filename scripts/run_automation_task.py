@@ -387,6 +387,22 @@ def execute(task_id, out, executor):
             goal['phase_runs'].append(record)
             checkpoint()
 
+    def validate_writing_result(stage, candidate):
+        try:
+            validate_result({'id': task_id}, candidate, out)
+        except ValueError as error:
+            trace = error.__traceback__
+            while trace.tb_next:
+                trace = trace.tb_next
+            rule = trace.tb_frame.f_code.co_name
+            field = {'validate_research_draft': 'files', 'validate_online_research': 'sources',
+                     'validate_result': 'result'}.get(rule, 'unknown')
+            receipt = {'version': 1, 'task_id': task_id, 'stage': stage, 'error_code': 'writing_validation',
+                       'field': field, 'rule': rule, 'line': trace.tb_lineno}
+            goal['validation_error'] = receipt
+            print('ACTION_DIAGNOSTIC ' + json.dumps(receipt))
+            raise
+
     checkpoint()
     try:
         draft = call_phase('draft', instructions['draft'],
@@ -394,7 +410,7 @@ def execute(task_id, out, executor):
         draft['result'] = with_files(draft['result'])
         validate_shape(draft, DRAFT_SCHEMA)
         brief, result = draft['brief'], prepare_review_copy(draft['result'], task_id)
-        validate_result({'id': task_id}, result, out)
+        validate_writing_result('draft', result)
         versions.append(result)
         checkpoint()
         if result['status'] != 'completed':
@@ -441,7 +457,7 @@ def execute(task_id, out, executor):
             revised = with_files(revised)
             validate_shape(revised, REVISION_SCHEMA)
             revised = prepare_review_copy(revised, task_id)
-            validate_result({'id': task_id}, revised, out)
+            validate_writing_result(f'revise-{round_number + 1}', revised)
             versions.append(revised)
             parents.append(candidate)
             checkpoint()

@@ -230,7 +230,17 @@ html:has(.main-wrapper > .docs-doc-page) {
   font-family: 'PingFang SC', 'Microsoft YaHei', sans-serif;
 }
 
+blockquote {
+  border: 0;
+  padding: 0;
+}
+
+blockquote blockquote {
+  padding-inline-start: 1em;
+}
+
 .theme-doc-markdown blockquote {
+  color: var(--feei-text-secondary);
   font-family: 'Kaiti SC', 'STKaiti', 'KaiTi', 'BiauKai', serif;
   font-size: 1rem;
 }
@@ -2193,7 +2203,7 @@ table.standard-consent-example .feei-table-wrap[data-columns='3'] > table :is(th
   box-shadow: none;
 }
 
-.theme-doc-markdown :is(.theme-code-block, .feei-table-wrap, .theme-admonition, blockquote) {
+.theme-doc-markdown :is(.theme-code-block, .feei-table-wrap, .theme-admonition) {
   border-radius: var(--reading-radius);
   box-shadow: inset 0 0 0 1px var(--feei-border);
 }
@@ -2203,15 +2213,8 @@ table.standard-consent-example .feei-table-wrap[data-columns='3'] > table :is(th
   outline-offset: -1px;
 }
 
-.theme-doc-markdown .feei-table-wrap thead th,
-.theme-doc-markdown blockquote {
+.theme-doc-markdown .feei-table-wrap thead th {
   background: var(--reading-fill);
-}
-
-.theme-doc-markdown blockquote {
-  padding: 0.85rem 1rem;
-  border-left: 3px solid var(--feei-text-muted);
-  color: var(--feei-text-secondary);
 }
 
 .theme-doc-markdown .theme-admonition {

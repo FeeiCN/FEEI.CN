@@ -18,6 +18,50 @@ type Frame = {item: Item; top?: number; selected?: Item};
 type Version = Awaited<ReturnType<typeof loadVersion>>;
 const visits = new Map<string, {stack: Frame[]; collapsed: string[]; showAll: boolean}>();
 
+function MenuPath({stack, goTo}: {stack: Frame[]; goTo: (index: number) => void}) {
+  const path = useRef<HTMLOListElement>(null);
+  const [compact, setCompact] = useState(false);
+  const [expanded, setExpanded] = useState(false);
+  useLayoutEffect(() => {
+    const el = path.current!;
+    const measure = () => {
+      el.dataset.measuring = '';
+      const overflows = el.scrollWidth > el.clientWidth;
+      delete el.dataset.measuring;
+      setCompact(overflows);
+      if (!overflows) setExpanded(false);
+    };
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    measure();
+    return () => observer.disconnect();
+  }, []);
+  return (
+    <ol ref={path} className={styles.path} aria-label="菜单路径" aria-live="polite"
+      data-compact={compact && !expanded ? true : undefined}>
+      {stack.map(({item}, index) => (
+        <React.Fragment key={index}>
+          {index === 1 && compact && stack.length > 2 && (
+            <li data-toggle>
+              <span aria-hidden>›</span>
+              <button type="button" aria-label={expanded ? '收起菜单路径' : '展开完整菜单路径'}
+                aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+                {expanded ? '收起' : '…'}
+              </button>
+            </li>
+          )}
+          <li>
+            {index > 0 && <span aria-hidden>›</span>}
+            {index === stack.length - 1
+              ? <strong aria-current="location">{item.label}</strong>
+              : <button type="button" onClick={() => goTo(index)}>{item.label}</button>}
+          </li>
+        </React.Fragment>
+      ))}
+    </ol>
+  );
+}
+
 function Navigation({version, pathname, close}: {version: Version; pathname: string; close: () => void}) {
   const {navbar} = useThemeConfig();
   const visit = useLocation().key ?? pathname;
@@ -103,13 +147,13 @@ function Navigation({version, pathname, close}: {version: Version; pathname: str
     const content = <>
       {item.incident ? <span className={styles.year}>{period && period[1].replace(/[—–-]/, '–\n')}</span> :
         item.date ? <time dateTime={item.date}>{item.date.slice(-2)}</time> :
-        <SidebarIcon icon={item.icon} disableHover />}
+        branch && <SidebarIcon icon={item.icon} disableHover />}
       <span className={styles.text} data-standard={number ? true : undefined}>
         <span>{name}</span>{number && <small>{number}</small>}
       </span>
       {item.badge && <small>{item.badge}</small>}
       {pending === item ? <small role="status">加载中…</small> : failed === item ?
-        <small role="alert">加载失败，重试</small> : item.count != null && <small>{item.count}</small>}
+        <small role="alert">加载失败，重试</small> : item.count != null && <small className={styles.count}>{item.count}</small>}
       {branch && <span className={styles.arrow} aria-hidden>›</span>}
     </>;
     return branch
@@ -135,16 +179,7 @@ function Navigation({version, pathname, close}: {version: Version; pathname: str
       }}>
       {parent && <div className={styles.toolbar}>
         <button type="button" className={styles.back} onClick={back} aria-label={`返回${parent.label}`}>←</button>
-        <ol className={styles.path} aria-label="菜单路径" aria-live="polite">
-          {stack.map(({item}, index) => (
-            <li key={index}>
-              {index > 0 && <span aria-hidden>›</span>}
-              {index === stack.length - 1
-                ? <strong aria-current="location">{item.label}</strong>
-                : <button type="button" onClick={() => setStack(stack.slice(0, index + 1))}>{item.label}</button>}
-            </li>
-          ))}
-        </ol>
+        <MenuPath key={stack.length} stack={stack} goTo={index => setStack(stack.slice(0, index + 1))} />
       </div>}
       <div className={styles.list} ref={list} key={stack.length} tabIndex={-1}>
         {parent ? frame.item.children?.map(row) : <>
@@ -174,7 +209,7 @@ function Navigation({version, pathname, close}: {version: Version; pathname: str
                 onClick={() => setCollapsed(open ? [...collapsed, item.label] : collapsed.filter(value => value !== item.label))}>
                 <SidebarIcon icon={item.icon} disableHover />
                 <strong className={styles.text}>{item.label}</strong>
-                <small>{item.count}</small>
+                <small className={styles.count}>{item.count}</small>
                 <span className={styles.arrow} aria-hidden>›</span>
               </button>
               {open && item.children.map(row)}

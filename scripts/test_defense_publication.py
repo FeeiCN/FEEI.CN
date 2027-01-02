@@ -23,7 +23,7 @@ class DefensePublicationTests(unittest.TestCase):
         self.folder = Path(temp.name).resolve()
         self.root = self.folder / 'research'
         self.root.mkdir()
-        self.out = self.folder / 'output'
+        self.out = self.root / 'output'
         self.out.mkdir()
         (self.out / 'prompt.md').write_text('按本次测试设置生成审稿结果')
         self.package = self.folder / 'defense'
@@ -56,6 +56,7 @@ class DefensePublicationTests(unittest.TestCase):
         self.put('src/components/ItsHoverIcon/icons/lock-icon.tsx', 'icon')
         self.put('scripts/test_ai_navigation.mjs', 'process.exit(0)')
         self.git('init', '-q', '-b', 'main')
+        self.put('.git/info/exclude', '/output/\n')
         self.commit()
         self.base = self.git('rev-parse', 'HEAD')
         self.meta = {'task_id': defense.TASK, 'delivery_repository': 'owner/example',
@@ -87,6 +88,7 @@ class DefensePublicationTests(unittest.TestCase):
                 'findings': []}
 
     def write(self, *responses):
+        (self.out / 'metadata.json').write_text(json.dumps(self.meta))
         draft = {'brief': {k: '测试' for k in writing.BRIEF_SCHEMA['required']}, 'result': self.result}
         queue = iter((draft, *responses))
         return writing.execute(defense.TASK, self.out, lambda *_: copy.deepcopy(next(queue)))
@@ -146,6 +148,31 @@ class DefensePublicationTests(unittest.TestCase):
         defense.stage(self.root, self.package)
         for item in self.result['files']:
             self.assertEqual((self.root / item['path']).read_text(), item['content'])
+
+    def test_new_article_metadata_is_repaired_before_handoff(self):
+        self.add_article()
+        revised = copy.deepcopy(self.result)
+        new = self.result['files'][0]
+        new['content'] = new['content'].replace('2027-01-01', '2026-12-31')
+        self.write(self.review(self.result), revised, self.review(revised))
+        goal = json.loads((self.out / 'writing/goal.json').read_text())
+        self.assertIn('published_at 须为 2027-01-01', goal['publication_errors']['0'])
+        self.assertEqual(goal['selected_version'], 1)
+        self.deliver()
+        self.assertEqual(json.loads((self.package / 'draft.json').read_text())['draft']['files'], revised['files'])
+
+    def test_publication_feedback_identifies_invalid_fields_and_stops_on_sensitive_data(self):
+        self.add_article()
+        new = self.result['files'][0]
+        original = new['content']
+        for old, replacement, field in [('/revoke', '123', 'slug'), ('lock-icon', 'missing-icon', 'icon'),
+                                        ('title:', 'revision_note:', '文件头')]:
+            with self.subTest(field=field):
+                new['content'] = original.replace(old, replacement)
+                self.assertIn(field, defense.publication_feedback(self.root, self.result, self.meta))
+        new['content'] = original + '-----BEGIN PRIVATE KEY-----'
+        with self.assertRaisesRegex(ValueError, '敏感信息'):
+            defense.publication_feedback(self.root, self.result, self.meta)
 
     def test_missing_or_sidebar_only_entry_fails_verification(self):
         self.add_article()
@@ -207,8 +234,6 @@ class DefensePublicationTests(unittest.TestCase):
         self.assertEqual(json.loads((self.package / 'draft.json').read_text())['draft']['files'], revised['files'])
 
     def test_front_matter_is_repaired_before_handoff(self):
-        self.out = self.root / "output"
-        self.put("output/prompt.md", "审稿")
         revised = copy.deepcopy(self.result)
         self.result['files'][0]['content'] = self.result['files'][0]['content'].replace(
             'icon:', 'revision_note: 修改说明\nicon:')

@@ -81,18 +81,20 @@ def check_markup(meta, text, original):
         raise ValueError('自动发布仅限普通 Markdown，不支持演讲、嵌入代码、HTML 或外部文件包含')
 
 
-def markup_feedback(root, result):
-    import yaml
+def publication_day(meta):
+    return datetime.fromisoformat(meta['prepared_at']).astimezone(ZoneInfo('Asia/Shanghai')).date().isoformat()
 
-    for name, text in core.files_mapping(result['files']).items():
-        path = core.target_path(root, name)
-        if path.exists() and text.partition('\n---\n')[0] != path.read_text().partition('\n---\n')[0]:
-            return f'{name} 须逐字保留原文件头，包括字段顺序和空白。修订说明写入正文，不新增 revision_note。'
-        meta = yaml.safe_load(text.split('\n---\n', 1)[0][4:])
-        try:
-            check_markup(meta, text, path.read_text() if path.exists() else '')
-        except ValueError as error:
-            return f'{name} 未通过固定检查。{error}。原有嵌入行须逐行保留，新增折叠内容改用普通 Markdown 小标题。'
+
+class RevisionRequired(ValueError):
+    """A correctable manuscript error safe to return to the revision stage."""
+
+
+def publication_feedback(root, result, meta):
+    files = core.files_mapping(result['files'])
+    try:
+        check_content(root, files, publication_day(meta))
+    except RevisionRequired as error:
+        return f'未通过固定检查。{error}。修订后须重新审稿。'
     return ''
 
 
@@ -105,19 +107,25 @@ def check_content(root, files, today):
         if re.search(r'-----BEGIN [^-]*PRIVATE KEY-----|\b(?:github_pat_|gh[pousr]_|sk-)[A-Za-z0-9_-]{16,}', scan):
             raise ValueError('稿件可能含敏感信息')
         path = root / name
-        front, body = text.split('\n---\n', 1)
-        meta = yaml.safe_load(front[4:])
+        front, _, body = text.partition('\n---\n')
+        try:
+            meta = yaml.safe_load(front[4:])
+        except yaml.YAMLError as error:
+            raise RevisionRequired(f'{name} 的 YAML 文件头格式无效') from error
         if not isinstance(meta, dict) or not front.startswith('---\n') or not body.strip():
-            raise ValueError('稿件缺少文件头或正文')
+            raise RevisionRequired('稿件缺少文件头或正文')
         original = path.read_text() if path.exists() else ''
-        check_markup(meta, text, original)
+        try:
+            check_markup(meta, text, original)
+        except ValueError as error:
+            raise RevisionRequired(f'{name} {error}。原有嵌入行须逐行保留，新增折叠内容改用普通 Markdown 小标题') from error
         if path.exists():
             old_front, old_body = original.split('\n---\n', 1)
             if front != old_front or body.strip() == old_body.strip():
-                raise ValueError('原文须保留完整文件头且有实质变化')
+                raise RevisionRequired(f'{name} 须逐字保留原文件头，包括字段顺序和空白，正文须有实质变化，不新增 revision_note')
             headings = set(re.findall(r'^#{1,6} .+$', old_body, re.M))
             if not headings.issubset(body.splitlines()):
-                raise ValueError('自动融入须保留原有章节')
+                raise RevisionRequired('自动融入须保留原有章节')
         else:
             allowed = {'slug', 'title', 'sidebar_label', 'icon', 'description', 'published_at'}
             if path.parent == root / THREATS / '01-历史攻击事件' and 'sidebar_position' in meta:
@@ -125,18 +133,22 @@ def check_content(root, files, today):
                 year = int(years[2] or years[1]) if years else 0
                 if (not 1900 <= year <= int(today[:4]) or type(meta['sidebar_position']) is not int
                         or meta['sidebar_position'] != -year):
-                    raise ValueError('事件排序须使用文件名中最近事件年份的负整数')
+                    raise RevisionRequired('事件排序须使用文件名中最近事件年份的负整数')
                 allowed.add('sidebar_position')
-            if (set(meta) - allowed
-                    or not re.fullmatch(r'/[a-z0-9]+(?:-[a-z0-9]+)*', meta.get('slug', ''))
-                    or str(meta.get('published_at')) != today
-                    or not re.fullmatch(r'[a-z0-9-]+', meta.get('icon', ''))
-                    or not (root / 'src/components/ItsHoverIcon/icons' / (meta['icon'] + '.tsx')).is_file()):
-                raise ValueError('新文章的英文地址、图标、首次发布日期或元数据无效')
+            if set(meta) - allowed:
+                raise RevisionRequired(f'{name} 文件头只允许以下字段：{", ".join(sorted(allowed))}')
+            slug, icon = meta.get('slug'), meta.get('icon')
+            if not isinstance(slug, str) or not re.fullmatch(r'/[a-z0-9]+(?:-[a-z0-9]+)*', slug):
+                raise RevisionRequired(f'{name} 的 slug 须以 / 开头，使用小写英文、数字和连字符')
+            if str(meta.get('published_at')) != today:
+                raise RevisionRequired(f'{name} 的 published_at 须为 {today}（任务准备时的上海日期）')
+            if (not isinstance(icon, str) or not re.fullmatch(r'[a-z0-9-]+', icon)
+                    or not (root / 'src/components/ItsHoverIcon/icons' / (icon + '.tsx')).is_file()):
+                raise RevisionRequired(f'{name} 的 icon 须使用 src/components/ItsHoverIcon/icons 下已有的图标名，省略 .tsx')
             guide = root / guide_for(Path(name))
             link = '](' + meta['slug'] + ')'
-            if link not in files[str(guide.relative_to(root))] or link in guide.read_text():
-                raise ValueError('导读页必须新增指向文章稳定地址的链接')
+            if not guide.is_file() or link not in files.get(str(guide.relative_to(root)), '') or link in guide.read_text():
+                raise RevisionRequired('导读页必须新增指向文章稳定地址的链接')
 
 
 def seal(result, meta, out, root):
@@ -158,8 +170,7 @@ def seal(result, meta, out, root):
     check_paths(root, files)
     draft = core.draft_version(TASK, result['files'], core.git_baselines(meta['commit'], files, root), meta['commit'])
     check_scope(root, draft)
-    today = datetime.fromisoformat(meta['prepared_at']).astimezone(ZoneInfo('Asia/Shanghai')).date().isoformat()
-    check_content(root, files, today)
+    check_content(root, files, publication_day(meta))
     number = meta.get('historical_issue')
     if number is not None:
         knowledge.check_historical_target(number, files, draft['baseline'])

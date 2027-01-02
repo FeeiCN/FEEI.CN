@@ -192,9 +192,9 @@ def review_input(candidate, version, previous=None, parent=None):
     return text
 
 
-def revision_input(candidate, previous, markup):
+def revision_input(candidate, previous, feedback):
     return (f'\n写作目标在 output/writing/brief.json；编辑基线为 output/writing/draft-{candidate}.json；'
-            f'本轮意见为 output/writing/review-{previous}.json。{markup}')
+            f'本轮意见为 output/writing/review-{previous}.json。{feedback}')
 
 
 class CodexExecutor:
@@ -329,6 +329,7 @@ def execute(task_id, out, executor):
             json.dumps(instructions, ensure_ascii=False, sort_keys=True).encode()).hexdigest(),
     }
     if automatic:
+        publication_meta = json.loads((out / 'metadata.json').read_text())
         goal['criteria'].append('有明确增量、归属准确、可公开，新文章确有必要且已有入口')
     versions, reviews, parents = [], [], [None]
     deadline = getattr(executor, 'deadline', time.monotonic() + WRITING_TIME_BUDGET)
@@ -472,12 +473,12 @@ def execute(task_id, out, executor):
             if validation_error:
                 return finish(blocked_result(versions[0], validation_error),
                               'blocked', validation_error)
-            markup = defense.markup_feedback(out.parent, current) if automatic else ''
-            if markup:
-                goal.setdefault('publication_errors', {})[str(round_number)] = markup
+            feedback = defense.publication_feedback(out.parent, current, publication_meta) if automatic else ''
+            if feedback:
+                goal.setdefault('publication_errors', {})[str(round_number)] = feedback
             reviews.append(review)
             checkpoint()
-            if ready and not markup:
+            if ready and not feedback:
                 reason = '已通过审稿，等待独立构建验证' if automatic or os.getenv('TASK_DELIVERY') == 'reviewed' else '当前稿件通过具体问题复核，等待本人审阅'
                 return finish(current, 'ready', reason, candidate)
             if round_number == MAX_REVISIONS:
@@ -488,7 +489,7 @@ def execute(task_id, out, executor):
                 candidate -= 1
             goal['state'] = 'revising'
             checkpoint()
-            extra = revision_input(candidate, len(reviews) - 1, markup)
+            extra = revision_input(candidate, len(reviews) - 1, feedback)
             revised = call_phase(f'revise-{round_number + 1}', instructions['revise'] + extra, REVISION_SCHEMA)
             revised = with_files(revised)
             validate_shape(revised, REVISION_SCHEMA)
@@ -507,8 +508,8 @@ def execute(task_id, out, executor):
 
         outstanding = [f"- {item['location']}：{item['problem']}" for item in reviews[-1]['findings']
                        if item['priority'] != 'optional']
-        if markup:
-            outstanding.append(markup)
+        if feedback:
+            outstanding.append(feedback)
         return finish(blocked_result(versions[0], '达到两轮修订上限，当前稿件仍有问题：\n' + '\n'.join(outstanding)),
                       'blocked', '达到修订上限不代表通过')
     except (TimeoutError, subprocess.TimeoutExpired) as error:

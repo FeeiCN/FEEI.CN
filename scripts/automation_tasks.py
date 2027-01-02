@@ -86,11 +86,13 @@ def tasks():
     return entries
 
 
-def prompt(path, *, section=None):
+def prompt(path, *, section=None, initial=False):
     path = Path(path)
     if path.is_absolute() or '..' in path.parts or not path.is_relative_to(BACKSTAGE):
         raise ValueError('提示词必须位于网站幕后目录')
     content = (ROOT / path).read_text()
+    if initial and '<!-- task-prompt:initial:' in content:
+        section = 'initial'
     if section is None and path != COMMON and path.is_relative_to(BACKSTAGE / 'SKILL') and path.suffix == '.md':
         if re.match(r'\A---[ \t]*(?:\n|$)', content):
             front_matter = re.match(r'\A---[ \t]*\n.*?\n---[ \t]*(?:\n|$)', content, re.S)
@@ -134,9 +136,7 @@ def task_prompt(t):
     parts.extend(prompt(COMMON, section=name) for name in sections)
     if task in RESEARCH:
         parts.append(research_sources())
-    elif task in goals.NEW and task != 'site-improvement':
-        parts.append('completed 和 no_update 均须在 sources 提供至少一个本轮核验的 URL。')
-    parts.append(prompt(t['prompt_source']))
+    parts.append(prompt(t['prompt_source'], initial=True))
     return '\n\n'.join(parts)
 
 

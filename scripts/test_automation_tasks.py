@@ -45,6 +45,23 @@ class TaskPromptTests(unittest.TestCase):
                     self.assertIn('外部原文网址', text)
                 self.assertEqual('研究文章每次只讲透' in text, task['id'] in automation.WRITING_TASKS)
 
+    def test_initial_tasks_exclude_other_stages(self):
+        cases = {
+            'daily-personal-record': ('target_date', '本人补充后的成稿'),
+            'daily-reading-selection': ('rights_evidence', '阅读后的讨论'),
+            'personal-research': ('output/candidate.json', '专项复算与本地试用'),
+            'update-weight-wallpaper': ('reply_to', '固定版式与阶段'),
+        }
+        tasks = {t['id']: t for t in automation.tasks()}
+        for name, (required, excluded) in cases.items():
+            with self.subTest(task=name):
+                task = tasks[name]
+                text = automation.task_prompt(task)
+                self.assertIn(required, text)
+                self.assertNotIn(excluded, text)
+                self.assertNotIn('<!-- task-prompt:', text)
+                self.assertIn(excluded, automation.prompt(task['prompt_source']))
+
 
 class AutomationWorkflowTests(unittest.TestCase):
     def setUp(self):
@@ -113,6 +130,12 @@ class AutomationWorkflowTests(unittest.TestCase):
             with self.subTest(fragment=fragment), self.assertRaises(ValueError):
                 path.write_text(original.replace(start + 'issue' + end, fragment))
                 automation.check()
+
+    def test_initial_section_rejects_incomplete_duplicate_or_empty_markers(self):
+        start, end = '<!-- task-prompt:initial:start -->', '<!-- task-prompt:initial:end -->'
+        for fragment in (start, end, end + start, start + end, start + 'a' + start + end):
+            with self.subTest(fragment=fragment), self.assertRaises(ValueError):
+                automation.prompt(self.skill('说明' + fragment), initial=True)
 
     def test_skill_without_front_matter_keeps_entire_body(self):
         body = '# 分析方法\n\n先读材料。\n\n## 成稿\n写清因果。'

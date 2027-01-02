@@ -1,4 +1,4 @@
-"""Connect topic tables to published pages that include the existing source texts."""
+"""Connect topic indexes to published pages that include the existing source texts."""
 
 import argparse
 import json
@@ -13,6 +13,8 @@ SECTION = '## 本主题标准'
 INTRO = '标准号链接到站内正文；“官方来源”用于核对正式文本。'
 OLD_INTRO = '标准号链接指向原始来源；适用范围、版本和具体条款以来源文本为准。'
 ROW = re.compile(r'^\| \[((?:GB(?:/[TZ])?|G[MA]/T) [\d.]+-\d{4})\]\(([^)]+)\) \| (.+?) \|(?: \[官方来源\]\(([^)]+)\) \|)?$', re.M)
+SINGLE = re.compile(r'\[([^\]]+)\]\(([^)]+)\)《([^\n]+)》（\[官方来源\]\(([^)]+)\)）')
+HEADER = '| 标准 | 名称 | 来源 |\n| --- | --- | --- |'
 
 
 def key(number):
@@ -61,7 +63,11 @@ def planned_changes():
             continue
         before, section = content.split(SECTION, 1)
         section = section.replace(OLD_INTRO, INTRO)
-        section = section.replace('| 标准 | 名称 |\n| --- | --- |', '| 标准 | 名称 | 来源 |\n| --- | --- | --- |')
+        section = section.replace('| 标准 | 名称 |\n| --- | --- |', HEADER)
+        single = SINGLE.fullmatch(section.strip())
+        prefix = f'{INTRO}\n\n{HEADER}\n'
+        if section.strip().startswith(prefix):
+            single = ROW.fullmatch(section.strip().removeprefix(prefix))
 
         def row(match):
             number, old_target, title, official = match.groups()
@@ -73,11 +79,16 @@ def planned_changes():
                 raise ValueError(f'Topic and standard page differ: {path}, {number}')
             official = official or (old_target if old_target.startswith('https://') else source['source_url'])
             linked.add(number)
+            if single:
+                return f'\n\n[{number}]({target})《{title}》（[官方来源]({official})）\n'
             return f'| [{number}]({target}) | {title} | [官方来源]({official}) |'
 
-        section, count = ROW.subn(row, section)
-        if count == 0:
-            raise ValueError(f'Standard table missing: {path}')
+        if single:
+            section = row(single)
+        else:
+            section, count = ROW.subn(row, section)
+            if count == 0:
+                raise ValueError(f'Standard index missing: {path}')
         guides += 1
         if before + SECTION + section != content:
             changes[path] = before + SECTION + section

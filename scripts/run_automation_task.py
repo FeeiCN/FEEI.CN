@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Execute documented tasks and bound research writing by explicit review results."""
 from contextlib import nullcontext
+from copy import deepcopy
 import hashlib
 import json
 import os
@@ -202,6 +203,13 @@ class CodexExecutor:
             raise WritingBudgetError(phase, remaining, reserved)
         if remaining <= reserved:
             raise WritingBudgetError(phase, remaining, reserved)
+        structured_audit = schema is DRAFT_SCHEMA or schema is REVISION_SCHEMA
+        if structured_audit:
+            schema = deepcopy(schema)
+            result_schema = schema['properties']['result'] if phase == 'draft' else schema
+            result_schema['properties']['audit']['properties']['summary'] = object_schema(
+                {key: TEXT for key in ('检索', '核验', '融入')})
+            prompt += '\naudit.summary 分别填写检索、核验、融入三个非空字段。每项只写事实内容，不重复字段名。'
         schema_path = save(self.out, 'stage-schema.json', schema)
         result_path = output_path(self.out, 'stage-result.json')
         result_path.unlink(missing_ok=True)
@@ -232,6 +240,9 @@ class CodexExecutor:
         value = json.loads(path.read_text(encoding='utf-8'))
         if phase != 'improve':
             validate_shape(value, schema)
+        if structured_audit:
+            audit = (value['result'] if phase == 'draft' else value)['audit']
+            audit['summary'] = '；'.join(f'{key}：{audit["summary"][key].strip()}' for key in ('检索', '核验', '融入'))
         return value
 
 

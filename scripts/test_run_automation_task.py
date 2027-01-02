@@ -162,7 +162,8 @@ class WritingLoopTests(unittest.TestCase):
             self.assertFalse((self.out / 'schema.json').exists())
             current = json.loads(schema.read_text())
             if stage == 'draft':
-                self.assertEqual(current, writing.DRAFT_SCHEMA)
+                self.assertEqual(current['properties']['result']['properties']['audit']['properties']['summary']['required'],
+                                 ['检索', '核验', '融入'])
                 self.assertIn('no_update', current['properties']['result']['properties']['status']['enum'])
             elif stage == 'review-0':
                 self.assertNotIn('status', current['properties'])
@@ -171,12 +172,19 @@ class WritingLoopTests(unittest.TestCase):
                 self.assertEqual(current['properties']['status']['enum'], ['completed', 'blocked'])
                 with self.assertRaisesRegex(ValueError, '枚举'):
                     writing.validate_shape({**candidate, 'status': 'no_update'}, current)
-            output.write_text(json.dumps(responses[stage]))
+            value = copy.deepcopy(responses[stage])
+            if stage in ('draft', 'revise-1'):
+                result = value['result'] if stage == 'draft' else value
+                result['audit']['summary'] = {'融入': '修改正文', '核验': '核验原文', '检索': '公开来源'}
+            output.write_text(json.dumps(value))
         with patch.dict('os.environ', {'AUTOMATION_PERMISSION_CONFIG': 'test'}), \
                 patch.object(writing, 'run_codex', side_effect=complete) as call:
             result = writing.execute('ai-coding-rd-efficiency', self.out, writing.CodexExecutor(self.out))
         self.assertEqual(call.call_count, 3)
         self.assertEqual(result['status'], 'blocked')
+        draft = json.loads((self.out / 'writing/draft-0.json').read_text())
+        self.assertEqual(draft['audit']['summary'], '检索：公开来源；核验：核验原文；融入：修改正文')
+        self.assertEqual(writing.SCHEMA['properties']['audit']['properties']['summary']['type'], 'string')
 
     def test_revision_cannot_drop_approved_file_contract(self):
         revised = copy.deepcopy(self.result)

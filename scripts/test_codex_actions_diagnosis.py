@@ -13,6 +13,18 @@ from test_actions_failure_diagnosis import run
 
 
 class CodexDiagnosisTests(unittest.TestCase):
+    def test_investigation_prompt_excludes_delivery_and_requires_one_section(self):
+        body = task.investigation_prompt()
+        for value in ('仓库只读', 'context.json', 'fault_key', 'resolution', 'recovered'):
+            self.assertIn(value, body)
+        for value in ('report_run_id', 'diagnosis:paused', '<!--', 'slug:'):
+            self.assertNotIn(value, body)
+        start, end = '<!-- diagnosis-prompt:start -->', '<!-- diagnosis-prompt:end -->'
+        for bad in ('', start, end + start, start + end, start + start + 'text' + end):
+            with patch.object(task, 'PROMPT') as source, self.assertRaises(ValueError):
+                source.read_text.return_value = bad
+                task.investigation_prompt()
+
     def test_codex_has_read_only_profile_and_schema_without_direct_model_http(self):
         with tempfile.TemporaryDirectory() as folder, patch.object(task, 'OUT', Path(folder)), patch.dict(
                 os.environ, {'GITHUB_ACTIONS': 'false', 'RUNNER_TEMP': folder, 'GITHUB_STEP_SUMMARY': '', 'OPENAI_BASE_URL': 'https://proxy.example/v1', 'OPENAI_MODEL': 'test-model'}):

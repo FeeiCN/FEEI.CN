@@ -125,13 +125,24 @@ def validate(result, context):
         validate_lifecycle(result, context)
 
 
+def investigation_prompt():
+    source = PROMPT.read_text()
+    start, end = '<!-- diagnosis-prompt:start -->', '<!-- diagnosis-prompt:end -->'
+    if source.count(start) != 1 or source.count(end) != 1 or source.index(start) >= source.index(end):
+        raise ValueError('调查提示词标记缺失、重复或顺序错误')
+    body = source.split(start)[1].split(end)[0].strip()
+    if not body:
+        raise ValueError('调查提示词为空')
+    return body
+
+
 def execute():
     context_bytes = (OUT / 'context.json').read_bytes()
     context = json.loads(context_bytes)
     (OUT / 'schema.json').write_text(json.dumps(lifecycle_schema() if context.get('version') == 2 else SCHEMA))
     result_path = OUT / 'result.json'
     result_path.unlink(missing_ok=True)
-    prompt = PROMPT.read_text() + '\n\n本轮输入见 output/codex-actions-diagnosis/context.json。'
+    prompt = investigation_prompt()
     log = Path(os.environ.get('RUNNER_TEMP', '/tmp')) / 'actions-codex.log'
     run_codex(prompt, output=result_path, schema=OUT / 'schema.json', cwd=ROOT, timeout=2400,
               permissions='{extends=":read-only", filesystem={":workspace_roots"={output="write"}}, network={enabled=true}}',

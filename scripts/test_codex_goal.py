@@ -147,7 +147,9 @@ class NativeGoalTests(unittest.TestCase):
                     self.assertIn('output/writing/goal.json', objective)
                     self.assertIn('沿用当前稿件的选题', objective)
                 else:
-                    self.assertIn(section, objective)
+                    self.assertNotIn(section, objective)
+                    self.assertIn('output/goal-task.md', objective)
+                    self.assertEqual(goals.instructions(task, tasks.prompt).count(section), 1)
                 self.assertIn('submit_goal_result', objective)
                 self.assertLessEqual(len(objective), 4000)
             self.assertIn('同一候选', goals.objective(section, 'improve', 2))

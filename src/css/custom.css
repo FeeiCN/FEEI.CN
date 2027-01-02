@@ -404,9 +404,8 @@ blockquote blockquote {
   display: block;
   overflow: hidden;
   aspect-ratio: var(--markdown-image-aspect-ratio);
-  border-radius: 0.75rem;
+  border-radius: var(--feei-control-radius);
   background: rgba(148, 163, 184, 0.08);
-  box-shadow: 0 2px 12px rgba(15, 23, 42, 0.08), 0 1px 3px rgba(15, 23, 42, 0.06);
   cursor: zoom-in;
 }
 
@@ -476,11 +475,6 @@ blockquote blockquote {
   --image-skeleton-shine: rgba(255, 255, 255, 0.1);
   --image-skeleton-base-a: rgba(39, 39, 42, 0.9);
   --image-skeleton-base-b: rgba(46, 133, 85, 0.12);
-  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.26);
-}
-
-[data-theme='dark'] .markdownImageFrame--error {
-  box-shadow: none;
 }
 
 .markdown[data-security] .markdownImageCaption {

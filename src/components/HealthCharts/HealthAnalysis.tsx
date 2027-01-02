@@ -33,22 +33,6 @@ const INSIGHT_TAG_LABEL: Record<Insight['category'], string> = {
   coverage: '数据',
 };
 
-const INSIGHT_CARD_CLASS: Record<Insight['category'], string> = {
-  correlation: styles.insightCorrelation ?? '',
-  lag: styles.insightLag ?? '',
-  cluster: styles.insightCluster ?? '',
-  trend: styles.insightTrend ?? '',
-  coverage: styles.insightCoverage ?? '',
-};
-
-const INSIGHT_TAG_CLASS: Record<Insight['category'], string> = {
-  correlation: styles.insightTagCorrelation ?? '',
-  lag: styles.insightTagLag ?? '',
-  cluster: styles.insightTagCluster ?? '',
-  trend: styles.insightTagTrend ?? '',
-  coverage: styles.insightTagCoverage ?? '',
-};
-
 const MAX_METRICS_HEATMAP = 16;
 const RANGE_DAYS: Record<string, number> = {'7d': 7, '30d': 30, '90d': 90, '1y': 365};
 
@@ -381,8 +365,8 @@ export function HealthAnalysis() {
         ) : (
           <ul className={styles.insightList}>
             {insights.map((it, idx) => (
-              <li key={idx} className={`${styles.insightItem} ${INSIGHT_CARD_CLASS[it.category]}`}>
-                <span className={`${styles.insightTag} ${INSIGHT_TAG_CLASS[it.category]}`}>
+              <li key={idx} className={styles.insightItem}>
+                <span className={styles.insightTag}>
                   {INSIGHT_TAG_LABEL[it.category]}
                 </span>
                 <span>{it.text}</span>
@@ -486,7 +470,7 @@ export function HealthAnalysis() {
               const linearStrong = Math.abs(m.r) >= 0.4;
               return (
                 <li key={idx} className={styles.insightItem}>
-                  <span className={`${styles.insightTag} ${linearStrong ? styles.insightTagLag : styles.insightTagTrend}`}>
+                  <span className={styles.insightTag}>
                     {linearStrong ? '线性' : '非线性'}
                   </span>
                   <span>
@@ -513,7 +497,7 @@ export function HealthAnalysis() {
               const thresholdText = unit ? `${c.causeLabel} ≥ ${c.threshold.toFixed(unit === '步' ? 0 : 1)}${unit}` : `${c.causeLabel} 高于中位数`;
               return (
                 <li key={idx} className={styles.insightItem}>
-                  <span className={`${styles.insightTag} ${styles.insightTagCluster}`}>反事实</span>
+                  <span className={styles.insightTag}>反事实</span>
                   <span>
                     当 {thresholdText} 时，{c.effectLabel} 中位数 {dir} {Math.abs(c.delta).toFixed(unit === '步' ? 0 : 2)}{unit || ''}
                     （p={c.pValue.toFixed(3)}，n={c.n}）

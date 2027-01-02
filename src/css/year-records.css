@@ -1,6 +1,6 @@
 /* 2026 年度记录：移动端日历式列表 */
 .year-month-nav { display:flex; gap:.35rem; overflow-x:auto; margin:1rem 0 1.4rem; padding:.25rem 0 .45rem; scrollbar-width:none; }
-.year-month-nav a { flex:0 0 auto; padding:.3rem .7rem; border:1px solid var(--ifm-color-emphasis-300); border-radius:999px; font:600 .82rem/1.2 var(--ifm-font-family-base); text-decoration:none; }
+.year-month-nav a { flex:0 0 auto; padding:.3rem .7rem; font:600 .82rem/1.2 var(--ifm-font-family-base); text-decoration:none; }
 .year-record-list { margin:0; }
 .year-record-list .year-record { display:grid; grid-template-columns:4.1rem minmax(0,1fr); gap:.8rem; align-items:start; margin:0; padding:.7rem 0; border-bottom:1px solid var(--ifm-color-emphasis-200); color:inherit; text-decoration:none; }
 .year-record-list .year-record time { color:var(--ifm-color-primary); font:700 1rem/1.35 var(--ifm-font-family-base); font-variant-numeric:tabular-nums; }
@@ -9,7 +9,7 @@
 .year-record-list .year-record:hover strong { color:var(--ifm-color-primary); }
 
 /* 年度入口顶部的全年日历 */
-.annual-calendar { margin:1.25rem 0 2rem; padding:1.1rem 1.15rem 1rem; border:1px solid var(--ifm-color-emphasis-200); border-radius:14px; background:linear-gradient(145deg, var(--ifm-background-surface-color), rgba(127,127,127,.035)); }
+.annual-calendar { margin:1.25rem 0 2rem; }
 .annual-calendar__head { display:flex; align-items:flex-end; justify-content:space-between; gap:1rem; }
 .annual-calendar__eyebrow { margin:0 0 .2rem; color:var(--ifm-color-emphasis-600); font-size:.68rem; font-weight:700; letter-spacing:.12em; }
 .annual-calendar h2 { margin:0; font-size:1.25rem; letter-spacing:-.02em; }
@@ -31,24 +31,23 @@
 .annual-calendar__day::before, .annual-calendar__day::after { content:none !important; }
 .annual-calendar__day > span { display:block; line-height:1; }
 .annual-calendar__day > b { position:absolute; top:.18rem; right:.18rem; display:none; width:.3rem; height:.3rem; border:1.5px solid var(--ifm-background-color); border-radius:50%; background:#c66d1d; font-size:0; line-height:0; }
-.annual-calendar__day--recorded.annual-calendar__day--away { position:relative; box-shadow:inset 0 0 0 2px #d9822b, 0 1px 3px rgba(0,0,0,.12); }
+.annual-calendar__day--recorded.annual-calendar__day--away { position:relative; box-shadow:inset 0 0 0 2px #d9822b; }
 .annual-calendar__day--moving > b { display:block; }
-.annual-calendar__day--recorded { color:var(--ifm-color-white); background:var(--ifm-color-primary); font-weight:700; box-shadow:0 1px 3px rgba(0,0,0,.12); }
+.annual-calendar__day--recorded { color:var(--ifm-color-white); background:var(--ifm-color-primary); font-weight:700; }
 .annual-calendar__day--recorded:hover, .annual-calendar__day--recorded:focus-visible { color:var(--ifm-color-white); background:var(--ifm-color-primary-dark); text-decoration:none; transform:scale(1.12); }
 .theme-doc-markdown .annual-calendar__day--recorded, .theme-doc-markdown .annual-calendar__day--recorded:hover, .theme-doc-markdown .annual-calendar__day--recorded:focus-visible { color:var(--heat-text, #fff) !important; background:var(--heat-color, var(--ifm-color-primary)); text-decoration:none !important; }
 .annual-calendar__hint { display:flex; align-items:center; gap:.4rem; margin:.9rem 0 0; color:var(--ifm-color-emphasis-600); font-size:.68rem; }
 .annual-calendar__hint span { width:.55rem; height:.55rem; border-radius:50%; background:var(--ifm-color-primary); }
 @media (max-width:900px) { .annual-calendar__months { grid-template-columns:repeat(3, minmax(0, 1fr)); } }
-@media (max-width:640px) { .annual-calendar { margin-top:1rem; padding:.9rem .75rem .8rem; } .annual-calendar__head { align-items:flex-start; flex-direction:column; gap:.55rem; } .annual-calendar__stats { gap:.5rem; } .annual-calendar__months { grid-template-columns:repeat(2, minmax(0, 1fr)); gap:.9rem .65rem; } }
+@media (max-width:640px) { .annual-calendar { margin-top:1rem; } .annual-calendar__head { align-items:flex-start; flex-direction:column; gap:.55rem; } .annual-calendar__stats { gap:.5rem; } .annual-calendar__months { grid-template-columns:repeat(2, minmax(0, 1fr)); gap:.9rem .65rem; } }
 @media (max-width:640px) { .theme-doc-markdown > h1:first-child { margin-bottom:.55rem; } .theme-doc-markdown h2 { margin-top:1.5rem; } .year-record-list .year-record { grid-template-columns:3.8rem minmax(0,1fr); gap:.65rem; padding:.6rem 0; } .theme-doc-markdown { font-size:1rem; } .year-record-list .year-record strong { line-height:1.4; } }
 
 
 /* 周末标识：根据记录中的星期文字对应 class */
-.year-record.saturday time { color:#4f8ecb; }
-.year-record.sunday time { color:#d96b6b; }
-.year-record.saturday, .year-record.sunday { border-left:3px solid currentColor; padding-left:.65rem; }
-[data-theme='dark'] .year-record.saturday time { color:#79b6ef; }
-[data-theme='dark'] .year-record.sunday time { color:#f08b8b; }
+.year-record-list .year-record.saturday time { color:#316eaa; }
+.year-record-list .year-record.sunday time { color:#b74747; }
+[data-theme='dark'] .year-record-list .year-record.saturday time { color:#79b6ef; }
+[data-theme='dark'] .year-record-list .year-record.sunday time { color:#f08b8b; }
 
 
 /* 年度记录移动端细节优化 */
@@ -68,25 +67,16 @@
 .year-record-list > ul > li { margin-left:0; padding-left:0; list-style:none; }
 
 /* 年度页的月度记录默认折叠，避免与顶部全年日历重复占用首屏空间 */
-.year-month-details { margin:1rem 0; border:1px solid var(--ifm-color-emphasis-200); border-radius:10px; background:var(--ifm-background-surface-color); }
+.year-month-details { border-bottom:1px solid var(--feei-border); }
 .theme-doc-markdown h2.year-month-heading { margin:0; font-size:1.2rem; }
-.year-month-trigger { display:flex; align-items:center; gap:.75rem; width:100%; padding:.75rem 1rem; border:0; border-radius:10px; background:transparent; color:var(--ifm-heading-color); font:inherit; font-weight:700; text-align:left; cursor:pointer; }
+.year-month-trigger { display:flex; align-items:center; gap:.75rem; width:100%; padding:.85rem 0; border:0; background:transparent; color:var(--ifm-heading-color); font:inherit; font-weight:700; text-align:left; cursor:pointer; }
 .year-month-trigger > span:first-child { flex:1; }
 .year-month-trigger small { color:var(--ifm-color-emphasis-600); font-size:.75rem; font-weight:400; }
-.year-month-trigger[data-state='open'] { border-bottom:1px solid var(--ifm-color-emphasis-200); border-radius:10px 10px 0 0; }
-.year-month-body { padding:.5rem 1rem 1rem; }
+.year-month-trigger:hover > span:first-child { text-decoration:underline; text-underline-offset:.2em; }
+.year-month-body { padding:0 0 1rem; }
 .year-month-body > p { margin:.5rem 0; }
 
 .year-month-details > p { margin-top:.8rem; }
-
-
-/* 日期记录统一使用竖向结构线，周末以颜色区分 */
-.year-record-list .year-record { border-left:3px solid rgba(128,128,128,.18); padding-left:.65rem; }
-.year-record-list .year-record.saturday { border-left-color:#79aee0; }
-.year-record-list .year-record.sunday { border-left-color:#e28a8a; }
-[data-theme='dark'] .year-record-list .year-record { border-left-color:rgba(255,255,255,.18); }
-[data-theme='dark'] .year-record-list .year-record.saturday { border-left-color:#79b6ef; }
-[data-theme='dark'] .year-record-list .year-record.sunday { border-left-color:#f08b8b; }
 
 .annual-calendar__heat-1 { --heat-color:#d9eddf; --heat-text:#1c4428; }
 .annual-calendar__heat-2 { --heat-color:#8bcca1; --heat-text:#163d23; }

@@ -12,10 +12,8 @@
   --rd-accent-soft: color-mix(in srgb, var(--rd-accent) 8%, var(--rd-bg));
   --rd-hover-bg: color-mix(in srgb, var(--rd-fg) 4%, var(--rd-bg));
   --rd-hover-border: var(--ifm-color-emphasis-400);
-  --rd-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 4px 12px rgba(15, 23, 42, 0.04);
-  --rd-shadow-lg: 0 4px 8px rgba(15, 23, 42, 0.08), 0 12px 28px rgba(15, 23, 42, 0.10);
-  --rd-radius: 12px;
-  --rd-radius-sm: 8px;
+  --rd-radius: var(--feei-control-radius);
+  --rd-radius-sm: 4px;
   --rd-floating-bg: rgba(255, 255, 255, 0.72);
 }
 
@@ -37,8 +35,6 @@
   --rd-bg-muted: var(--ifm-color-emphasis-100, #0f172a);
   --rd-border: var(--ifm-color-emphasis-300, #334155);
   --rd-border-soft: var(--ifm-color-emphasis-200, #1e293b);
-  --rd-shadow: 0 1px 2px rgba(0, 0, 0, 0.24), 0 4px 12px rgba(0, 0, 0, 0.18);
-  --rd-shadow-lg: 0 4px 8px rgba(0, 0, 0, 0.32), 0 12px 28px rgba(0, 0, 0, 0.30);
   --rd-floating-bg: rgba(15, 23, 42, 0.72);
 }
 
@@ -167,14 +163,13 @@
   text-align: left;
   font: inherit;
   color: inherit;
-  transition: border-color 0.15s, background 0.15s, transform 0.15s;
+  transition: border-color 0.15s, background 0.15s;
 }
 
 .currentCard:hover,
 .currentCard:focus-visible {
   border-color: var(--rd-hover-border);
   background: var(--rd-hover-bg);
-  box-shadow: var(--rd-shadow);
 }
 
 .currentCover {
@@ -323,16 +318,14 @@
   font: inherit;
   color: inherit;
   cursor: pointer;
-  transition: border-color 0.15s, transform 0.15s, box-shadow 0.15s;
+  transition: border-color 0.15s, background 0.15s;
   width: 100%;
 }
 
 .bookCard:hover,
 .bookCard:focus-visible {
   border-color: var(--rd-hover-border);
-  box-shadow: var(--rd-shadow);
-  transform: translateY(-2px);
-  outline: none;
+  background: var(--rd-hover-bg);
 }
 
 .bookCardCoverWrap {

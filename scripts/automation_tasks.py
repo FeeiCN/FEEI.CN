@@ -426,7 +426,8 @@ def prepare(t, out):
         context['goal_progress'] = goals.history(repo, t)
         if t['id'] == defense.TASK:
             context['security'] = knowledge.context(ROOT, context['goal_progress'])
-            pending = knowledge.pending_issue(repo, context['goal_progress'])
+            day = datetime.fromisoformat(context['time_utc']).astimezone(ZoneInfo('Asia/Shanghai')).date()
+            pending = knowledge.pending_issue(repo, context['goal_progress'], day)
             if pending:
                 (out / 'historical-issue.json').write_text(json.dumps(pending, ensure_ascii=False))
                 context['security']['historical_issue'] = pending['number']

@@ -1,5 +1,6 @@
 """Shared research context. Only a matching Git commit counts as integrated."""
 from collections import Counter
+from datetime import date
 import hashlib
 import json
 import os
@@ -110,11 +111,15 @@ def historical_issue(number):
         return re.sub(r'<!--.*?-->', '', issue['body'], flags=re.S).strip()
 
 
-def pending_issue(repo, records):
+def pending_issue(repo, records, day):
     if repo != 'FeeiCN/FEEI.CN' or lane() != 'security-knowledge-integration':
         return
     recent = [r.get('knowledge', {}).get('historical_issue') for r in records]
-    for number in sorted(BACKLOG, key=lambda n: -recent.index(n) if n in recent else -len(recent)-1):
+    # A failed model call can leave no progress artifact. Rotate even on those days.
+    order = list(BACKLOG)
+    start = (day - date(2027, 1, 1)).days % len(order)
+    order = order[start:] + order[:start]
+    for number in sorted(order, key=lambda n: -recent.index(n) if n in recent else -len(recent)-1):
         body = historical_issue(number)
         if body:
             return {'number': number, 'topic': BACKLOG[number][2], 'report': body}

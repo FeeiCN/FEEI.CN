@@ -1,4 +1,5 @@
 import copy
+from datetime import date
 import json
 import os
 import re
@@ -219,6 +220,7 @@ class DefensePublicationTests(unittest.TestCase):
 
     def test_only_approved_unchanged_reports_rotate_in_integration(self):
         k = defense.knowledge
+        day = date(2027, 1, 1)
         repo = 'FeeiCN/FEEI.CN'
         raw = {'number': 1314, 'updated_at': k.BACKLOG[1314][0], 'user': {'login': 'github-actions[bot]'},
                'state': 'open', 'comments': 0, 'body': '<!-- ignored -->旧稿'}
@@ -229,12 +231,14 @@ class DefensePublicationTests(unittest.TestCase):
                 with patch.dict(raw, {key: value}):
                     self.assertIsNone(k.historical_issue(1314))
         with patch.object(k, 'historical_issue', return_value='正文') as fetch:
-            self.assertIsNone(k.pending_issue(repo, []))
+            self.assertIsNone(k.pending_issue(repo, [], day))
             fetch.assert_not_called()
             with patch.object(k, 'lane', return_value='security-knowledge-integration'):
-                self.assertIsNone(k.pending_issue('owner/example', []))
-                self.assertEqual(k.pending_issue(repo, [])['number'], 1314)
-                self.assertEqual(k.pending_issue(repo, [{'knowledge': {'historical_issue': 1314}}])['number'], 1245)
+                self.assertIsNone(k.pending_issue('owner/example', [], day))
+                self.assertEqual(k.pending_issue(repo, [], day)['number'], 1314)
+                self.assertEqual([k.pending_issue(repo, [], date(2027, 1, d))['number']
+                                  for d in range(1, 8)], list(k.BACKLOG))
+                self.assertEqual(k.pending_issue(repo, [{'knowledge': {'historical_issue': 1314}}], day)['number'], 1245)
 
     def test_historical_handoff_requires_matching_reviewed_article(self):
         k = defense.knowledge
